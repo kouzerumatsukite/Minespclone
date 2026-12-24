@@ -1,12 +1,9 @@
 #pragma once
-// V63bw: the Wi-Fi password keyboard layout, defined once. Each key has an x position and width, a line (row band),
+// The Wi-Fi password keyboard layout, defined once. Each key has an x position and width, a line (row band),
 // a kind, the pages it is on and, for character keys, which character of the page it shows. Both displays are
 // 128 px wide, so they share x and width; each display only says where its lines are (y, height). Rendering (TFT
 // and OLED), navigation and the action handler all read this table: to redesign the keyboard, edit KEYS (and LINES
 // if a band moves) and nothing else. Navigation is spatial (next line, nearest x), so it follows any layout.
-// History: spatial navigation first came from a V63k-era branch; V63bv ported it; V63bw made the table the layout;
-// V63bx added the password cursor keys (<- -> del on SYM), the backspace icon and per-page keys; V63ca |<- ->|;
-// V63cb CLR.
 #include <stdint.h>
 #include <string.h>
 #ifndef PROGMEM
@@ -58,7 +55,7 @@ static const Lines OLED_LINES = {{16, 27, 36, 45, 54}, {9, 9, 9, 9, 10}};     //
 static const char* const ROWS[3][3] = {
   {"qwertyuiop", "asdfghjkl", "zxcvbnm"},
   {"1234567890", "@#$%&-+()", "_!?.,;="},
-  {"\"'*/:<>[\\]", "^`{|}~", ""}};   // V63bx: [\] moved up to fill SYM's first row
+  {"\"'*/:<>[\\]", "^`{|}~", ""}};   // [\] fills SYM's first row
 
 // 16-bit flash read as two byte reads. Never pgm_read_word on the ESP8266 here: it faulted at boot in V63aq and
 // again in V63bx (Exception 9 drawing the backspace icon). See menuDatabaseReadU16.

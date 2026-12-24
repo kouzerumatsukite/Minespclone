@@ -13,20 +13,20 @@ static void menuEnterPage(MenuPageId page) {
     if (page == MENU_PAGE_WIFI_SETTINGS) { wifi_ui_page = 0; wifiScanRelease(); }
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
-    if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // V63ia: from the saved settings
+    if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // From the saved settings
     if(page==MENU_PAGE_NEW_WORLD){cfg.world_h=cfg.world_slot<3?32:64;SavedWorldMeta m={};if(cfg.world_slot>=3&&readSavedWorldMeta(m))cfg.world_h=m.world_h;}
     app_state = menuStateForPage(page);
-    menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
+    menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // On the current mode
     const int count = menuItemCountForState();
     while (menu_cursor + 1 < count && menuViewLocked(menuTftItemIdForIndex(menu_cursor))) ++menu_cursor;
   }
-  menu_scroll_direction = 0;   // V63cs: a new page has no scroll direction yet, so the OLED centres the highlight
+  menu_scroll_direction = 0;   // A new page has no scroll direction yet, so the OLED centres the highlight
   menu_dirty = true; menu_sync_req = true;
 }
 static void menuLeavePage(MenuPageId target) {
   const MenuPageId from = menuPageForState(app_state);
-  if (from == MENU_PAGE_OLED2_SETTINGS) oled2::menu_page = oled2::PAGE_MAIN;   // V63ia
-  if (from == MENU_PAGE_OLED2_SETTINGS && oled2::liveChanged()) {   // V63ia: Back drops what was not applied
+  if (from == MENU_PAGE_OLED2_SETTINGS) oled2::menu_page = oled2::PAGE_MAIN;
+  if (from == MENU_PAGE_OLED2_SETTINGS && oled2::liveChanged()) {   // Back drops what was not applied
     oled2::live = oled2::saved;
     platformLog("[OLED2] Grey Settings closed, changes dropped\n");
   }
@@ -37,7 +37,7 @@ static void menuLeavePage(MenuPageId target) {
     MenuDescriptor d = {};
     if (menuDescriptorForId(menuTftItemIdForIndex(i), d) && d.action == MENU_ACTION_ENTER_MENU && menuParamPage(d.parameter) == from) { menu_cursor = i; break; }
   }
-  menu_scroll_direction = 0;   // V63cs: back on the parent page, the highlight is centred (unless the list ends)
+  menu_scroll_direction = 0;   // Back on the parent page, the highlight is centred (unless the list ends)
   menu_dirty = true; menu_sync_req = true;
 }
 // Returns true when the descriptor action consumed the input.
@@ -83,7 +83,7 @@ static void uiTrace() {
   else platformLog("[UI] %s menu | page %s\n", UI_MENU_KIND, title);
 }
 
-// V63ej: 0 for a fresh key press, n for the n-th auto-repeat of a held key (Up/Down and, since V63ej, Left/Right).
+// 0 for a fresh key press, n for the n-th auto-repeat of a held key (Up/Down and Left/Right).
 static uint16_t menu_key_repeat = 0;
 // Settings rows whose Left/Right may auto-repeat: numeric steppers. Toggles, cycles of heavy choices (output mode,
 // renderer, cache size) and actions do not repeat; a held key there acts once.
@@ -97,13 +97,13 @@ static bool menuRowRepeats(MenuItemId id) {
   }
 }
 
-// V63ia: a Grey Settings tuning row repeats where it does in the demo HUD (oled2::rowRepeats).
+// A Grey Settings tuning row repeats where it does in the demo HUD (oled2::rowRepeats).
 static bool menuCursorRepeats() {
   const MenuItemId id = menuTftItemIdForIndex(menu_cursor);
   if (id == MENU_ITEM_OLED2_SET_ROW) return oled2::rowRepeats(oled2::menuRowAt(menu_cursor));
   return menuRowRepeats(id);
 }
-// V63ia: Left/Right (Select = Right) on a Grey Settings row: the demo's own rowAdjust on `live`. No grey session runs
+// Left/Right (Select = Right) on a Grey Settings row: the demo's own rowAdjust on `live`. No grey session runs
 // here, so the change only waits for Apply. Rows can appear or hide (bit depth, Mux sync): the cursor stays on the
 // row it was on, or the one before it.
 static void menuO2SettingRow(int dir) {
@@ -112,7 +112,7 @@ static void menuO2SettingRow(int dir) {
   char label[20], before[20], after[20];
   const bool spiOk = oled2::spiAvailable();
   const uint8_t target = oled2::rowOpenTarget(r);
-  if (target < oled2::R_COUNT) {                      // V63ia: "Plane k rows" opens plane k's page; its Back returns
+  if (target < oled2::R_COUNT) {                      // "Plane k rows" opens plane k's page; its Back returns
     if (!dir || menu_key_repeat) return;              // a held key does not flip pages
     oled2::rowText(r, oled2::live, spiOk, label, sizeof label, before, sizeof before);
     oled2::menu_page = oled2::rowPage(target);
@@ -134,8 +134,8 @@ static void menuO2SettingRow(int dir) {
 }
 
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
-  if (oled2::probeActive()) { oled2::probeStop(); menuRedraw(); return; }   // V63ee: any key stops the SPI probe
-  if (oled2::demoActive()) {   // V63ea: the tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
+  if (oled2::probeActive()) { oled2::probeStop(); menuRedraw(); return; }   // Any key stops the SPI probe
+  if (oled2::demoActive()) {   // The tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
     oled2::demoInput(nav_dir, adj_dir, select_pressed, menu_key_repeat);
     if (!oled2::demoActive()) menuRedraw();
     return;
@@ -145,11 +145,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     return;
   }
   const int max_items = menuItemCountForState();
-  if (logconv::visible()) {                            // V63gf: progress / result screen: Select stops or closes
+  if (logconv::visible()) {                            // Progress / result screen: Select stops or closes
     if (select_pressed) { if (logconv::running()) logconv::cancel(); else logconv::dismiss(); menuRedraw(); }
     return;
   }
-  if (menu_show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // V63gd: pages, scroll, menu
+  if (menu_show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // Pages, scroll, menu
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
   if (menu_show_log) {
@@ -198,11 +198,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     menu_sync_req = true;
   }
 
-  if (adj_dir != 0 && menu_key_repeat && !menuCursorRepeats()) adj_dir = 0;   // V63ej
+  if (adj_dir != 0 && menu_key_repeat && !menuCursorRepeats()) adj_dir = 0;
   if (adj_dir == 0 && !select_pressed) return;
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
-  if (app_state == STATE_MENU_LOG_FILES && log_pick_mode && select_pressed) {   // V63gf: pick a log to convert
+  if (app_state == STATE_MENU_LOG_FILES && log_pick_mode && select_pressed) {   // Pick a log to convert
     const int fileCount = (int)menu_log_file_count;
     if (menu_cursor >= 0 && menu_cursor < fileCount) {
       const char* name = menu_log_files[menu_cursor];
@@ -221,7 +221,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   }
   if (menuRunDescriptorAction(select_pressed)) return;
   if (app_state == STATE_MENU_MAIN) return;
-  if (menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OLED2_SET_ROW) { menuO2SettingRow(delta); return; }   // V63ia
+  if (menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OLED2_SET_ROW) { menuO2SettingRow(delta); return; }
   if (app_state == STATE_MENU_LOG_FILES) {
     const int fileCount = (int)menu_log_file_count;
     if (select_pressed) {
@@ -321,7 +321,7 @@ static void updateMenuInput() {
   static uint32_t nav_hold_start_ms = 0;
   static uint32_t nav_repeat_ms = 0;
   static int8_t nav_hold_dir = 0;
-  static uint32_t adj_hold_start_ms = 0, adj_repeat_ms = 0;   // V63ej: Left/Right repeat too
+  static uint32_t adj_hold_start_ms = 0, adj_repeat_ms = 0;   // Left/Right repeat too
   static int8_t adj_hold_dir = 0;
   static uint16_t repeats = 0;
   uint32_t now = millis();
@@ -361,7 +361,7 @@ static void updateMenuInput() {
   }
   if (rising & ((1U << 2) | (1U << 6))) adj_dir = -1;
   if (rising & ((1U << 3) | (1U << 7))) adj_dir = +1;
-  // V63ej: Left/Right auto-repeat like Up/Down (500 ms hold, then every 75 ms), everywhere the menu takes keys:
+  // Left/Right auto-repeat like Up/Down (500 ms hold, then every 75 ms), everywhere the menu takes keys:
   // settings, log viewers (a page per step), the Wi-Fi keyboard, the OLED tuning demo. handleMenuAction filters
   // the rows where a repeat would be harmful (toggles, actions, panel restarts).
   const bool leftHeld = (km & ((1U << 2) | (1U << 6))) != 0;
@@ -448,7 +448,7 @@ static void updateMenuInput() {
 
   if ((nav_dir != 0 || adj_dir != 0 || sel) && (now - last_nav_ms > 90)) {
     last_nav_ms = now;
-    // V63ej: count consecutive auto-repeats (lets the tuning demo speed up plane brightness); a fresh press resets.
+    // Count consecutive auto-repeats (lets the tuning demo speed up plane brightness); a fresh press resets.
     const bool rep = (repeated || nav_repeated) && (rising & 0x3DFU) == 0;   // no fresh key in this event
     repeats = rep ? (uint16_t)(repeats < 60000U ? repeats + 1U : repeats) : 0U;
     menu_key_repeat = repeats;

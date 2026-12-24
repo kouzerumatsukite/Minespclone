@@ -4,7 +4,7 @@
 // visible rows. Included after menu_model.h and log_viewer.h.
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Row behaviour keyed by item id (V63am): how a row shows its value and what it does on adjust / select.
+// Row behaviour keyed by item id: how a row shows its value and what it does on adjust / select.
 // Navigation (ENTER_MENU, BACK) stays in the descriptor table; this table has the rest.
 // ---------------------------------------------------------------------------------------------------------------------
 static bool oled_game_clear_pending = true;   // set by every menu frame; OLED gameplay clears the canvas once on entry
@@ -22,13 +22,13 @@ struct MenuSetting {
   MenuItemId id;
   const char* (*value)(char* buf, size_t cap);   // text shown at the right of the row, or nullptr
   void (*act)(const MenuInput& in);              // adjust / execute; nullptr when the row has no behaviour of its own
-  const char* (*label)(char* buf, size_t cap);   // optional dynamic label (V63dv: written into buf); nullptr = descriptor name
+  const char* (*label)(char* buf, size_t cap);   // optional dynamic label (written into buf); nullptr = descriptor name
 };
 
 #define MENU_VAL(name) static const char* name(char* b, size_t n)
 #define MENU_ACT(name) static void name(const MenuInput& in)
 #define MENU_FMT(...) (platformSnprintf(b, n, __VA_ARGS__), b)
-// V63dv: a fixed value or label kept in flash, copied into the row's buffer (a plain literal costs DRAM on the ESP8266)
+// A fixed value or label kept in flash, copied into the row's buffer (a plain literal costs DRAM on the ESP8266)
 #define MENU_STR(s) (platformFlashCopy(b, n, platformFlashP(s)), b)
 
 // Play
@@ -112,7 +112,7 @@ MENU_ACT(maNwStart) {
     viewLogWorldAllocation();
     saveConfig();
     if (displayHasTft()) lcd.fillScreen(TFT_BLACK);
-    player.auto_demo = false; player.last_input_ms = millis();   // V64ap: demo idle time counts from the start
+    player.auto_demo = false; player.last_input_ms = millis();   // Demo idle time counts from the start
     app_state = STATE_PLAYING; menu_sync_req = true;
   }
 }
@@ -189,9 +189,9 @@ MENU_ACT(maRnClouds) {
   sky_cloud_mode = (uint8_t)((sky_cloud_mode + (in.delta < 0 ? CLOUD_MODE_COUNT - 1 : 1)) % CLOUD_MODE_COUNT);
   saveConfig(); menuRedraw();
 }
-MENU_VAL(mvRnUnknown) { return unknown_fog ? MENU_STR("Fog") : MENU_STR("Air"); }   // V64b (R1)
+MENU_VAL(mvRnUnknown) { return unknown_fog ? MENU_STR("Fog") : MENU_STR("Air"); }
 MENU_ACT(maRnUnknown) { (void)in; unknown_fog = unknown_fog ? 0 : 1; saveConfig(); menuRedraw(); }
-// V64i: Chunk Loading switches, one bit of res_features each (residency.h).
+// Chunk Loading switches, one bit of res_features each (residency.h).
 static const char *menuResFeatureVal(uint8_t f, char *b, size_t n) { return (res_features & f) ? MENU_STR("On") : MENU_STR("Off"); }
 static void menuResFeatureFlip(uint8_t f) {
   if (f == RES_F_DEMAND || f == RES_F_EVICT_VIEW) {
@@ -201,7 +201,7 @@ static void menuResFeatureFlip(uint8_t f) {
     menuViewSave();
     return;
   }
-  res_features ^= f; resGuardSync(); saveConfig(); menuRedraw();   // V64cb: frees or allocates the load guard tables
+  res_features ^= f; resGuardSync(); saveConfig(); menuRedraw();   // Frees or allocates the load guard tables
   platformLog("[CONFIG] Chunk loading switches: 0x%02X\n", (unsigned)res_features);
 }
 MENU_VAL(mvClDemand) { return menuResFeatureVal(RES_F_DEMAND, b, n); }
@@ -214,13 +214,13 @@ MENU_VAL(mvClPresave) { return menuResFeatureVal(RES_F_PRESAVE, b, n); }
 MENU_ACT(maClPresave) { (void)in; menuResFeatureFlip(RES_F_PRESAVE); }
 MENU_VAL(mvClCooldown) { return menuResFeatureVal(RES_F_COOLDOWN, b, n); }
 MENU_ACT(maClCooldown) { (void)in; menuResFeatureFlip(RES_F_COOLDOWN); }
-MENU_VAL(mvClSwap) { return menuResFeatureVal(RES_F_SWAP, b, n); }   // V64bv
+MENU_VAL(mvClSwap) { return menuResFeatureVal(RES_F_SWAP, b, n); }
 MENU_ACT(maClSwap) { (void)in; menuResFeatureFlip(RES_F_SWAP); }
-MENU_VAL(mvClNear) { return menuResFeatureVal(RES_F_NEAR, b, n); }   // V64cg
+MENU_VAL(mvClNear) { return menuResFeatureVal(RES_F_NEAR, b, n); }
 MENU_ACT(maClNear) { (void)in; menuResFeatureFlip(RES_F_NEAR); }
-MENU_VAL(mvClBuried) { return menuResFeatureVal(RES_F_BURIED, b, n); }   // V64cg
+MENU_VAL(mvClBuried) { return menuResFeatureVal(RES_F_BURIED, b, n); }
 MENU_ACT(maClBuried) { (void)in; menuResFeatureFlip(RES_F_BURIED); }
-// V63ht: Texture Cache Off / 320 B / 640 B / 960 B / 1280 B (0..4 ways of 64 four-texel words); the value shows
+// Texture Cache Off / 320 B / 640 B / 960 B / 1280 B (0..4 ways of 64 four-texel words); the value shows
 // what was allocated, so a size the heap can't give shows the smaller one that was used.
 MENU_VAL(mvRnTexCache) {
   return texel_cache_ways ? MENU_FMT("%u B", texelCacheBytes(texel_cache_ways)) : MENU_STR("Off");
@@ -261,7 +261,7 @@ MENU_VAL(mvDpInvert) { return oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
 // Wi-Fi
 MENU_VAL(mvWfMode) { return cfg.wifi_mode == 0 ? MENU_STR("AP+STA") : (cfg.wifi_mode == 1 ? MENU_STR("AP Only") : MENU_STR("STA Only")); }
-// V63cg: the mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray
+// The mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray
 // press or left/right there no longer switches the mode. Picking the current mode again just returns.
 static void menuWifiModePick(uint8_t mode) {
   if (mode != cfg.wifi_mode) {
@@ -280,7 +280,7 @@ MENU_VAL(mvWfMode2) { return cfg.wifi_mode == 2 ? MENU_STR("current") : nullptr;
 MENU_ACT(maWfMode0) { if (in.select) menuWifiModePick(0); }
 MENU_ACT(maWfMode1) { if (in.select) menuWifiModePick(1); }
 MENU_ACT(maWfMode2) { if (in.select) menuWifiModePick(2); }
-// V63cg: captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
+// Captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
 MENU_VAL(mvWfPortal) { return net_portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maWfPortal) {
   (void)in;
@@ -318,7 +318,7 @@ MENU_ACT(maLgRecord) {
     else if (enabled) platformLog("[LOG] ERROR | Could not enable file recording\n");
     else platformLog("[LOG] ERROR | Could not disable file recording\n");
   }
-  const unsigned sec = (unsigned)LOG_FLUSH_SECONDS[log_flush_index];   // V63dw: 0 = Instant (was "every 0 s")
+  const unsigned sec = (unsigned)LOG_FLUSH_SECONDS[log_flush_index];   // 0 = Instant
   if (enabled && !sec && saved) platformLog("[LOG] Flash flush instant (every line)\n");
   else if (enabled && !sec) platformLog("[LOG] Flash flush instant (every line) (not saved)\n");
   else if (enabled && saved) platformLog("[LOG] Flash flush every %u s\n", sec);
@@ -360,7 +360,7 @@ MENU_ACT(maLgWs) {
   else platformLog("[LOG] WebSocket logging disabled%s\n", saved ? "" : " (not saved)");
   menuRedraw();
 }
-// V63gf: log conversion. "Compress selected" opens Saved logs in pick mode: Select on a file converts it.
+// Log conversion. "Compress selected" opens Saved logs in pick mode: Select on a file converts it.
 static bool log_pick_mode = false;
 static void menuLogConvert(uint8_t op) {
   menu_show_mem_diag = false; mem_view_menu = false;      // the progress screen replaces Memory view
@@ -383,28 +383,28 @@ MENU_ACT(maLgWipeConfirm) {
   menuLogRefreshUsage();
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
-// V63be Log Storage page. Sizes on this page are all in KB (one unit for the three rows).
+// Log Storage page. Sizes on this page are all in KB (one unit for the three rows).
 MENU_VAL(mvLgLimit) { return MENU_FMT("%u KB", (unsigned)LOG_LIMIT_KB[logLimitEffective(log_limit_index)]); }
 static void menuLogApplyLimit(uint8_t index) {
   log_limit_index = index;
   const bool saved = menuLogSaveOptions();
   platformLog("[LOG] Log limit %lu B%s\n", (unsigned long)logLimitBytes(index), saved ? "" : " (not saved)");
 }
-// V63dg: PX1 window; a change saves the options and, while a PX1 session is open, starts a new one with it.
-// V63di: Auto (after 2048 B) picks per session; the row's description shows what it would take now.
+// PX1 window; a change saves the options and, while a PX1 session is open, starts a new one with it.
+// Auto (after 2048 B) picks per session; the row's description shows what it would take now.
 MENU_VAL(mvLgWindow) {
   const uint8_t ws = logPx1WindowSetting();
   return ws == LOG_PX1_WINDOW_OFF ? MENU_FMT("Off") : ws == LOG_PX1_WINDOW_AUTO ? MENU_FMT("Auto") : MENU_FMT("%u B", (unsigned)LOG_PX1_WINDOWS[ws]);
 }
 MENU_ACT(maLgWindow) {
-  const uint8_t steps = LOG_PX1_WINDOW_COUNT + 2U, cur = logPx1WindowSetting();   // V63ge: 256..2048, Auto, Off
+  const uint8_t steps = LOG_PX1_WINDOW_COUNT + 2U, cur = logPx1WindowSetting();   // 256..2048, Auto, Off
   log_px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
   { char v[16]; platformLog("[LOG] PX1 window %s\n", mvLgWindow(v, sizeof v)); }
   if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();   // also retries PX1 after a .txt fallback
   menuRedraw();
 }
-// V63dh: PX1 match-finder table, same handling as the window.
+// PX1 match-finder table, same handling as the window.
 MENU_VAL(mvLgTable) {
   const uint8_t ts = logPx1TableSetting();
   return ts == LOG_PX1_TABLE_AUTO ? MENU_FMT("Auto") : ts == LOG_PX1_TABLE_SCAN ? MENU_FMT("Scan") : MENU_FMT("%u B", (unsigned)LOG_PX1_TABLES[ts].bytes);
@@ -465,7 +465,7 @@ MENU_ACT(maLgTrimConfirm) {
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 
-// V63cu: Experimental resets. 1 = settings (EEPROM + the /logs/*.cfg options), 2 = also every session log,
+// Experimental resets. 1 = settings (EEPROM + the /logs/*.cfg options), 2 = also every session log,
 // 3 = factory reset (settings + format the whole LittleFS). Each goes through the shared confirmation page.
 static uint8_t menu_erase_level = 0;
 static const MenuItemId menu_erase_items[4] = {MENU_ITEM_NONE, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS,
@@ -487,14 +487,14 @@ static void menuEraseAndRestart(uint8_t level) {
       if (ok) platformSerialPrintf("[UI] LittleFS format done\n"); else platformSerialPrintf("[UI] LittleFS format FAILED\n");
     } else {
       LittleFS.remove(MENU_LOG_SETTING_PATH); LittleFS.remove(MENU_LOG_WS_SETTING_PATH); LittleFS.remove(MENU_LOG_OPTS_PATH);
-      LittleFS.remove(oled2::CFG_PATH);                     // V63ea: grey-mode settings
+      LittleFS.remove(oled2::CFG_PATH);                     // Grey-mode settings
       if (level == 2) menuLogRemoveSessions();
     }
   }
   delay(50);
   ESP.restart();
 }
-// V63dk: start or stop the on-device PX1 benchmark (px1bench::service does the work from loop()).
+// Start or stop the on-device PX1 benchmark (px1bench::service does the work from loop()).
 MENU_VAL(mvExPx1Bench) {
   using namespace px1bench;
   switch (st.phase) {
@@ -512,7 +512,7 @@ MENU_ACT(maExPx1Bench) {
   else px1bench::start();
   menuRedraw();
 }
-// V63gm: USB keyboard / mouse host. The value says what it found: OFF, ON (looking), KEYB, MOUSE, KB+MS.
+// USB keyboard / mouse host. The value says what it found: OFF, ON (looking), KEYB, MOUSE, KB+MS.
 MENU_VAL(mvExUsbHost) {
   switch (usbhost::state()) {
     case 0: return MENU_STR("OFF");
@@ -530,7 +530,7 @@ MENU_ACT(maExUsbHost) {
   saveConfig();
   menuRedraw();
 }
-// V63gr: demo camera in gameplay: Auto (after 12 s idle, as before), Always, Off.
+// Demo camera in gameplay: Auto (after 12 s idle), Always, Off.
 MENU_VAL(mvExDemoMode) { return demo_mode == DEMO_ALWAYS ? MENU_STR("Always") : demo_mode == DEMO_OFF ? MENU_STR("Off") : MENU_STR("Auto"); }
 MENU_ACT(maExDemoMode) {
   demo_mode = (uint8_t)((demo_mode + (in.delta > 0 ? 1 : DEMO_MODE_COUNT - 1)) % DEMO_MODE_COUNT);
@@ -554,7 +554,7 @@ MENU_VAL(mlEraseConfirm) {
   return menu_erase_level == 3 ? MENU_STR("Erase everything") : menu_erase_level == 2 ? MENU_STR("Erase settings+logs") : MENU_STR("Erase settings");
 }
 
-// V63dz/V63ea: OLED Special Mode (Experimental, OLED-only boards). The grey-mode settings are tuned in the demo.
+// OLED Special Mode (Experimental, OLED-only boards). The grey-mode settings are tuned in the demo.
 MENU_VAL(mvO2Gameplay) {
   oled2::settingsLoad();
   if (!oled2::gameplay) return MENU_STR("OFF");
@@ -571,7 +571,7 @@ MENU_ACT(maO2Gameplay) {
   menuRedraw();
 }
 MENU_VAL(mvO2Demo) { return MENU_STR("Run"); }
-MENU_VAL(mvO2Probe) { return oled2::probeAvailable() ? MENU_STR("Run") : MENU_STR("n/a"); }   // V63ee
+MENU_VAL(mvO2Probe) { return oled2::probeAvailable() ? MENU_STR("Run") : MENU_STR("n/a"); }
 MENU_ACT(maO2Probe) {
   if (!in.select) return;
   if (!oled2::probeStart()) menuRedraw();
@@ -580,7 +580,7 @@ MENU_ACT(maO2Demo) {
   if (!in.select) return;
   if (!oled2::demoStart()) { platformLog("[OLED2] demo could not start\n"); menuRedraw(); }
 }
-// V63ia: Grey Settings. The tuning rows themselves are handled in handleMenuAction (menuO2SettingRow); these are the
+// Grey Settings. The tuning rows themselves are handled in handleMenuAction (menuO2SettingRow); these are the
 // two rows under them.
 MENU_VAL(mvO2Apply) { return oled2::liveChanged() ? MENU_STR("Save") : MENU_STR("saved"); }
 MENU_ACT(maO2Apply) {
@@ -593,9 +593,9 @@ MENU_ACT(maO2Apply) {
 }
 MENU_VAL(mvO2SetBack) { return oled2::liveChanged() ? MENU_STR("drops changes") : nullptr; }
 
-// Others (V63ct)
+// Others
 MENU_ACT(maOtAbout) { if (in.select) menuOpenAbout(); }
-MENU_ACT(maOtMemory) { if (in.select) menuOpenMemDiag(); }   // V63ga
+MENU_ACT(maOtMemory) { if (in.select) menuOpenMemDiag(); }
 // ESP.restart() rather than ESP.reset(): the SDK shuts Wi-Fi down cleanly first, and ESP32 has only restart().
 MENU_ACT(maOtReset) {
   if (!in.select) return;
@@ -628,7 +628,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },
   { MENU_ITEM_RENDER_CLOUDS, mvRnClouds, maRnClouds, nullptr },
   { MENU_ITEM_RENDER_UNKNOWN, mvRnUnknown, maRnUnknown, nullptr },
-  { MENU_ITEM_CL_DEMAND, mvClDemand, maClDemand, nullptr },      // V64i
+  { MENU_ITEM_CL_DEMAND, mvClDemand, maClDemand, nullptr },
   { MENU_ITEM_CL_PREDICT, mvClPredict, maClPredict, nullptr },
   { MENU_ITEM_CL_EVICT, mvClEvict, maClEvict, nullptr },
   { MENU_ITEM_CL_PRESAVE, mvClPresave, maClPresave, nullptr },
@@ -668,7 +668,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOG_PX1_WINDOW, mvLgWindow, maLgWindow, nullptr },
   { MENU_ITEM_LOG_PX1_TABLE, mvLgTable, maLgTable, nullptr },
   { MENU_ITEM_LOG_USAGE, mvLgUsage, maLgUsage, nullptr },
-  { MENU_ITEM_LOG_COMPRESS_ALL, nullptr, maLgCompressAll, nullptr },      // V63gf
+  { MENU_ITEM_LOG_COMPRESS_ALL, nullptr, maLgCompressAll, nullptr },
   { MENU_ITEM_LOG_COMPRESS_PICK, nullptr, maLgCompressPick, nullptr },
   { MENU_ITEM_LOG_RECOMPRESS_ALL, nullptr, maLgRecompressAll, nullptr },
   { MENU_ITEM_LOG_UNCOMPRESS_ALL, nullptr, maLgUncompressAll, nullptr },
@@ -689,7 +689,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_OLED2_GAMEPLAY, mvO2Gameplay, maO2Gameplay, nullptr },
   { MENU_ITEM_OLED2_DEMO, mvO2Demo, maO2Demo, nullptr },
   { MENU_ITEM_OLED2_PROBE, mvO2Probe, maO2Probe, nullptr },
-  { MENU_ITEM_OLED2_SET_APPLY, mvO2Apply, maO2Apply, nullptr },     // V63ia
+  { MENU_ITEM_OLED2_SET_APPLY, mvO2Apply, maO2Apply, nullptr },
   { MENU_ITEM_OLED2_SET_BACK, mvO2SetBack, nullptr, nullptr },
 };
 #undef MENU_VAL
@@ -710,7 +710,7 @@ static bool menuSettingFor(MenuItemId id, MenuSetting& out) {
 
 static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count) {
   count = menuItemCountForState();
-  if (menu_cursor >= count) menu_cursor = (int8_t)(count > 0 ? count - 1 : 0);   // V63ia: before the window is placed
+  if (menu_cursor >= count) menu_cursor = (int8_t)(count > 0 ? count - 1 : 0);   // Before the window is placed
   if (menu_cursor < 0) menu_cursor = 0;
   menu_window_base = menuWindowBaseFor(count);
   if (app_state == STATE_MENU_LOG_FILES) {
@@ -721,7 +721,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
-        const size_t nl = strlen(menu_log_files[i]);   // V63gf: the extension shows which logs are compressed
+        const size_t nl = strlen(menu_log_files[i]);   // The extension shows which logs are compressed
         platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? menu_log_files[i] + nl - 3 : "");
         platformFlashCopy(menu_label_pool[i & 7], sizeof(menu_label_pool[0]), platformFlashP("Session"));
         menuSetItem(items[i], menu_label_pool[i & 7], values[i]);
@@ -732,12 +732,12 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   }
   const int base = menu_window_base;
   for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
-    const int k = i - base;                            // V63ia: slot in the window (i & 7 is also unique within it)
+    const int k = i - base;                            // Slot in the window (i & 7 is also unique within it)
     const char* label = nullptr;
     const char* value = nullptr;
     const MenuItemId id = menuTftItemIdForIndex(i);
     MenuSetting st;
-    if (id == MENU_ITEM_OLED2_SET_ROW) {               // V63ia: the demo HUD's own label and value text
+    if (id == MENU_ITEM_OLED2_SET_ROW) {               // The demo HUD's own label and value text
       oled2::rowText(oled2::menuRowAt(i), oled2::live, oled2::spiAvailable(), menu_label_pool[i & 7], sizeof(menu_label_pool[0]),
                      values[k], sizeof(values[k]));
       label = menu_label_pool[i & 7]; value = values[k];

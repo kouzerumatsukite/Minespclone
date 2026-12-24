@@ -1,5 +1,5 @@
 #pragma once
-// V63cw-V63cy: pictures on the About screen (generated from the drawings in each comment) (proportional fonts scramble ASCII art). Palette sprites, 4 bits per pixel,
+// Pictures on the About screen (generated from the drawings in each comment) (proportional fonts scramble ASCII art). Palette sprites, 4 bits per pixel,
 // row-major, high nibble = left pixel, index 0 = transparent; palettes are RGB565 stored as byte pairs (ESP8266 flash
 // is read a byte at a time: no pgm_read_word). The About text holds marker rows "@S<id><k>" (k = 0..rows-1); the
 // viewers draw rows [k*pitch, k*pitch + pitch) of the sprite on marker row k (TFT pitch 8, OLED pitch 9), centred.
@@ -102,7 +102,7 @@ static const uint8_t CUBE_PX[288] PROGMEM = {
 };
 static const uint8_t CUBE_PAL[16] PROGMEM = { 0x11, 0xCB, 0xFE, 0xA9, 0xFF, 0x4D, 0xAE, 0xFE, 0x2B, 0x73, 0x4D, 0x9D, 0x00, 0x00, 0xFF, 0xFF };   // RGB565, high byte first
 
-// CutieGPT, ChatGPT's companion (V63cx idea; V63cy redraw from ChatGPT's illustration: blue-rimmed glasses, happy eyes, star scarf, tilted halo): 24x24, 11 colours, OLED lights YObg
+// CutieGPT, ChatGPT's companion (drawn from ChatGPT's illustration: blue-rimmed glasses, happy eyes, star scarf, tilted halo): 24x24, 11 colours, OLED lights YObg
 //   ...................y....
 //   .......YYYYYYYYY..yyy...
 //   .....YY.........YYyY....
@@ -149,7 +149,7 @@ static const uint8_t CUTIE_PX[288] PROGMEM = {
 };
 static const uint8_t CUTIE_PAL[22] PROGMEM = { 0xFF, 0x4D, 0xFE, 0xA9, 0x39, 0x63, 0xFE, 0xCF, 0xFF, 0x98, 0xE5, 0xCB, 0x4C, 0x7C, 0xEB, 0x91, 0xFF, 0xFF, 0x2B, 0x49, 0x1A, 0x46 };   // RGB565, high byte first
 
-// Claude as a furry: a beaver in the cube's hard hat and blue bandana, flat gridded tail (V63cz): 24x24, 11 colours, OLED lights OYKma
+// Claude as a furry: a beaver in the cube's hard hat and blue bandana, flat gridded tail: 24x24, 11 colours, OLED lights OYKma
 //   ........................
 //   .........OOOOOO.........
 //   .......OOyyyyyyOO.......
@@ -196,7 +196,7 @@ static const uint8_t BEAVER_PX[288] PROGMEM = {
 };
 static const uint8_t BEAVER_PAL[22] PROGMEM = { 0x39, 0x63, 0xFF, 0x4D, 0xFE, 0xA9, 0x8A, 0xC5, 0x00, 0x00, 0xFF, 0xFF, 0xB3, 0xC8, 0xFF, 0x98, 0x4D, 0x9D, 0x59, 0xC3, 0x2B, 0x73 };   // RGB565, high byte first
 
-// Gemini, UI designer: his own design (V63da), a celestial chibi with a blue-to-pink gradient, a 4-point star crest and a star emblem: 24x24, 11 colours, OLED lights WyNbn
+// Gemini, UI designer: his own design, a celestial chibi with a blue-to-pink gradient, a 4-point star crest and a star emblem: 24x24, 11 colours, OLED lights WyNbn
 //   ...........WW...........
 //   ..........BWWB..........
 //   ........yBWWWWBy........
@@ -244,7 +244,7 @@ static const uint8_t GEMINI_PX[288] PROGMEM = {
 static const uint8_t GEMINI_PAL[22] PROGMEM = { 0xFF, 0xFF, 0xAE, 0xFE, 0xFF, 0x4D, 0x18, 0xE7, 0x4C, 0x7C, 0xFE, 0xBD, 0xEB, 0x91, 0x4D, 0x9D, 0x11, 0xCB, 0x2B, 0x73, 0xFF, 0x98 };   // RGB565, high byte first
 
 struct Sprite { char id; uint8_t w, h, rows, colors; const uint8_t* px; const uint8_t* pal; uint16_t oledMask; };
-static const Sprite SPRITES[] PROGMEM = {   // V63dt: table in flash (was ~100 B of DRAM)
+static const Sprite SPRITES[] PROGMEM = {   // Table in flash (saves ~100 B of DRAM)
   {'K', 24, 24, 3, 14, KOUZY_PX, KOUZY_PAL, 0x4246},
   {'C', 24, 24, 3, 8, CUBE_PX, CUBE_PAL, 0x0086},
   {'G', 24, 24, 3, 11, CUTIE_PX, CUTIE_PAL, 0x088C},
@@ -253,7 +253,7 @@ static const Sprite SPRITES[] PROGMEM = {   // V63dt: table in flash (was ~100 B
 };
 static constexpr unsigned COUNT = sizeof(SPRITES) / sizeof(SPRITES[0]);
 static inline uint8_t readByte(const uint8_t* p, size_t i) { return (uint8_t)menuDatabaseReadChar((const char*)p, i); }
-// Marker "@S<id><k>": copies the sprite into out (and k into slice); false for ordinary text. V63dt: the table is in
+// Marker "@S<id><k>": copies the sprite into out (and k into slice); false for ordinary text. The table is in
 // flash, so callers get a copy instead of a pointer.
 static inline bool marker(const char* line, int& slice, Sprite& out) {
   if (!line || line[0] != '@' || line[1] != 'S' || !line[2] || line[4] != '\0') return false;

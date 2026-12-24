@@ -15,7 +15,7 @@ struct DeviceMenuItem {
 static MenuConsole menu_console;
 static bool menu_console_dirty = true;
 static bool menu_status_dirty = true;
-static int8_t menu_scroll_direction = 0;   // last move: +1 down, -1 up, 0 none yet on this page (V63cs)
+static int8_t menu_scroll_direction = 0;   // last move: +1 down, -1 up, 0 none yet on this page
 static unsigned menu_history_scroll = 0;
 static bool menu_show_log = false;
 static bool menu_show_file_log = false;
@@ -33,24 +33,24 @@ static unsigned menu_last_ws_clients = 0xFFFFFFFFU;
 static int menu_live_console_top = 60;
 static unsigned menu_live_console_rows = 6;
 
-// V63bs: the menu is on the OLED whenever one was found (OLED only or dual), or in the TFT preview build.
+// The menu is on the OLED whenever one was found (OLED only or dual), or in the TFT preview build.
 static inline bool menuOnOled() { return displayHasOled() || MINESPCLONE_OLED_MENU_PREVIEW; }
 #define WIFI_KB_OLED (menuOnOled())
 
-// V63fr: the two-line footer rotates like the OLED HUD: page 0 = STA + AP, page 1 = URL + clients and heap.
+// The two-line footer rotates like the OLED HUD: page 0 = STA + AP, page 1 = URL + clients and heap.
 // Each page is 4 s. The footer is repainted only when the page flips (menuStatusSync sets the dirty flag).
-// V63ga: Memory diag (Others). Free heap, largest free block and the lowest free heap seen, as bars against the most
+// Memory diag (Others). Free heap, largest free block and the lowest free heap seen, as bars against the most
 // free heap seen (peak), refreshed 4 times a second. memDiagTrack runs every loop (menu and gameplay), so the lowest
 // value also catches dips while playing. Left/Right reset peak and lowest to the current value.
 static bool menu_show_mem_diag = false;
 static bool mem_diag_dirty = false;                    // TFT: repaint the values only (no header, no flicker)
-// V63gd: Memory view pages (device_mem_view.h): page, first visible row, the Select menu and its cursor.
+// Memory view pages (device_mem_view.h): page, first visible row, the Select menu and its cursor.
 static uint8_t mem_view_page = 0, mem_view_top = 0, mem_view_menu_cursor = 0;
 static bool mem_view_menu = false;
 static bool memDiagTick(uint32_t now);                 // device_mem_view.h (included later)
 static void menuOpenMemDiag();                         // same
 
-// V63ft: the http://<host>.local line is only true while the name resolves: DNS catch-all on the AP, or mDNS on STA.
+// The http://<host>.local line is only true while the name resolves: DNS catch-all on the AP, or mDNS on STA.
 static bool tftNameLinkOk() {
   return net_dns_running || (net_mdns_running && ws_ctrl.sta_connected);
 }
@@ -67,19 +67,19 @@ static bool tftStatusPageTick(uint32_t now) {
 
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
-static bool logConvVisible();                           // V63gf: device_log_convert.h (included below)
+static bool logConvVisible();                           // device_log_convert.h (included below)
 static bool menuStatusSync() {
-  {                                                    // V63gf: the conversion screen redraws 5 times a second
+  {                                                    // The conversion screen redraws 5 times a second
     static uint32_t conv_ms = 0;
     if (logConvVisible() && (uint32_t)(millis() - conv_ms) >= 200U) { conv_ms = millis(); menu_dirty = true; }
   }
-  if (menu_show_mem_diag && memDiagTick(millis())) {   // V63ga: live values
+  if (menu_show_mem_diag && memDiagTick(millis())) {   // Live values
     if (menuOnOled()) menu_dirty = true; else mem_diag_dirty = true;
   }
   static bool last_link_ok = false;
   const bool link_ok = tftNameLinkOk();
-  if (link_ok != last_link_ok) { last_link_ok = link_ok; menu_status_dirty = true; }   // V63ft: repaint the URL line
-  if (tftStatusPageTick(millis())) menu_status_dirty = true;   // V63fr: footer page flips every 4 s
+  if (link_ok != last_link_ok) { last_link_ok = link_ok; menu_status_dirty = true; }   // Repaint the URL line
+  if (tftStatusPageTick(millis())) menu_status_dirty = true;   // Footer page flips every 4 s
   const unsigned free_kb = ESP.getFreeHeap() / 1024U;
   const unsigned clients = (unsigned)ws_ctrl.client_count;
   const bool changed = !menu_status_snapshot_valid ||
@@ -116,11 +116,11 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
 }
 
 
-#include "../log/device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
-#include "../log/device_px1_bench.h" // V63dk: Experimental > Benchmark PX1-K
-#include "../log/device_log_convert.h" // V63gf: compress / recompress / uncompress saved logs
+#include "../log/device_log.h"      // session-log recorder, LogReader, platformLogImpl
+#include "../log/device_px1_bench.h" // Experimental > Benchmark PX1-K
+#include "../log/device_log_convert.h" // Compress / recompress / uncompress saved logs
 static bool logConvVisible() { return logconv::visible(); }
-#include "../oled/device_oled_2bit.h"   // V63dz: Experimental > OLED Special Mode (settings; implementation after device_ui_oled.h)
+#include "../oled/device_oled_2bit.h"   // Experimental > OLED Special Mode (settings; implementation after device_ui_oled.h)
 
 // Items carry no description text of their own: both menus read it from menu_tft_descriptions.h by item ID
 // (menuAssignTftDescriptions), so the text lives once, in flash.
@@ -149,14 +149,14 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_CATEGORIES: return MENU_PAGE_LOG_CATEGORIES;
     case STATE_MENU_LOG_STORAGE: return MENU_PAGE_LOG_STORAGE;
     case STATE_MENU_LOG_TRIM_CONFIRM: return MENU_PAGE_LOG_TRIM_CONFIRM;
-    case STATE_MENU_LOG_CONVERT: return MENU_PAGE_LOG_CONVERT;   // V63gf
+    case STATE_MENU_LOG_CONVERT: return MENU_PAGE_LOG_CONVERT;
     case STATE_MENU_WIFI_MODE: return MENU_PAGE_WIFI_MODE;
     case STATE_MENU_OTHERS: return MENU_PAGE_OTHERS;
     case STATE_MENU_EXPERIMENTAL: return MENU_PAGE_EXPERIMENTAL;
     case STATE_MENU_ERASE_CONFIRM: return MENU_PAGE_ERASE_CONFIRM;
     case STATE_MENU_OLED_SPECIAL: return MENU_PAGE_OLED_SPECIAL;
-    case STATE_MENU_OLED2_SETTINGS: return MENU_PAGE_OLED2_SETTINGS;   // V63ia
-    case STATE_MENU_CHUNK_LOADING: return MENU_PAGE_CHUNK_LOADING;     // V64i
+    case STATE_MENU_OLED2_SETTINGS: return MENU_PAGE_OLED2_SETTINGS;
+    case STATE_MENU_CHUNK_LOADING: return MENU_PAGE_CHUNK_LOADING;
     default: return MENU_PAGE_NONE;
   }
 }
@@ -174,14 +174,14 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_CATEGORIES: return STATE_MENU_LOG_CATEGORIES;
     case MENU_PAGE_LOG_STORAGE: return STATE_MENU_LOG_STORAGE;
     case MENU_PAGE_LOG_TRIM_CONFIRM: return STATE_MENU_LOG_TRIM_CONFIRM;
-    case MENU_PAGE_LOG_CONVERT: return STATE_MENU_LOG_CONVERT;   // V63gf
+    case MENU_PAGE_LOG_CONVERT: return STATE_MENU_LOG_CONVERT;
     case MENU_PAGE_WIFI_MODE: return STATE_MENU_WIFI_MODE;
     case MENU_PAGE_OTHERS: return STATE_MENU_OTHERS;
     case MENU_PAGE_EXPERIMENTAL: return STATE_MENU_EXPERIMENTAL;
     case MENU_PAGE_ERASE_CONFIRM: return STATE_MENU_ERASE_CONFIRM;
     case MENU_PAGE_OLED_SPECIAL: return STATE_MENU_OLED_SPECIAL;
-    case MENU_PAGE_OLED2_SETTINGS: return STATE_MENU_OLED2_SETTINGS;   // V63ia
-    case MENU_PAGE_CHUNK_LOADING: return STATE_MENU_CHUNK_LOADING;     // V64i
+    case MENU_PAGE_OLED2_SETTINGS: return STATE_MENU_OLED2_SETTINGS;
+    case MENU_PAGE_CHUNK_LOADING: return STATE_MENU_CHUNK_LOADING;
     default: return STATE_MENU_MAIN;
   }
 }
@@ -193,8 +193,8 @@ static MenuItemId menuTftItemIdForIndex(int index) {
     case STATE_MENU_LOG_FILES:
       if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
       return index < (int)menu_log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
-    case STATE_MENU_OLED2_SETTINGS: {                 // V63ia: the shown tuning rows, then Apply and Back
-      const int n = oled2::menuRowCount();            // V63ia: a plane's page ends with its own Back row instead
+    case STATE_MENU_OLED2_SETTINGS: {                 // The shown tuning rows, then Apply and Back
+      const int n = oled2::menuRowCount();            // A plane's page ends with its own Back row instead
       if (index < n) return MENU_ITEM_OLED2_SET_ROW;
       if (oled2::menu_page != oled2::PAGE_MAIN) return MENU_ITEM_NONE;
       return index == n ? MENU_ITEM_OLED2_SET_APPLY : index == n + 1 ? MENU_ITEM_OLED2_SET_BACK : MENU_ITEM_NONE;
@@ -209,8 +209,8 @@ static void menuSetTftDescription(DeviceMenuItem& item, const char* description)
   item.tftDescriptionInProgmem = false;
 }
 
-// V63di: PX1 window/table rows get a live description: what a session started now would use and the free heap.
-// V63dt: one buffer for every live description (the PX1 rows and the benchmark row); only the row under the cursor
+// PX1 window/table rows get a live description: what a session started now would use and the free heap.
+// One buffer for every live description (the PX1 rows and the benchmark row); only the row under the cursor
 // gets one, the others keep their flash text. Longest (both Auto, 7-digit heap) is about 250 chars.
 static char menu_dyn_desc[320];
 static const char* menuPx1Hint(uint8_t which) {
@@ -224,11 +224,11 @@ static const char* menuPx1Hint(uint8_t which) {
   logPx1FormatBytes(budget, sizeof budget, logPx1AutoBudget(freeNow));
   const bool autoW = logPx1WindowSetting() == LOG_PX1_WINDOW_AUTO, autoT = logPx1TableSetting() == LOG_PX1_TABLE_AUTO;
   const uint16_t pct = LOG_PX1_PERCENT[wi][ti];
-  // V63dn: built in pieces, each optional word its own flash format (no RAM literals as %s arguments).
+  // Built in pieces, each optional word its own flash format (no RAM literals as %s arguments).
   char* const h = menu_dyn_desc; const size_t cap = sizeof menu_dyn_desc; size_t at = 0;
   if (which) platformAppendf(h, cap, at, "\033[36mMemory the compressor uses to find repeats.\033[0m");
   else platformAppendf(h, cap, at, "\033[36mHow far back the log compressor looks.\033[0m");
-  if (logPx1Off()) {                                   // V63ge
+  if (logPx1Off()) {
     platformAppendf(h, cap, at, " Window is Off: logs are plain text (.txt), the compressor takes no heap (%s B free).", freeB);
     return h;
   }
@@ -250,7 +250,7 @@ static const char* menuPx1Hint(uint8_t which) {
   return h;
 }
 
-// V63dk: the benchmark row's description while it runs and after.
+// The benchmark row's description while it runs and after.
 static const char* menuPx1BenchHint() {
   using namespace px1bench;
   switch (st.phase) {
@@ -339,7 +339,7 @@ static void menuViewSave() {
   menuRedraw();
 }
 
-// V63ia: the renderers hold MENU_WINDOW items. A longer page (Grey Settings) is built as a window of that many rows
+// The renderers hold MENU_WINDOW items. A longer page (Grey Settings) is built as a window of that many rows
 // around the cursor; items[k] is row menu_window_base + k. Every other page fits, so its base stays 0.
 static const int MENU_WINDOW = 8;
 static int menu_window_base = 0;
@@ -350,7 +350,7 @@ static int menuWindowBaseFor(int count) {
   return base < 0 ? 0 : base;
 }
 static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
-  const int base = menu_window_base;                   // V63ia: window[k] is row base + k (see menuBuildItems)
+  const int base = menu_window_base;                   // window[k] is row base + k (see menuBuildItems)
   for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
     if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE && i == (int)menu_cursor) {
@@ -383,10 +383,10 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
 static int menuItemCountForState() {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
-  if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);   // V63ia, V63ia
+  if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);
   return 0;
 }
-// V63cg: row of an item on the current page (0 if absent), so code never hard-codes a row number.
+// Row of an item on the current page (0 if absent), so code never hard-codes a row number.
 static int menuRowOfItem(MenuItemId id) {
   const int n = menuItemCountForState();
   for (int i = 0; i < n; ++i) if (menuTftItemIdForIndex(i) == id) return i;

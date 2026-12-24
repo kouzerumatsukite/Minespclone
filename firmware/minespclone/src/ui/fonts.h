@@ -89,7 +89,7 @@ bool isPointerInFlash(const void* ptr) {
 
 // ESP8266 IROM glyph-offset reads can fault when accessed as a 16-bit load.
 // Read each flash byte separately and assemble the little-endian uint16_t.
-// Forced inline: one helper call per glyph lookup is not worth a call. (The callers were IRAM_ATTR until V63gm.)
+// Forced inline: one helper call per glyph lookup is not worth a call.
 static inline __attribute__((always_inline)) uint16_t fontReadWord(const uint16_t* address) {
   const uint8_t* bytes = reinterpret_cast<const uint8_t*>(address);
   return (uint16_t)pgm_read_byte(bytes) |
@@ -105,7 +105,7 @@ void font_drawfunc(void (*func)(int,int,int,int)){
 }
 
 // draw character ch, returns character width
-// V63gm: no IRAM_ATTR any more (a leftover from the LED-matrix project, where text was drawn in an interrupt).
+// No IRAM_ATTR any more (a leftover from the LED-matrix project, where text was drawn in an interrupt).
 // Minespclone only draws text from the main loop, so it runs from flash and frees ~1.6 KB of IRAM.
 int font_draw(char ch, float x, float y, int c=255, int d=255){
   // Check for printable characters

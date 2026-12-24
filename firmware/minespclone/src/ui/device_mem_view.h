@@ -1,5 +1,5 @@
 #pragma once
-// V63gd: Others > Memory view. Six pages (Left/Right): Heap, World pool, Log, Display, Render, Firmware. Up/Down
+// Others > Memory view. Six pages (Left/Right): Heap, World pool, Log, Display, Render, Firmware. Up/Down
 // scroll a page that does not fit; Select opens the page's small menu (its own options, Close, Cancel).
 // Every page is a list of rows: a bar row (bytes + % of a reference) or a text row (label + value).
 // Included after device_ui_oled.h (it reads the grey-mode buffers); the page state (menu_show_mem_diag, mem_view_page...)
@@ -36,7 +36,7 @@ static bool memDiagTick(uint32_t now) {               // true every 250 ms while
   return true;
 }
 
-// All labels are flash strings copied into RAM rows here: the drawing code reads RAM only (V63gb).
+// All labels are flash strings copied into RAM rows here: the drawing code reads RAM only.
 
 struct MemRow {
   char label[20];
@@ -91,7 +91,7 @@ static const char* memViewPageNameP(uint8_t p) {
   return platformFlashP("Firmware");
 }
 
-// V63gk: the title band shows the page's own name in capitals ("HEAP", "WORLD POOL"...), not "MEMORY VIEW".
+// The title band shows the page's own name in capitals ("HEAP", "WORLD POOL"...), not "MEMORY VIEW".
 static void memViewTitle(char* out, size_t n) {
   platformFlashCopy(out, n, memViewPageNameP(mem_view_page));
   for (char* q = out; *q; ++q) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 'a' + 'A');
@@ -109,8 +109,8 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bytes(platformFlashP("Stack"), d.stack);
     MemRow* m = L.text(platformFlashP("Frag")); if (m) platformSnprintf(m->value, sizeof m->value, "%u%%", (unsigned)d.frag);
     L.bytes(platformFlashP("Heap total"), heapTotal);
-    L.bytes(platformFlashP("This view"), (uint32_t)sizeof(MemRowList));   // V63gg: its rows are in the numbers above while open
-    L.bytes(platformFlashP("USB host"), usbhost::mem ? (uint32_t)sizeof(usbhost::Mem) : 0U);   // V63gm: heap while on
+    L.bytes(platformFlashP("This view"), (uint32_t)sizeof(MemRowList));   // Its rows are in the numbers above while open
+    L.bytes(platformFlashP("USB host"), usbhost::mem ? (uint32_t)sizeof(usbhost::Mem) : 0U);   // Heap while on
   } else if (page == 1) {                              // World pool: bars against the heap total
     const uint32_t poolBytes = (uint32_t)allocated_pool_capacity * (uint32_t)sizeof(SubChunk);
     if (!subchunk_pool) { MemRow* m = L.text(platformFlashP("No world loaded"), MEM_C_WHITE); (void)m; }
@@ -121,15 +121,15 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     if(m) platformSnprintf(m->value,sizeof m->value,"%d / %d",subchunk_pool?poolFreeCount():0,active_pool_slots);
     L.bar(platformFlashP("Region cache"), (uint32_t)regionstore::cacheBytes(), heapTotal, MEM_C_CYAN);
     L.bar(platformFlashP("Grey reserve"), pool_display_reserve, heapTotal, MEM_C_ORANGE);
-    // V64a (R0): residency metrics (residency.h); the same numbers as the [RESIDENCY] serial line
+    // Residency metrics (residency.h); the same numbers as the [RESIDENCY] serial line
     const ResidencyMetrics& rm = res_metrics;
     m = L.text(platformFlashP("Holes/frame"));
     if (m) platformSnprintf(m->value, sizeof m->value, "%u (max %u)", (unsigned)rm.last_holes, (unsigned)rm.win_holes_max);
-    m = L.text(platformFlashP("First unknown"));   // V64b (R1): unloaded subchunks the rays met first
+    m = L.text(platformFlashP("First unknown"));   // Unloaded subchunks the rays met first
     if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)res_first_unknown_count);
-    m = L.text(platformFlashP("Predicted empty"));   // V64c (R2): subchunks set empty from column summaries
+    m = L.text(platformFlashP("Predicted empty"));   // Subchunks set empty from column summaries
     if (m) platformSnprintf(m->value, sizeof m->value, "%u (%d/%d col)", (unsigned)res_predicted, resSummaryCount(), active_cols_xz * active_cols_xz);
-    m = L.text(platformFlashP("Loads b/d/v/r"));   // V64d (R3): loads per class: bubble, demand, view cone, rest
+    m = L.text(platformFlashP("Loads b/d/v/r"));   // Loads per class: bubble, demand, view cone, rest
     if (m) platformSnprintf(m->value, sizeof m->value, "%s%u/%u/%u/%u", stream_order_view ? "" : "N ",
       (unsigned)res_class_loads[RES_CLASS_BUBBLE], (unsigned)res_class_loads[RES_CLASS_DEMAND],
       (unsigned)(res_class_loads[RES_CLASS_CONE_SURFACE] + res_class_loads[RES_CLASS_CONE]),
@@ -188,7 +188,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bytes(platformFlashP("Palette (static)"), (uint32_t)sizeof(palette_lut));
     L.bytes(platformFlashP("Sweep (static)"), (uint32_t)(sizeof(sweep_slope) + sizeof(sweep_inv_slope)));
     L.bytes(platformFlashP("Window metadata"), (uint32_t)worldWindowBytes(world_window_capacity,active_world_h));
-    L.bytes(platformFlashP("Load guards"), (uint32_t)res_guard_bytes);   // V64cb: Swap Guard / Prefetch Pause tables
+    L.bytes(platformFlashP("Load guards"), (uint32_t)res_guard_bytes);   // Swap Guard / Prefetch Pause tables
   } else {                                             // Firmware
     MemRow* m = L.text(platformFlashP("Version"), MEM_C_WHITE);
     if (m) platformFlashCopy(m->value, sizeof m->value, platformFlashP(MINESPCLONE_VERSION));
@@ -222,18 +222,18 @@ static int memViewMaxTop(const MemRowList& L, int avail, bool oled) {
   while (i > 0) { const int rh = memRowHeight(L.r[i - 1], oled); if (h + rh > avail) break; h += rh; --i; }
   return i;
 }
-// V63gk: no "< page >" caption row any more (the title names the page), so the body starts right under the header.
+// No "< page >" caption row any more (the title names the page), so the body starts right under the header.
 static const int MEM_TFT_BODY_Y = 21, MEM_TFT_BODY_H = 93;   // hint at 117
 static const int MEM_OLED_BODY_Y = 18, MEM_OLED_BODY_H = 46; // rows 18..63, under the yellow band
-static const int MEM_OLED_LEFT = 4;   // V63gl: labels and bars start at x 4, the title's x (titleBand draws at 4; was 1)
+static const int MEM_OLED_LEFT = 4;   // Labels and bars start at x 4, the title's x (titleBand draws at 4)
 
 // ---- the per-page menu (Select)
 static const uint8_t MEM_ACT_RESET = 1, MEM_ACT_CLOSE = 2, MEM_ACT_CANCEL = 3;
-static const uint8_t MEM_ACT_COMPRESS = 4, MEM_ACT_PICK = 5, MEM_ACT_RECOMPRESS = 6, MEM_ACT_UNCOMPRESS = 7;   // V63gf: Log page
-static const uint8_t MEM_ACT_PRINT_PAGE = 8, MEM_ACT_PRINT_ALL = 9;   // V63gg: every page
+static const uint8_t MEM_ACT_COMPRESS = 4, MEM_ACT_PICK = 5, MEM_ACT_RECOMPRESS = 6, MEM_ACT_UNCOMPRESS = 7;   // Log page
+static const uint8_t MEM_ACT_PRINT_PAGE = 8, MEM_ACT_PRINT_ALL = 9;   // Every page
 static const uint8_t MEM_ACTS_MAX = 10;
 // The menu box shows at most this many rows and scrolls with the cursor.
-// V63gh: OLED 4 rows (3 + 4 x 10 = 43 px from row 20): the box stays in the blue body (rows 16..63), never the
+// OLED 4 rows (3 + 4 x 10 = 43 px from row 20): the box stays in the blue body (rows 16..63), never the
 // yellow band (rows 0..15); 5 rows were 53 px and reached row 10.
 static const int MEM_MENU_VIS_TFT = 7, MEM_MENU_VIS_OLED = 4;
 static int memMenuFirst(int n, int vis) {
@@ -399,7 +399,7 @@ static void renderOledMemDiag() {
     for (int v = 0; v < vis; ++v) {
       const int i = first + v, ry = by + 1 + v * rh;
       const bool sel = i == mem_view_menu_cursor;
-      if (sel) c.fillRect(6, ry, hw, rh, true);          // V63gg: one pixel taller (was rh - 1)
+      if (sel) c.fillRect(6, ry, hw, rh, true);          // One pixel taller than rh - 1
       platformFlashCopy(name, sizeof name, memViewActNameP(acts[i]));
       c.drawTextClipped(9, ry + 1, name, !sel, hw - 4);
     }
@@ -411,7 +411,7 @@ static void renderOledMemDiag() {
   }
 }
 
-// V63gg: print Memory view to the log: one line per row, "[MEMVIEW] <page> | <label> = <value>, <pct>%".
+// Print Memory view to the log: one line per row, "[MEMVIEW] <page> | <label> = <value>, <pct>%".
 static void memViewPrintPage(uint8_t page, MemRowList& L) {
   memViewBuild(page, L);
   char pname[24]; platformFlashCopy(pname, sizeof pname, memViewPageNameP(page));
@@ -439,9 +439,9 @@ static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
       const uint8_t a = acts[mem_view_menu_cursor < n ? mem_view_menu_cursor : n - 1];
       mem_view_menu = false; menu_dirty = true;
       if (a == MEM_ACT_RESET) { memDiagReset(); platformLog("[MEM] view: peak and lowest reset\n"); }
-      else if (a == MEM_ACT_PRINT_PAGE || a == MEM_ACT_PRINT_ALL) memViewPrint(a == MEM_ACT_PRINT_ALL);   // V63gg
+      else if (a == MEM_ACT_PRINT_PAGE || a == MEM_ACT_PRINT_ALL) memViewPrint(a == MEM_ACT_PRINT_ALL);
       else if (a == MEM_ACT_CLOSE) { menu_show_mem_diag = false; mem_diag_dirty = false; menu_sync_req = true; memViewFreeRows(); }
-      else if (a == MEM_ACT_COMPRESS || a == MEM_ACT_RECOMPRESS || a == MEM_ACT_UNCOMPRESS) {   // V63gf
+      else if (a == MEM_ACT_COMPRESS || a == MEM_ACT_RECOMPRESS || a == MEM_ACT_UNCOMPRESS) {
         memViewFreeRows();
         menuLogConvert(a == MEM_ACT_COMPRESS ? logconv::OP_COMPRESS : a == MEM_ACT_RECOMPRESS ? logconv::OP_RECOMPRESS : logconv::OP_UNCOMPRESS);
       } else if (a == MEM_ACT_PICK) { memViewFreeRows(); menuLogPickStart(); }
@@ -466,7 +466,7 @@ static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
   }
 }
 
-// ---- V63gf: log conversion progress / result screen (both displays).
+// ---- Log conversion progress / result screen (both displays).
 // Bars are stacked: [1] output written (green), [2] source read (cyan), [3] the rest of the total (grey track).
 // For uncompress the output is bigger than the source, so only [2] and [3] are drawn and the output is in the text.
 struct ConvBar { uint32_t out, done, total; };

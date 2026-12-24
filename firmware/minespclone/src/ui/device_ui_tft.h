@@ -1,5 +1,5 @@
 #pragma once
-// V63cs: ST7735 (TFT) drawing, moved out of device_ui.h: save progress screen, menu descriptions and console,
+// ST7735 (TFT) drawing: save progress screen, menu descriptions and console,
 // saved-log viewer, Wi-Fi manager and keyboard, the menu screen, and the gameplay HUD/world output.
 // Included by device_ui.h after the shared menu model; not meant to be included on its own.
 static unsigned save_ui_active_map_side = 0;
@@ -12,7 +12,7 @@ static int deviceUiDrawText(const char* text, int x, int y,
                          clipLeft, clipRight);
 }
 
-// V63dv: the format is a flash string; call it through the deviceUiDrawTextf macro below with a literal format.
+// The format is a flash string; call it through the deviceUiDrawTextf macro below with a literal format.
 static int deviceUiDrawTextfP(int x, int y, uint16_t foreground,
                               uint16_t background, const char* format, ...) {
   char buffer[128];
@@ -62,7 +62,7 @@ static void platformSaveUiReset() { save_ui_active_map_side = 0; }
 
 static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
                                 unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
+  if (!displayHasTft()) return;   // no TFT attached (decided at boot)
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -74,14 +74,14 @@ static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t ba
 }
 
 static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor, unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
+  if (!displayHasTft()) return;   // no TFT attached (decided at boot)
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
   saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
 }
 
 static void platformSaveUiClearMap(unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
+  if (!displayHasTft()) return;   // no TFT attached (decided at boot)
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -89,7 +89,7 @@ static void platformSaveUiClearMap(unsigned mapSide) {
 }
 
 static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
+  if (!displayHasTft()) return;   // no TFT attached (decided at boot)
   const uint16_t color = saveUiColor(status);
   if (!w || !h || color == TFT_BLACK) return;
   int mapX, mapY, outerSide, titleY, barX, barY;
@@ -102,9 +102,9 @@ static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned
   lcd.fillRect(mapX + 1 + int(x), mapY + 1 + int(y), int(w), int(h), color);
 }
 
-// V63bq splash grass block, as a function (V63dd) so the About logo can reuse it: top diamond 2*half wide and half
+// Splash grass block, as a function so the About logo can reuse it: top diamond 2*half wide and half
 // tall at (cx, y0), faces `side` px tall, two shadow lines under it. Only rows in [yMin, yMax) are drawn, so a marker
-// row can draw its own 8-pixel slice. The splash calls it with half 24, side 26 (pixel-identical to V63br).
+// row can draw its own 8-pixel slice. The splash calls it with half 24, side 26.
 static void tftGrassBlock(int cx, int y0, int half, int side, int yMin, int yMax) {
   auto speck = [](int x, int y) { return (unsigned)((x * 31 + y * 17) ^ (x * y)) & 7U; };
   auto px = [&](int x, int y, uint16_t c) { if (y >= yMin && y < yMax) lcd.drawPixel(x, y, c); };
@@ -131,16 +131,16 @@ static void tftGrassBlock(int cx, int y0, int half, int side, int yMin, int yMax
   for (int x = cx - s1; x < cx + s1; ++x) px(x, y0 + half + side + 2, rgb565(4, 6, 12));   // soft shadow line
   for (int x = cx - s2; x < cx + s2; ++x) px(x, y0 + half + side + 3, rgb565(4, 6, 12));
 }
-// V63dd: About logo, marker row k of MENU_ABOUT_LOGO_ROWS (rows of 8 px): a 32 px wide block, 32 rows with its shadow.
+// About logo, marker row k of MENU_ABOUT_LOGO_ROWS (rows of 8 px): a 32 px wide block, 32 rows with its shadow.
 static void menuAboutLogoTft(int k, int y) { tftGrassBlock(SCREEN_W / 2, y - k * 8, 16, 12, y, y + 8); }
-// V63dd: About title row: text centred in the Nx8 font.
+// About title row: text centred in the Nx8 font.
 static void menuAboutTitleTft(const char* text, int y) {
   font_load(&font_kouzuNx8, 1);
   const int tw = font_width(text);
   menuFontDrawTft(text, (SCREEN_W - tw) / 2, y, TFT_WHITE, TFT_BLACK, 0, SCREEN_W, &font_kouzuNx8);
 }
 
-// V63cw: one 8-pixel slice (marker row k) of an About sprite, centred, in its own palette.
+// One 8-pixel slice (marker row k) of an About sprite, centred, in its own palette.
 static void menuAboutSpriteTft(const aboutSprites::Sprite& s, int k, int y) {
   const int x0 = (SCREEN_W - s.w) / 2;
   for (int dy = 0; dy < 8; ++dy)
@@ -151,7 +151,7 @@ static void menuAboutSpriteTft(const aboutSprites::Sprite& s, int k, int y) {
 }
 static void menuLogRenderSavedFile(unsigned visibleRows) {
   LogReader file; file.open(menu_log_view_path);
-  lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);   // V63de: the viewer runs to the bottom (no footer)
+  lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);   // The viewer runs to the bottom (no footer)
   if (!file) {
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
     char t[24]; platformFlashCopy(t, sizeof t, platformFlashP("Unable to open log file"));
@@ -172,8 +172,8 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
     if (!menuLogReadVisualRow(file, rowText)) break;
     int slice = 0;
     aboutSprites::Sprite spr;
-    if (menuViewingAbout() && aboutSprites::marker(rowText, slice, spr)) { menuAboutSpriteTft(spr, slice, 21 + (int)row * 8); continue; }   // V63cw
-    if (menuViewingAbout()) {                                                       // V63dd: logo and title rows
+    if (menuViewingAbout() && aboutSprites::marker(rowText, slice, spr)) { menuAboutSpriteTft(spr, slice, 21 + (int)row * 8); continue; }
+    if (menuViewingAbout()) {                                                       // Logo and title rows
       const int logo = menuAboutLogoSlice(rowText);
       if (logo >= 0) { menuAboutLogoTft(logo, 21 + (int)row * 8); continue; }
       if (const char* t = menuAboutTitle(rowText)) { menuAboutTitleTft(t, 21 + (int)row * 8); continue; }
@@ -348,7 +348,7 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
                               int consoleTop, unsigned visibleRows) {
   char line1[40];
   char line2[40];
-  const bool staConnected = ws_ctrl.sta_connected;   // same test as the OLED HUD (V63fr)
+  const bool staConnected = ws_ctrl.sta_connected;   // same test as the OLED HUD
   const bool apActive = ws_ctrl.ap_ip_str[0] &&
       strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
   const unsigned freeK = (unsigned)(ESP.getFreeHeap() / 1024U);
@@ -359,7 +359,7 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
     if (apActive) platformSnprintf(line2, sizeof(line2), "AP READY: %s", ws_ctrl.ap_ip_str);
     else platformSnprintf(line2, sizeof(line2), "AP OFFLINE");
   } else {
-    // V63ft: the .local name resolves only while the DNS catch-all runs (AP side) or mDNS runs with STA connected.
+    // The .local name resolves only while the DNS catch-all runs (AP side) or mDNS runs with STA connected.
     if (tftNameLinkOk()) platformSnprintf(line1, sizeof(line1), "http://%s.local", MINESPCLONE_HOSTNAME);
     else platformSnprintf(line1, sizeof(line1), "DNS inactive");
     platformSnprintf(line2, sizeof(line2), "Client: %u  Heap free: %uKB", (unsigned)ws_ctrl.client_count, freeK);
@@ -372,7 +372,7 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
     const int hudTop = SCREEN_H - 16;
     lcd.fillRect(0, hudTop, SCREEN_W, 16, TFT_BLACK);
     const uint16_t c1 = tft_status_page == 0 ? (staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90))
-                                            : (tftNameLinkOk() ? TFT_YELLOW : rgb565(255, 90, 90));   // V63fs: the URL line is yellow
+                                            : (tftNameLinkOk() ? TFT_YELLOW : rgb565(255, 90, 90));   // The URL line is yellow
     menuFontTextTftRaw(line1, 4, hudTop, c1);
     menuFontTextTftRaw(line2, 4, hudTop + 8, rgb565(80, 205, 255));
   }
@@ -486,7 +486,7 @@ static void renderWifiManagerTft() {
   if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
 
-// V63dw: title bar of every TFT menu screen (title left, page text right).
+// Title bar of every TFT menu screen (title left, page text right).
 static __attribute__((noinline)) void menuTftHeader(const char* title, const char* pageText) {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CLEAR);
   lcd.fillScreen(rgb565(10, 15, 28));
@@ -497,8 +497,8 @@ static __attribute__((noinline)) void menuTftHeader(const char* title, const cha
   // Use the larger Nx8 font for the title; page text and all other TFT
   // menu elements retain the default Nx7 font. Nx8 title widths fit the
   // 94-pixel title lane beside the page indicator.
-  // V64ei: the title lane ends just before the page text (it was a fixed SCREEN_W-30, which cut the last
-  // letter of 5-character versions such as "V64dr"). If it still does not fit, double spaces collapse to one.
+  // The title lane ends just before the page text, so the last letter of 5-character versions such as "V64dr"
+  // is not cut. If it still does not fit, double spaces collapse to one.
   const int pageWidth = menuFontWidth(pageText);
   const int titleRight = SCREEN_W - pageWidth - 6;
   char fitTitle[32];
@@ -516,7 +516,7 @@ static __attribute__((noinline)) void menuTftHeader(const char* title, const cha
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
 }
 
-// V63dw: the plain TFT menu page is its own non-inlined function (8 items + values ~300 B), so the log viewers
+// The plain TFT menu page is its own non-inlined function (8 items + values ~300 B), so the log viewers
 // below no longer read files on top of that unused frame.
 static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs) {
   DeviceMenuItem items[8] = {};
@@ -550,7 +550,7 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
     const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
     lcd.fillRect(0, y, SCREEN_W, 10, bg);
     if (index >= count || index < menu_window_base || index >= menu_window_base + MENU_WINDOW) continue;
-    const DeviceMenuItem& item = items[index - menu_window_base];   // V63ia: items[] is a window of the page
+    const DeviceMenuItem& item = items[index - menu_window_base];   // items[] is a window of the page
     menuFontDrawTft(selected ? ">" : " ", 3, y + 1, fg, bg, 3, 9);
     const char* label = item.label ? item.label : "";
     if (item.value && item.value[0]) {
@@ -610,17 +610,17 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
   menuRenderDiagFinish(renderStartedUs, platformFlashP("full"));
 }
 
-static void renderMemDiagTft();                         // V63gd: Memory view, device_mem_view.h
-static void renderLogConvTft();                         // V63gf: log conversion screen, device_mem_view.h
+static void renderMemDiagTft();                         // Memory view, device_mem_view.h
+static void renderLogConvTft();                         // Log conversion screen, device_mem_view.h
 static void renderMenuScreenTft() {
-  if (logconv::visible()) {                             // V63gf: full repaint 5 times a second while it runs
+  if (logconv::visible()) {                             // Full repaint 5 times a second while it runs
     menu_status_dirty = false; menu_console_dirty = false; mem_diag_dirty = false;
     if (!menu_dirty) return;
     menu_dirty = false; renderLogConvTft(); return;
   }
-  if (menu_show_mem_diag) { renderMemDiagTft(); return; }   // V63ga
+  if (menu_show_mem_diag) { renderMemDiagTft(); return; }
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
-    // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
+    // These pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
     // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
     // and with Debug Trace a loop: each render logged a trace line that caused the next render).
     menu_status_dirty = false; menu_console_dirty = false;
@@ -630,7 +630,7 @@ static void renderMenuScreenTft() {
     return;
   }
   const uint32_t renderStartedUs = micros();
-  // V63de: the log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
+  // The log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
   // alone (IP, client count, free heap) is dropped instead of painting the footer over the last rows.
   if (menu_show_log || menu_show_file_log) {
     if (!menu_dirty && menu_show_log && menu_console_dirty) menu_dirty = true;
@@ -652,7 +652,7 @@ static void renderMenuScreenTft() {
   if (menu_show_log || menu_show_file_log) {
     char pageText[12];
     if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
-    else if (menuViewingAbout()) {   // V63ct: position from the top, like a page counter
+    else if (menuViewingAbout()) {   // Position from the top, like a page counter
       const unsigned rows = menuLogViewRows(), total = menu_saved_log_total_rows;
       const unsigned maxOff = total > rows ? total - rows : 0U;
       platformSnprintf(pageText, sizeof(pageText), "%u/%u", maxOff - (menu_saved_log_scroll < maxOff ? menu_saved_log_scroll : maxOff) + 1U, maxOff + 1U);
@@ -661,7 +661,7 @@ static void renderMenuScreenTft() {
     menuTftHeader(menuTitleForState(), pageText);
     if (menu_show_log) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-      // V63de: the log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
+      // The log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
       const unsigned visibleLogRows = menuLogViewRows();
       const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
       if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
@@ -686,7 +686,7 @@ static void renderMenuScreenTft() {
     }
     if (menu_show_file_log) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-      menuLogRenderSavedFile(menuLogViewRows());   // V63de: no STA/AP footer
+      menuLogRenderSavedFile(menuLogViewRows());   // No STA/AP footer
       menu_status_dirty = false;
       menu_console_dirty = false;
       menuRenderDiagFinish(renderStartedUs, platformFlashP("saved-log"));

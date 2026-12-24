@@ -54,7 +54,7 @@ static unsigned menuLogCountVisualRows(LogReader& file) {
 // Rows visible in the full-screen log viewers: the OLED window shows 5, the TFT body 14 or so.
 static unsigned menuLogViewRows() {
   if (menuOnOled()) return deviceOledScreens::LOG_ROWS;
-  return (unsigned)((SCREEN_H - 18) / 8);   // V63de: no STA/AP footer in the viewers, 13 rows
+  return (unsigned)((SCREEN_H - 18) / 8);   // No STA/AP footer in the viewers, 13 rows
 }
 
 // New scroll offset after moving `step` rows toward older lines (negative = newer), clamped to 0..maxOffset.
@@ -104,7 +104,7 @@ static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* aler
   return true;
 }
 
-// V63ct: the About screen. Rows of at most MenuConsole::COLS (24) characters, so the saved-log viewer shows it
+// The About screen. Rows of at most MenuConsole::COLS (24) characters, so the saved-log viewer shows it
 // without wrapping inside words; it opens at the top and scrolls with up/down on both displays.
 static const char MENU_ABOUT_PATH[] = ":about";
 static const char menu_about_text[] PROGMEM =
@@ -234,7 +234,7 @@ static const char menu_about_text[] PROGMEM =
 static const char* menuVirtualText(const char* path) { return strcmp(path, MENU_ABOUT_PATH) == 0 ? menu_about_text : nullptr; }
 static const bool menu_virtual_text_hooked = (log_virtual_text = menuVirtualText, true);
 static inline bool menuViewingAbout() { return menu_show_file_log && strcmp(menu_log_view_path, MENU_ABOUT_PATH) == 0; }
-// V63dd: two more About marker rows besides the "@S<id><k>" sprites. "@L<k>" (k = 0..3) is one slice of the splash
+// Two more About marker rows besides the "@S<id><k>" sprites. "@L<k>" (k = 0..3) is one slice of the splash
 // grass block (TFT) / splash cube (OLED, drawn 2x), four rows tall; "@T<text>" draws <text> centred in the bigger
 // Nx8 font (both displays). Returns -1 / nullptr for any other row.
 static constexpr int MENU_ABOUT_LOGO_ROWS = 4;

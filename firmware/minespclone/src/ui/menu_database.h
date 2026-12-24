@@ -31,16 +31,16 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_LOG_FILES,
   MENU_PAGE_LOG_WIPE_CONFIRM,
   MENU_PAGE_LOG_CATEGORIES,
-  MENU_PAGE_LOG_STORAGE,        // V63be
-  MENU_PAGE_LOG_TRIM_CONFIRM,   // V63be
-  MENU_PAGE_WIFI_MODE,          // V63cg
-  MENU_PAGE_OTHERS,             // V63ct: About, Experimental, Reset
-  MENU_PAGE_EXPERIMENTAL,       // V63ct
-  MENU_PAGE_ERASE_CONFIRM,      // V63cu: shared Cancel / Erase page for the three resets
-  MENU_PAGE_OLED_SPECIAL,       // V63dz: Experimental > OLED Special Mode
-  MENU_PAGE_LOG_CONVERT,        // V63gf: Log storage > Convert logs
-  MENU_PAGE_OLED2_SETTINGS,     // V63ia: OLED Special Mode > Grey Settings (the tuning rows, no grey mode)
-  MENU_PAGE_CHUNK_LOADING       // V64i: Engine Settings > Chunk Loading (Load order, Unknown chunks, V64 switches)
+  MENU_PAGE_LOG_STORAGE,
+  MENU_PAGE_LOG_TRIM_CONFIRM,
+  MENU_PAGE_WIFI_MODE,
+  MENU_PAGE_OTHERS,             // About, Experimental, Reset
+  MENU_PAGE_EXPERIMENTAL,
+  MENU_PAGE_ERASE_CONFIRM,      // Shared Cancel / Erase page for the three resets
+  MENU_PAGE_OLED_SPECIAL,       // Experimental > OLED Special Mode
+  MENU_PAGE_LOG_CONVERT,        // Log storage > Convert logs
+  MENU_PAGE_OLED2_SETTINGS,     // OLED Special Mode > Grey Settings (the tuning rows, no grey mode)
+  MENU_PAGE_CHUNK_LOADING       // Engine Settings > Chunk Loading (Load order, Unknown chunks, V64 switches)
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -105,7 +105,7 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_WIPE_CANCEL,
   MENU_ITEM_LOG_WIPE_CONFIRM,
 
-  // V63ba: logging switch, category page (order of the LOGCAT_ items = LogCategory in log_filter.h)
+  // Logging switch, category page (order of the LOGCAT_ items = LogCategory in log_filter.h)
   MENU_ITEM_LOG_ENABLED,
   MENU_ITEM_LOG_CATEGORIES,
   MENU_ITEM_LOGCAT_CHUNK,
@@ -117,9 +117,9 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOGCAT_OTHER,
   MENU_ITEM_LOGCAT_BACK,
 
-  MENU_ITEM_ENGINE_STREAM_BUDGET,  // V63bc
+  MENU_ITEM_ENGINE_STREAM_BUDGET,
 
-  // V63be: Log Storage page (limit, usage, flash free, wipe) and the trim confirmation
+  // Log Storage page (limit, usage, flash free, wipe) and the trim confirmation
   MENU_ITEM_LOG_STORAGE,
   MENU_ITEM_LOG_LIMIT,
   MENU_ITEM_LOG_USAGE,
@@ -127,53 +127,53 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_STORAGE_BACK,
   MENU_ITEM_LOG_TRIM_CANCEL,
   MENU_ITEM_LOG_TRIM_CONFIRM,
-  // V63cg: Wi-Fi Mode page (one item per mode) and the portal/DNS switch
+  // Wi-Fi Mode page (one item per mode) and the portal/DNS switch
   MENU_ITEM_WIFI_MODE_APSTA,
   MENU_ITEM_WIFI_MODE_AP,
   MENU_ITEM_WIFI_MODE_STA,
   MENU_ITEM_WIFI_PORTAL,
-  // V63ct: Others page
+  // Others page
   MENU_ITEM_MAIN_OTHERS,
   MENU_ITEM_OTHERS_ABOUT,
   MENU_ITEM_OTHERS_EXPERIMENTAL,
   MENU_ITEM_OTHERS_RESET,
   MENU_ITEM_OTHERS_BACK,
   MENU_ITEM_EXPERIMENTAL_BACK,
-  // V63cu: Experimental resets and their confirmation
+  // Experimental resets and their confirmation
   MENU_ITEM_EXP_RESET_SETTINGS,
   MENU_ITEM_EXP_RESET_SETTINGS_LOGS,
   MENU_ITEM_EXP_FACTORY_RESET,
   MENU_ITEM_ERASE_CANCEL,
   MENU_ITEM_ERASE_CONFIRM,
-  MENU_ITEM_LOG_PX1_WINDOW,     // V63dg
-  MENU_ITEM_LOG_PX1_TABLE,      // V63dh
-  MENU_ITEM_EXP_PX1_BENCH,      // V63dk
-  // V63dz: OLED Special Mode (OLED-only boards)
+  MENU_ITEM_LOG_PX1_WINDOW,
+  MENU_ITEM_LOG_PX1_TABLE,
+  MENU_ITEM_EXP_PX1_BENCH,
+  // OLED Special Mode (OLED-only boards)
   MENU_ITEM_EXP_OLED_SPECIAL,
   MENU_ITEM_OLED2_GAMEPLAY,
   MENU_ITEM_OLED2_DEMO,
   MENU_ITEM_OLED2_BACK,
-  MENU_ITEM_OLED2_PROBE,        // V63ee
-  MENU_ITEM_OTHERS_MEMORY,      // V63ga: Memory diag
-  // V63gf: Log storage > log conversion
+  MENU_ITEM_OLED2_PROBE,
+  MENU_ITEM_OTHERS_MEMORY,      // Memory diag
+  // Log storage > log conversion
   MENU_ITEM_LOG_COMPRESS_ALL,
   MENU_ITEM_LOG_COMPRESS_PICK,
   MENU_ITEM_LOG_RECOMPRESS_ALL,
   MENU_ITEM_LOG_UNCOMPRESS_ALL,
   MENU_ITEM_LOG_CONVERT,        // Log storage row that opens the page
   MENU_ITEM_LOG_CONVERT_BACK,
-  MENU_ITEM_EXP_USB_HOST,       // V63gm: USB keyboard / mouse on/off
-  MENU_ITEM_EXP_DEMO_MODE,      // V63gr: Demo mode Auto / Always / Off
-  MENU_ITEM_RENDER_UNKNOWN,     // V64b (R1): Unknown chunks Air / Fog
-  MENU_ITEM_ENGINE_LOAD_ORDER,  // V64d (R3): Load order View / Nearest
+  MENU_ITEM_EXP_USB_HOST,       // USB keyboard / mouse on/off
+  MENU_ITEM_EXP_DEMO_MODE,      // Demo mode Auto / Always / Off
+  MENU_ITEM_RENDER_UNKNOWN,     // Unknown chunks Air / Fog
+  MENU_ITEM_ENGINE_LOAD_ORDER,  // Load order View / Nearest
   MENU_ITEM_RENDER_CLOUDS,      // Sky clouds: Off / Fast / Fancy
-  MENU_ITEM_RENDER_TEX_CACHE,   // V63ht: texture cache On / Off
-  // V63ia: Grey Settings page. Its rows are the tuning demo's rows (oled2::Row), so they share one item id.
+  MENU_ITEM_RENDER_TEX_CACHE,   // Texture cache On / Off
+  // Grey Settings page. Its rows are the tuning demo's rows (oled2::Row), so they share one item id.
   MENU_ITEM_OLED2_SETTINGS,     // OLED Special Mode row that opens the page
   MENU_ITEM_OLED2_SET_ROW,      // any tuning row (which one: oled2::menuRowAt)
   MENU_ITEM_OLED2_SET_APPLY,
   MENU_ITEM_OLED2_SET_BACK,
-  // V64i: Engine Settings > Chunk Loading. Load Order and Unknown chunks move here; one On / Off row per V64 part.
+  // Engine Settings > Chunk Loading. Load Order and Unknown chunks are here; one On / Off row per V64 part.
   MENU_ITEM_ENGINE_CHUNK_LOADING,   // Engine row that opens the page
   MENU_ITEM_CL_DEMAND,              // RES_F_DEMAND
   MENU_ITEM_CL_PREDICT,             // RES_F_PREDICT
@@ -182,9 +182,9 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_CL_COOLDOWN,            // RES_F_COOLDOWN
   MENU_ITEM_CL_BACK,
   MENU_ITEM_VIEW_DISTANCE,
-  MENU_ITEM_CL_SWAP,                // V64bv: RES_F_SWAP, Chunk Loading's 8th switch row
-  MENU_ITEM_CL_NEAR,                // V64cg: RES_F_NEAR
-  MENU_ITEM_CL_BURIED,              // V64cg: RES_F_BURIED
+  MENU_ITEM_CL_SWAP,                // RES_F_SWAP, Chunk Loading's 8th switch row
+  MENU_ITEM_CL_NEAR,                // RES_F_NEAR
+  MENU_ITEM_CL_BURIED,              // RES_F_BURIED
   MENU_ITEM_NEW_WORLD_HEIGHT,
   MENU_ITEM_DISPLAY_SKY_TIME,
   MENU_ITEM_COUNT  // Keep last so validation covers newly appended items.
