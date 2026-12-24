@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 6, version-tag comments in src/ui
-summary: Comment-only cleanup in firmware/minespclone/src/ui (18 headers). Keeps the reason, drops the version tag; three hardware-fault tags kept. No code change; tests/ui/run.sh passes.
----
+# V64ew — Refactor v2 Phase 6, version-tag comments in src/ui
+
+**Timestamp:** 2026-12-24 23:06 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Rule D5 from docs/REFACTOR_V2.md: keep the reason, drop the tag. `git blame` and `docs/version_history/` still say when.
 About 300 tagged comments in `src/ui/` were reviewed by hand. Comments that only said what changed ("was 384 B", "moved here", the keyboard History list) were deleted.
 

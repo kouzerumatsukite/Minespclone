@@ -1,6 +1,6 @@
 # Code map tree
 
-Generated 2026-12-24 22:59:00 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `8b64d220137e` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-24 23:06:40 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `c9bf04acb38d` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
@@ -1688,22 +1688,22 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/src/ui/keyboard_layout.h` · 2 `#if` ranges not taken
 
-- `kb::C` :26 [device,esp8266] — **called by** kb::findChar
-- `kb::readU16` :65 [device,esp8266] — **called by** kb::drawIcon
-- `kb::keyAt` :69 [device,esp8266] — **calls** kb::Key::Key · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, deviceUiKeyboard::render, kb::find, kb::navigate, kb::snap, wifiManagerKeyboardAction
-- `kb::page` :74 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, wifiKeyboardPage
-- `kb::charOf` :76 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::present, wifiManagerKeyboardAction
-- `kb::present` :84 [device,esp8266] — **calls** kb::charOf · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::navigate, kb::snap
-- `kb::find` :87 [device,esp8266] — **calls** kb::keyAt · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, kb::findChar
-- `kb::findChar` :91 [device,esp8266] — **calls** kb::C, kb::find
-- `kb::navigate` :97 [device,esp8266] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardNavigate
-- `kb::snap` :129 [device,esp8266] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardSnap
-- `kb::hasIcon` :150 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
-- `kb::drawIcon` :152 [device,esp8266] — **calls** kb::readU16 · **indirect** via kb::drawIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
-- `kb::insertAt` :167 [device,esp8266] — **called by** wifiKeyboardType
-- `kb::eraseAt` :172 [device,esp8266] — **called by** wifiManagerKeyboardAction
-- `kb::windowStart` :180 [device,esp8266] — **indirect** via kb::windowStart::width · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText
-- `kb::shiftIcon` :189 [device,esp8266] — **indirect** via kb::shiftIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+- `kb::C` :23 [device,esp8266] — **called by** kb::findChar
+- `kb::readU16` :62 [device,esp8266] — **called by** kb::drawIcon
+- `kb::keyAt` :66 [device,esp8266] — **calls** kb::Key::Key · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, deviceUiKeyboard::render, kb::find, kb::navigate, kb::snap, wifiManagerKeyboardAction
+- `kb::page` :71 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, wifiKeyboardPage
+- `kb::charOf` :73 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::present, wifiManagerKeyboardAction
+- `kb::present` :81 [device,esp8266] — **calls** kb::charOf · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::navigate, kb::snap
+- `kb::find` :84 [device,esp8266] — **calls** kb::keyAt · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, kb::findChar
+- `kb::findChar` :88 [device,esp8266] — **calls** kb::C, kb::find
+- `kb::navigate` :94 [device,esp8266] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardNavigate
+- `kb::snap` :126 [device,esp8266] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardSnap
+- `kb::hasIcon` :147 [device,esp8266] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+- `kb::drawIcon` :149 [device,esp8266] — **calls** kb::readU16 · **indirect** via kb::drawIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+- `kb::insertAt` :164 [device,esp8266] — **called by** wifiKeyboardType
+- `kb::eraseAt` :169 [device,esp8266] — **called by** wifiManagerKeyboardAction
+- `kb::windowStart` :177 [device,esp8266] — **indirect** via kb::windowStart::width · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText
+- `kb::shiftIcon` :186 [device,esp8266] — **indirect** via kb::shiftIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
 
 ## `firmware/minespclone/src/ui/log_viewer.h`
 

@@ -1,3 +1,8 @@
+# V64ew — Refactor v2 Phase 6, version-tag comments in src/ui
+**Timestamp:** 2026-12-24 23:06 WITA (UTC+08:00)
+Comment-only cleanup in firmware/minespclone/src/ui (18 headers). Keeps the reason, drops the version tag; three hardware-fault tags kept. No code change; tests/ui/run.sh passes.
+Details: [V64ew_refactor-v2-phase6-ui.md](version_history/V64ew_refactor-v2-phase6-ui.md)
+
 # V64ev — Refactor v2 Phase 6, version-tag comments in src/core
 **Timestamp:** 2026-12-24 22:58 WITA (UTC+08:00)
 Comment-only cleanup in firmware/minespclone/src/core (reason kept, version tag dropped, hardware-fault tags kept); code lines identical.
