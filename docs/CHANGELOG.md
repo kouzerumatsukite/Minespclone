@@ -1,3 +1,8 @@
+# V64ep — Refactor v2 Phase 4, renderer.h split into six pieces
+**Timestamp:** 2026-12-24 15:05 WITA (UTC+08:00)
+renderer.h (2,594 lines) now includes atlas.h, sky.h, palette.h, hdda.h, vertical_sweep.h and plane_sweep.h in the original order and keeps engineRenderViewport. Pure move; nosdk8266 loadable sections identical to the base build.
+Details: [V64ep_refactor-v2-phase4-renderer.md](version_history/V64ep_refactor-v2-phase4-renderer.md)
+
 # V64eo — Refactor v2 Phase 4 - split device_oled_2bit_impl.h
 **Timestamp:** 2026-12-24 14:24 WITA (UTC+08:00)
 Pure move. device_oled_2bit_impl.h (1,427 lines) is cut into grey_spi.h, grey_i2s.h, grey_session.h and grey_demo.h in src/oled/; no code changed. nosdk8266 ELF byte-identical to the base build, OLED preview and gameplay pictures unchanged.
