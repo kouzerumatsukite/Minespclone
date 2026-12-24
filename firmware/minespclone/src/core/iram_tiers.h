@@ -1,5 +1,5 @@
 #pragma once
-// V64ap: IRAM tiers. Code runs from IRAM without flash iCache misses (a miss stalls the CPU 1.9 us at an 80 MHz
+// IRAM tiers. Code runs from IRAM without flash iCache misses (a miss stalls the CPU 1.9 us at an 80 MHz
 // flash clock, 3.8 us at 40 MHz). Each ESP8266 build has a different amount of IRAM left, so hot code is marked with
 // the lowest tier whose builds have room for it:
 //

@@ -1,5 +1,5 @@
 #pragma once
-// V60a: shared value types and compile-time limits. No mutable engine state.
+// Shared value types and compile-time limits. No mutable engine state.
 #include <stdint.h>
 #include <stddef.h>
 
@@ -165,12 +165,12 @@ enum BlockID : uint8_t {
   BLOCK_LAVA        = 11,
   BLOCK_SNOW        = 12,
   BLOCK_ICE         = 13,
-  BLOCK_GLASS       = 14,   // V63hk: the last two 4-bit ids; a 17th block type needs a wider voxel format
+  BLOCK_GLASS       = 14,   // The last two 4-bit ids; a 17th block type needs a wider voxel format
   BLOCK_CACTUS      = 15,
   BLOCK_COUNT       = 16
 };
 
-// V64at: a pool slot holds an 8x8x8 subchunk packed. Voxel i = (y << 6) | (z << 3) | x has 2 bits in plane[i >> 2]
+// A pool slot holds an 8x8x8 subchunk packed. Voxel i = (y << 6) | (z << 3) | x has 2 bits in plane[i >> 2]
 // (bits (i & 3) * 2). With at most 4 block kinds (83 % of generated subchunks, air counted) those 2 bits index pal[],
 // and hi is 0. With more kinds the 2 bits are the id's low bits and the high bits sit in a second plane: layers
 // y 0..6 (112 B) in an overflow half slot (POOL_HALF_BYTES, pool unit hi - 1), layer 7 in hi7. A packed subchunk
