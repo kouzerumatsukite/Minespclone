@@ -1,5 +1,5 @@
 #pragma once
-// V64ab: OLED grey modes over the ESP8266 I2S transmitter, portable part (no ESP registers: the host tests compile it).
+// OLED grey modes over the ESP8266 I2S transmitter, portable part (no ESP registers: the host tests compile it).
 //
 // The I2S block has one clock-like line we can use as SCL and one data line we can use as SDA:
 //   WS   (GPIO2)  toggles every 16 BCK = once per half channel  -> SCL (50 % duty, never stops, 1 cycle per 32-bit word)
@@ -20,11 +20,11 @@
 // SDA changes sit 8 slots away from both SCL edges, so the 1-slot lag between WS and data of the I2S format (and a
 // small calibration error) cannot move a data edge across an SCL edge.
 //
-// V64ah: word order on the pins. With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a word goes
+// Word order on the pins. With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a word goes
 // out as bits 31..16 while WS is high, then bits 15..0 while WS is low, MSB first, the data one slot behind WS
 // (espemu's hwtest11 model, and the same picture on a real board's logic capture). A frame starts with SCL low, so its
-// low half rides in the low half-word of one word and its high half in the high half-word of the NEXT word. Before
-// V64ah both halves went into the same word, so every high half came out one SCL period late: SDA jumped at the SCL
+// low half rides in the low half-word of one word and its high half in the high half-word of the NEXT word. Putting
+// both halves into the same word was a bug: every high half came out one SCL period late: SDA jumped at the SCL
 // edges and the panel saw START/STOP noise (address 0x00 in espemu, a frozen OLED on the board).
 #include <stddef.h>
 #include <stdint.h>
@@ -79,7 +79,7 @@ struct Transcoder {
   bool haveL = false, inH = false;
   uint8_t lf = 1, ll = 1, hv[3] = {}, hn = 0;
   uint8_t lastSda = 1;                                 // SDA at the end of the last frame (the bus starts idle)
-  uint8_t pendH = 3;                                   // V64ah: high half of the last frame, still to go out in the next word
+  uint8_t pendH = 3;                                   // High half of the last frame, still to go out in the next word
   // finished words (a ring of 16: one stream byte makes at most two flushes of up to four frames)
   uint32_t q[16]; uint8_t qh = 0, qt = 0;
 
@@ -148,7 +148,7 @@ static int slotOfPulse(const uint8_t* s, unsigned n) {
   const long slot = centre2 * 32L / (2L * period);
   return (int)(slot < 0 ? 0 : slot > 31 ? 31 : slot);
 }
-// V64ah: from the observed slots of word bit 0, bit 1 and bit 16 (counted from WS falling, as slotOfPulse gives them)
+// From the observed slots of word bit 0, bit 1 and bit 16 (counted from WS falling, as slotOfPulse gives them)
 // tell whether the pins show the layout the Transcoder assumes: bit 0 on the last slot of the low half, bit 1 one slot
 // before it, bit 16 on the last slot of the high half, all delayed by the same 0 or 1 slot lag. Returns that lag, or
 // -1 (the layout differs; the firmware logs it and keeps sending the default).

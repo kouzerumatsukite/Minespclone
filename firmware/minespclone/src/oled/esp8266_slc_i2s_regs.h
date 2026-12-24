@@ -1,5 +1,5 @@
 #pragma once
-// V64ab: SLC (DMA) + I2S registers for the bare-metal targets (nosdk8266, nonos8266), for the grey OLED's I2S transports.
+// SLC (DMA) + I2S registers for the bare-metal targets (nosdk8266, nonos8266), for the grey OLED's I2S transports.
 // Names and offsets are those of the Arduino ESP8266 core's esp8266_peri.h (the Arduino build uses that header itself).
 // Register layout, the I2S audio-clock enable through the ROM's i2c writer, and the SLC interrupt number (1) follow
 // cnlohr/nosdk8266 (include/dmastuff.h) and the SDK's ets_sys.h.

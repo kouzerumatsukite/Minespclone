@@ -10,12 +10,12 @@ static inline void copyP(char* dst, size_t n, const char* src) {
   for (; i + 1 < n; ++i) { const char c = (char)OLED2_RB(src + i); if (!c) break; dst[i] = c; }
   dst[i] = '\0';
 }
-// V63fh: append a flash string (bounded by n, the whole buffer).
+// Append a flash string (bounded by n, the whole buffer).
 static inline void appendP(char* dst, size_t n, const char* src) {
   size_t at = 0; while (at + 1 < n && dst[at]) ++at;
   copyP(dst + at, n - at, src);
 }
-// V63fh: a short-lived RAM copy of a flash text, for calls that read the bytes directly (drawing, %s arguments):
+// A short-lived RAM copy of a flash text, for calls that read the bytes directly (drawing, %s arguments):
 // FT("Yes") lives until the end of the statement. Texts in FT/PSTR cost no DRAM (the SRAM hunt).
 struct FlashText { char s[48]; explicit FlashText(const char* p) { copyP(s, sizeof s, p); } const char* c() const { return s; } };
 #define FT(str) (oled2::FlashText(PSTR(str)).c())
@@ -23,21 +23,21 @@ static const int HUD_ROWS = 16;              // the yellow band: settings line +
 
 // ---------------------------------------------------------------- I2C phase encoding ---------------------------------
 // Which bit of a 2-bit phase pair drives SDA. The wiring is fixed: GPIO13 (MOSI) = SDA, GPIO12 (MISO) = SCL.
-// V63eg: the owner's logic analyzer showed the ESP8266 dual write puts the HIGH bit of each pair on MISO and the low
+// The owner's logic analyzer showed the ESP8266 dual write puts the HIGH bit of each pair on MISO and the low
 // bit on MOSI (with the old high-on-MOSI order the clock pattern came out on SDA and the data on SCL). So 0 is the
 // default ("SPI Lines: Normal"); "Swapped" stays as an escape hatch.
 static uint8_t sda_high_bit = 0;
 static inline uint8_t pairOf(int sda, int scl) {
   return sda_high_bit ? (uint8_t)(((sda & 1) << 1) | (scl & 1)) : (uint8_t)(((scl & 1) << 1) | (sda & 1));
 }
-// V63em: START hold, STOP setup and bus-free time in phases (one phase = one SPI clock in dual mode), stretched to
+// START hold, STOP setup and bus-free time in phases (one phase = one SPI clock in dual mode), stretched to
 // the SSD1306 Rev 1.5 I2C minimums for the chosen clock (tHSTART 0.6 us, tSSTOP 0.6 us, tIDLE 1.3 us). Data bits
 // stay 3 phases each: they are 99 % of the stream, so above ~1.2 MHz the bit cycle (2.5 us) and, from 4 MHz, the
 // SDA hold (0.3 us) remain faster than the datasheet minimum, as before.
 static uint8_t t_hstart = 1, t_sstop = 1, t_idle = 1;
 static inline uint8_t phasesFor(uint32_t ns, uint32_t clockHz) {
   const uint32_t n = (uint32_t)(((uint64_t)ns * clockHz + 999999999ULL) / 1000000000ULL);
-  return (uint8_t)(n < 1 ? 1 : (n > 200 ? 200 : n));   // V63ff: up to 80 MHz (was 60)
+  return (uint8_t)(n < 1 ? 1 : (n > 200 ? 200 : n));   // Up to 80 MHz (was 60)
 }
 static void phaseTiming(uint32_t clockHz) {
   t_hstart = phasesFor(600, clockHz);
@@ -45,11 +45,11 @@ static void phaseTiming(uint32_t clockHz) {
   const uint8_t freeN = phasesFor(1300, clockHz);       // STOP's trailing idle + the next START's leading idle
   t_idle = (uint8_t)(freeN > 1 ? freeN - 1 : 1);
 }
-// V63fb: the stream is made of 7-byte blocks (28 phases), and FIFO chunks are cut only between blocks.
-// The owner's captures (V63ez, V63fa, 400 kHz) show what the ESP8266 does at the end of every FIFO transfer: on the
+// The stream is made of 7-byte blocks (28 phases), and FIFO chunks are cut only between blocks.
+// The owner's captures (400 kHz) show what the ESP8266 does at the end of every FIFO transfer: on the
 // trailing SCK fall both lines go LOW (MOSI and MISO shift out 0), about 3 us later MISO (= SCL) is released and the
 // pull-up takes it high, and the next transfer drives it again. So every gap adds: SDA -> 0, SCL low, then SCL high.
-// V63ea..V63ez ended chunks in the middle of bytes, V63fa ended them with SCL high (then pulled low and released =
+// Ending chunks in the middle of bytes, or ending them with SCL high (then pulled low and released =
 // one extra clock): both slip bits. A gap is harmless only where the stream itself is "SDA 0, SCL low" and its next
 // phase is "SDA 0, SCL high" (the gap's SCL rise is then the intended one, and if the gap is too short to float, the
 // next chunk drives it), or where the bus is idle (a stray START/STOP with no byte).
@@ -82,8 +82,8 @@ struct PhaseWriter {
     push(p, 0); push(0, 0);
   }
   void stop() {                                          // after a byte unit (SDA low, SCL low)
-    // V63fd: the last ACK's clock, then SCL low so the panel lets go of SDA, then the STOP. Without the low phase
-    // the panel still held SDA low (its ACK) and no STOP ever reached it (V63fb capture).
+    // The last ACK's clock, then SCL low so the panel lets go of SDA, then the STOP. Without the low phase
+    // the panel still held SDA low (its ACK) and no STOP ever reached it (seen in a capture).
     push(0, 1); push(0, 0);
     uint8_t ks = t_sstop < 1 ? 1 : t_sstop; if (ks > 4 * BLOCK - 3) ks = 4 * BLOCK - 3;
     for (uint8_t i = 0; i < ks; ++i) push(0, 1);
@@ -123,22 +123,22 @@ static uint16_t buildCommands(uint8_t* out, uint16_t cap, uint8_t addr7, const u
 }
 // Head of one plane: command transaction (optional mux re-write, contrast, horizontal addressing over the whole panel),
 // then START + address + 0x40 (data follows).
-static const uint16_t HEAD_CAP = 224, TAIL_CAP = 35;   // V63fz: tail 35 = its size at 80 MHz (was 63)
-static const uint16_t HEAD_CAP_KEEP_NOTE = 0;   // V63fb: 7-byte units (head <= 2 STARTs + 17 bytes + STOP)
-// V63ex: startLineCmd = the 40h..7Fh command to restore the base start line after a low-mux phase (0 = none).
-// V63fw: the firmware no longer sends one-transaction planes; kept for the host stream tests (non-paged PlaneStream).
+static const uint16_t HEAD_CAP = 224, TAIL_CAP = 35;   // Tail 35 = its size at 80 MHz (was 63)
+static const uint16_t HEAD_CAP_KEEP_NOTE = 0;   // 7-byte units (head <= 2 STARTs + 17 bytes + STOP)
+// startLineCmd = the 40h..7Fh command to restore the base start line after a low-mux phase (0 = none).
+// The firmware no longer sends one-transaction planes; kept for the host stream tests (non-paged PlaneStream).
 static inline uint16_t buildHead(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t contrast, bool muxSync, uint8_t startLineCmd = 0) {
   PhaseWriter w; w.reset(out, cap);
   w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
   if (muxSync) { w.byte(0xA8); w.byte(0x3F); }
-  if (startLineCmd) w.byte(startLineCmd);                 // V63ep/V63ex: back to the base start line after a C8h low-mux phase
+  if (startLineCmd) w.byte(startLineCmd);                 // Back to the base start line after a C8h low-mux phase
   const uint8_t cmds[] = {0x81, contrast, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
   for (uint8_t c : cmds) w.byte(c);
   w.stop(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x40);
   phaseHold(w);
   return w.overflow ? 0 : w.n;
 }
-// V63es Park+write: the head without contrast or mux (addressing only), then the data START. V63fw: host stream tests only.
+// Park+write: the head without contrast or mux (addressing only), then the data START. Host stream tests only.
 static inline uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) {
   PhaseWriter w; w.reset(out, cap);
   w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
@@ -148,16 +148,16 @@ static inline uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) 
   phaseHold(w);
   return w.overflow ? 0 : w.n;
 }
-// V63et page-by-page writes: one page's header (horizontal mode, full width, that page only, then the data START);
+// Page-by-page writes: one page's header (horizontal mode, full width, that page only, then the data START);
 // the page then ends with the normal tail (STOP). The plane head becomes a command-only transaction (headCommands).
-static const uint16_t PAGE_HDR_CAP = 119;               // V63fz: its size at 80 MHz (was 140)              // V63fb: 12 byte units + STOP block(s); V63ff: 5 at 80 MHz
-// V63fz: every slot is sized to its worst case at the fastest SPI clock (80 MHz: the START/STOP/idle holds are longest
+static const uint16_t PAGE_HDR_CAP = 119;               // Its size at 80 MHz (was 140): 12 byte units + STOP block(s); 5 at 80 MHz
+// Every slot is sized to its worst case at the fastest SPI clock (80 MHz: the START/STOP/idle holds are longest
 // there); tests/cpp/oled2_stream_test.cpp checks each builder at every listed clock against these caps.
-static const uint16_t SHEAD_CAP = 98;                   // V63fw: a plane's head is commands only (V63fz: was 63, too small above ~20 MHz; V63gs: 7 commands, was 84)
-static const uint16_t PRE_CAP = 84;                     // mux pulse transaction (V63gs: 5 commands with Mux high, was 2 / 63)
-static const uint16_t MID_CAP = 70;                     // V63eq: the delayed start-line transaction (V63gs: + D3 offset, 3 commands, was 56)
-static const uint16_t UNPARK_CAP = 98;                  // V63es: Park+write unpark transaction per plane (V63gs: 7 commands, was 5 / 84)
-// V63fz: the session setup (clean state + D5/D9/DB/scan/offset/start line) is no longer held in stream_buf: sendSetup
+static const uint16_t SHEAD_CAP = 98;                   // A plane's head is commands only (7 commands; was 63, too small above ~20 MHz)
+static const uint16_t PRE_CAP = 84;                     // mux pulse transaction (5 commands with Mux high)
+static const uint16_t MID_CAP = 70;                     // The delayed start-line transaction (+ D3 offset, 3 commands)
+static const uint16_t UNPARK_CAP = 98;                  // Park+write unpark transaction per plane (7 commands)
+// The session setup (clean state + D5/D9/DB/scan/offset/start line) is no longer held in stream_buf: sendSetup
 // builds it on the stack in transactions of up to SETUP_CHUNK_CMDS command bytes, cut between commands.
 static const unsigned SETUP_CHUNK_CMDS = 12;
 static const uint16_t SETUP_CHUNK_CAP = 133;
@@ -185,14 +185,14 @@ static uint16_t buildTail(uint8_t* out, uint16_t cap) {
   return w.overflow ? 0 : w.n;
 }
 
-// V63en: vertical mirror of a 128x64 page buffer: page p <-> page 7-p, bits reversed (row y <-> row 63-y).
+// Vertical mirror of a 128x64 page buffer: page p <-> page 7-p, bits reversed (row y <-> row 63-y).
 static const uint8_t REV4[16] = {0x0, 0x8, 0x4, 0xC, 0x2, 0xA, 0x6, 0xE, 0x1, 0x9, 0x5, 0xD, 0x3, 0xB, 0x7, 0xF};   // RAM: ISR
 OLED2_ISR static inline uint8_t rev8(uint8_t b) { return (uint8_t)((REV4[b & 15] << 4) | REV4[b >> 4]); }
 // Byte i of the mirrored image, read from the unmirrored buffer.
 OLED2_ISR static inline uint8_t mirrorByteAt(const uint8_t* buf, uint16_t i) {
   return rev8(buf[(uint16_t)(((7U - (i >> 7)) << 7) | (i & 127U))]);
 }
-// V63er: byte i as sent: mirrored or not, and black unless the plane is shown or the byte lies in a HUD page.
+// Byte i as sent: mirrored or not, and black unless the plane is shown or the byte lies in a HUD page.
 OLED2_ISR static inline uint8_t planeByte(const uint8_t* buf, uint16_t i, bool vflip, bool shown, uint8_t hudPages) {
   const uint16_t src = vflip ? (uint16_t)(((7U - (i >> 7)) << 7) | (i & 127U)) : i;
   if (!shown && !((hudPages >> (src >> 7)) & 1)) return 0;
