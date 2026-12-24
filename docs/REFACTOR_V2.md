@@ -192,6 +192,7 @@ One PR per header, in this order: `renderer.h`, `world.h`, `oled_2bit_core.h`, `
 
 - **Check (first four):** `pure-move` label (identical firmware against the base build, see Phase 3); host tests green; for the OLED headers also `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh` pictures unchanged.
 - **`device_ui.h` is different:** its groups are interleaved, so the split reorders code. Its check is unchanged `tests/ui` goldens, section sizes within a few bytes and one board boot. Its last split (V63cs) followed the owner's plan, so agree the cut points first (D6). Follow the **Menu changes** rule in `AGENTS.md`.
+- **`device_ui.h` as split (D6 decided 2026-12-24):** the order of the old code forced these adjustments to the table above. `menu_model.h` holds the state, the pinned-status helpers, the page maps and descriptions, and includes the log headers in its middle because they need its state and its descriptions need them. `menuSettingFor` and `menuBuildItems` are in `menu_settings.h` (they read its table). `menuLogSelectionHint`, `menuTitleForState` and `menuRenderDiagFinish` stay in `device_ui.h` (they need the settings state, and the screens use them). Of the memory block only the heap tracker (`memDiagTrack` ... `memDiagTick`, `menuOpenMemDiag`) moved to the top of `device_mem_view.h`; the page flags stay in `menu_model.h` because settings and the OLED code read them earlier. `wifi_manager.h` holds the Wi-Fi state and logic, `menu_input.h` the page changes and input.
 
 ### Phase 5 — Globals and ownership
 
@@ -238,7 +239,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | D3 | Where Windows users get desktop `.exe` files | GitHub Actions artifact | Resolved |
 | D4 | Rewrite git history to shrink clones | No | — |
 | D5 | Version-tag comments: keep reason and drop tag / drop entirely / leave | Keep reason, drop tag, keep hardware-fault tags | Phase 6 |
-| D6 | `device_ui.h` cut points | Table in Phase 4 | Phase 4 (`device_ui.h`) |
+| D6 | `device_ui.h` cut points | Table in Phase 4. **Decided 2026-12-24 ("Yes, use the plan's cuts")**; the code order forced three adjustments, listed in the Phase 4 table notes | Resolved |
 | D7 | Which session or agent does each phase | — | — |
 
 ## Progress
@@ -249,7 +250,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | 1 One entry header | Merged in V64ba. Desktop keeps its own loop driver. | [#76](https://github.com/kouzerumatsukite/Minespclone/pull/76) |
 | 2 Repo root and committed output | Merged in V64bi. Assets kept as owner photos. Windows executables come from the `minespclone-desktop-windows` Actions artifact. | [#87](https://github.com/kouzerumatsukite/Minespclone/pull/87) |
 | 3 Firmware folders | Merged in V64em (#188): pure move, nosdk8266 sections identical to the base build. `surface_pool.h` is in `world/`; `view_distance.h` and `iram_tiers.h` in `core/`; `iram_tier*.ld` stay in `firmware/minespclone/`. | this PR |
-| 4 Header splits | Merged (pure moves, nosdk8266 identical): `oled_2bit_core.h` (#189), `device_oled_2bit_impl.h` (#190), `renderer.h` (#191). In review: `world.h` split into six parts (#192). Still to do: `device_ui.h`, which needs the cut points agreed first (D6). | #189, #190, #191, #192 |
+| 4 Header splits | Merged (pure moves, nosdk8266 identical): `oled_2bit_core.h` (#189), `device_oled_2bit_impl.h` (#190), `renderer.h` (#191). `world.h` split into six parts (#192). `device_ui.h` split into five parts plus the heap tracker moving to `device_mem_view.h` (this PR, cut points as decided in D6; goldens unchanged, nosdk8266 sections equal except `.bss` +8 B). Not flashed yet: needs one board boot. | #189, #190, #191, #192, this PR (`device_ui.h`) |
 | 5 Globals | not started | |
 | 6 Version-tag comments | not started | |
 

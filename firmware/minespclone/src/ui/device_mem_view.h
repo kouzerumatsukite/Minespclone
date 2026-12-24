@@ -2,7 +2,40 @@
 // V63gd: Others > Memory view. Six pages (Left/Right): Heap, World pool, Log, Display, Render, Firmware. Up/Down
 // scroll a page that does not fit; Select opens the page's small menu (its own options, Close, Cancel).
 // Every page is a list of rows: a bar row (bytes + % of a reference) or a text row (label + value).
-// Included after device_ui_oled.h (it reads the grey-mode buffers); the state lives in device_ui.h.
+// Included after device_ui_oled.h (it reads the grey-mode buffers); the page state (menu_show_mem_diag, mem_view_page...)
+// is in menu_model.h. The heap tracker (Refactor v2 Phase 4: moved here from device_ui.h) comes first.
+
+static uint32_t mem_peak_free = 0, mem_low_free = 0xFFFFFFFFUL;
+struct MemDiag { uint32_t free, block, low, peak, stack; uint8_t frag; };
+static inline void memDiagTrack() {
+  const uint32_t f = platformFreeHeap();
+  if (f > mem_peak_free) mem_peak_free = f;
+  if (f < mem_low_free) mem_low_free = f;
+}
+static MemDiag memDiagSample() {
+  memDiagTrack();
+  MemDiag d;
+  d.free = platformFreeHeap(); d.block = platformMaxFreeBlock(); d.frag = platformHeapFragPct();
+  d.low = mem_low_free; d.peak = mem_peak_free ? mem_peak_free : 1U; d.stack = platformFreeStack();
+  return d;
+}
+static inline unsigned memDiagPct(uint32_t v, uint32_t peak) { return peak ? (unsigned)((uint64_t)v * 100U / peak) : 0U; }
+static void memDiagReset() { mem_peak_free = 0; mem_low_free = 0xFFFFFFFFUL; memDiagTrack(); }
+static void menuOpenMemDiag() {
+  menu_show_mem_diag = true; mem_diag_dirty = false;
+  mem_view_page = 0; mem_view_top = 0; mem_view_menu = false; mem_view_menu_cursor = 0;
+  menu_dirty = true; menu_sync_req = true;
+  const MemDiag d = memDiagSample();
+  platformLog("[MEM] diag open: free %u B, block %u B, lowest %u B, peak %u B, frag %u%%\n",
+              (unsigned)d.free, (unsigned)d.block, (unsigned)d.low, (unsigned)d.peak, (unsigned)d.frag);
+}
+static bool memDiagTick(uint32_t now) {               // true every 250 ms while the diag is open
+  static uint32_t last = 0;
+  if ((uint32_t)(now - last) < 250U) return false;
+  last = now;
+  return true;
+}
+
 // All labels are flash strings copied into RAM rows here: the drawing code reads RAM only (V63gb).
 
 struct MemRow {
