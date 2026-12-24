@@ -328,7 +328,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
   };
   const bool clouds=cloudsActive();
   for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
-    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // V64a (R0): lanes of this row that met unknown space
+    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // R0: Lanes of this row that met unknown space
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
@@ -346,7 +346,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     } else {
     const int32_t firstY=first(oy,dy,ddy);
     const uint16_t rowSky=renderSky(dy);
-    // V63hr: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
+    // The sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
     if(cloudT) cloudSkyRow(strip_buf,SCREEN_W,rowSky,cloudT,dy,ox,oz,bx,bz,rx,rz);
     else for(int px=0;px<SCREEN_W;++px) strip_buf[px]=rowSky;
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -387,7 +387,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
-        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
+        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // The cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
 #if defined(ENGINE_BROWSER_LIMITS)
         if(localCache)
@@ -529,7 +529,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
-                if(emptyUnknown) {   // V64b (R1): first unknown subchunk of this lane; Fog stops the lane here
+                if(emptyUnknown) {   // R1: First unknown subchunk of this lane; Fog stops the lane here
                   const uint32_t laneBit=1U<<((base+i)&31); uint32_t &laneWord=res_hole_lanes[(base+i)>>5];
                   if(!(laneWord&laneBit)) {laneWord|=laneBit; resNoteFirstUnknown(x>>3,z>>3,y>>3);}
                   if(unknown_fog) {pending.clear(i); break;}   // strip_buf already holds the sky colour
@@ -686,7 +686,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
   };
   const bool clouds=cloudsActive();
   for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
-    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // V64a (R0): lanes of this row that met unknown space
+    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // R0: Lanes of this row that met unknown space
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
@@ -704,7 +704,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     } else {
     const int32_t firstY=first(oy,dy,ddy);
     const uint16_t rowSky=renderSky(dy);
-    // V63hr: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
+    // The sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
     if(cloudT) cloudSkyRow(strip_buf,SCREEN_W,rowSky,cloudT,dy,ox,oz,bx,bz,rx,rz);
     else for(int px=0;px<SCREEN_W;++px) strip_buf[px]=rowSky;
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -746,7 +746,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
-        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
+        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // The cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
 #if defined(ENGINE_BROWSER_LIMITS)
         if(localCache)
@@ -889,7 +889,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
-                if(emptyUnknown) {   // V64b (R1): first unknown subchunk of this lane; Fog stops the lane here
+                if(emptyUnknown) {   // R1: First unknown subchunk of this lane; Fog stops the lane here
                   const uint32_t laneBit=1U<<((base+i)&31); uint32_t &laneWord=res_hole_lanes[(base+i)>>5];
                   if(!(laneWord&laneBit)) {laneWord|=laneBit; resNoteFirstUnknown(x>>3,z>>3,y>>3);}
                   if(unknown_fog) {pending.clear(i); break;}   // strip_buf already holds the sky colour

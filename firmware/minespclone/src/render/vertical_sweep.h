@@ -166,7 +166,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
   const int row_lo = render_row_lo, row_hi = render_row_hi;
   int remaining = row_hi - row_lo;
   RPROF_T0(rp_sky);
-  // V63hr: per-row ray parameter, built once per frame. A column has one direction, so Fast is done here in
+  // per-row ray parameter, built once per frame. A column has one direction, so Fast is done here in
   // line: one 32-bit multiply-add per axis and a bit test; Fancy goes through cloudSky.
   const bool fancy = sky_cloud_mode == CLOUD_FANCY;
   const int32_t cx0 = ox + cloud_origin_x, cz0 = oz + cloud_origin_z, dx12 = dx >> 4, dz12 = dz >> 4;
@@ -201,7 +201,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
   int cachedRegionX=-2,cachedRegionZ=-2;
 #endif
   uint8_t yieldCounter = 0;
-  bool res_hole = false;   // V64a (R0): this screen column already counted as a hole
+  bool res_hole = false;   // R0: This screen column already counted as a hole
   while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d) {
@@ -280,7 +280,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
       }
 #endif
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
-      // V64b (R1): rows of unloaded subchunks; with Unknown Chunks = Fog they behave as solid and draw the sky colour.
+      // R1: Rows of unloaded subchunks; with Unknown Chunks = Fog they behave as solid and draw the sky colour.
       const auto unknownRows = sweepUnknown<N>(col);
       const auto fogRows = unknown_fog ? unknownRows : SweepRows<N>{};
       {
@@ -293,7 +293,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
           cachedX[level] = cx; cachedZ[level] = cz;
           LAB_SWEEP_PENDING(pending,3-level,1);
           if(level)LAB_SWEEP_PENDING(pending,4,1);
-          const auto chunkY = sweepChunkY<N>(col,size,vx&7,vz&7) | fogRows;   // V64b: Fog stops rays in unknown space
+          const auto chunkY = sweepChunkY<N>(col,size,vx&7,vz&7) | fogRows;   // Fog stops rays in unknown space
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
           const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
@@ -302,7 +302,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
           const bool xWins = bx < bz;
           const int32_t boundary = xWins ? bx : bz;
           const int32_t end = boundary < depthLimit ? boundary : depthLimit;
-          if (level == 0) {   // V64a (R0): a new 8x8 column; count a hole when a pending ray crosses unknown space
+          if (level == 0) {   // R0: A new 8x8 column; count a hole when a pending ray crosses unknown space
             resTouchColumn(col);
             const auto bits = res_hole ? SweepRows<N>{} : unknownRows;
             if (bits) {
@@ -311,7 +311,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
               const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
               const int hi = (int)((highA > highB ? highA : highB)>>36);
               const auto met = bits & sweepBankRange<N>(lo,hi);
-              if (met) {   // V64b (R1): the column's first unknown subchunks for R3
+              if (met) {   // R1: The column's first unknown subchunks for R3
                 res_hole = true; resNoteHole();
                 for (unsigned u = 0; u < N*4; ++u) if (met.w[u/4] & (0xFFUL << ((u&3)*8))) resNoteFirstUnknown(vx >> 3, vz >> 3, u);
               }
@@ -417,7 +417,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
                 u = ox + (int32_t)(((int64_t)dx*t)>>16);
                 v = oz + (int32_t)(((int64_t)dz*t)>>16);
               }
-              if (fogRows.has(vy)) {   // V64b (R1): reached unloaded space with Fog on
+              if (fogRows.has(vy)) {   // R1: Reached unloaded space with Fog on
                 dst[py] = renderSky(slope);
                 pending[word] &= ~(1U<<bit);
                 --remaining;
@@ -470,7 +470,7 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
     const uint32_t a = d < 0 ? -d : d;
     sweep_inv_slope[y] = a > 1 ? (uint32_t)((1ULL<<32)/a) : (a ? 0xffffffffU : 0);
   }
-  // V63hr: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
+  // The ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
   // stack, fits uint16: below CLOUD_FAR << 8) instead of once per pixel in every column.
   uint16_t cloud_t[VIEW_H];
   const bool clouds = cloudsActive();

@@ -1,7 +1,7 @@
 #pragma once
-// V63bs: which display(s) this boot drives, decided at run time so one firmware fits every wiring.
+// Which display(s) this boot drives, decided at run time so one firmware fits every wiring.
 //
-// Wirings and probe order: see the SSD1306 pin block in device_platform.h (V63bt). In short, on a Wemos D1 mini:
+// Wirings and probe order: see the SSD1306 pin block in device_platform.h. In short, on a Wemos D1 mini:
 //   OLED on D7/D6 (MOSI/MISO)  -> OLED only, 2-bit mode possible later
 //   OLED on D4/D6 + TFT        -> dual: menus on the OLED, game on the TFT
 //   OLED on D2/D1 (I2C default, = TFT CS/DC) -> OLED only
@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum DisplayMode : uint8_t { DISPLAY_TFT = 0, DISPLAY_OLED = 1, DISPLAY_DUAL = 2 };
-enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT, WIRING_I2S_HEADER };   // V64ab: I2S header = SDA GPIO3 (I2S DOUT), SCL GPIO2 (I2S WS)
+enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT, WIRING_I2S_HEADER };   // I2S header = SDA GPIO3 (I2S DOUT), SCL GPIO2 (I2S WS)
 
 #ifndef MINESPCLONE_DISPLAY
   #if defined(MINESPCLONE_SSD1306_MENU_ONLY) && MINESPCLONE_SSD1306_MENU_ONLY
@@ -39,7 +39,7 @@ static inline const char* displayModeName() {
 }
 // Only the SPI-header wiring can later drive the panel from the SPI FIFO (2-bit mode).
 static inline bool displayOled2BitCapable() { return display_mode == DISPLAY_OLED && display_wiring == WIRING_SPI_HEADER; }
-// V64ab: the I2S wiring (OLED on GPIO3 / GPIO2) drives the same grey modes through the I2S transmitter instead.
+// The I2S wiring (OLED on GPIO3 / GPIO2) drives the same grey modes through the I2S transmitter instead.
 static inline bool displayOledI2sCapable() { return display_mode == DISPLAY_OLED && display_wiring == WIRING_I2S_HEADER; }
 static inline const char* displayWiringName(uint8_t w) {
   return w == WIRING_SPI_HEADER ? "on the SPI header" : w == WIRING_DUAL ? "on the dual pins"

@@ -176,7 +176,7 @@ static inline uint16_t IRAM_TIER2 blendSkyFog(uint16_t color, int32_t t, int32_t
 #ifndef LAB_RAY_TEXTURE
 #define LAB_RAY_TEXTURE(...) ((void)0)
 #endif
-// V64aj: skip interior faces between adjacent glass blocks and the eye's own voxel (noclip).
+// Skip interior faces between adjacent glass blocks and the eye's own voxel (noclip).
 static __attribute__((noinline)) bool glassFaceHidden(int vx, int vy, int vz, int axis, int dir_sign, bool at_eye) {
   if (at_eye) return true;
   const int nx = axis == 0 ? vx - dir_sign : vx;
@@ -249,7 +249,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   const int worldH = active_world_h;
   const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
   const int yhi = (!out_hit && stepY>0) ? render_yhi : (vy > worldH-1 ? vy : worldH-1);
-  // V64a (R0) residency metrics: one hole per ray, not for the crosshair ray (its slots count as touched).
+  // R0 residency metrics: one hole per ray, not for the crosshair ray (its slots count as touched).
   bool res_hole = out_hit != nullptr;
   PoolSlot res_last = INVALID_SLOT;
   LAB_RAY_EVENT(0, vx, vy, vz, 0, 0);
@@ -276,7 +276,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
           const PoolSlot slot = chunkSlot(col,sy);
           if (!chunkInline(col,sy) && slot != res_last) { res_last = slot; resTouchSlot(slot); }
           size = hddaChunkEmptySize(col,sy,vx&7,ly,vz&7);
-        } else if (resColumnUnknown(col, sy)) {   // V64b (R1): unloaded space
+        } else if (resColumnUnknown(col, sy)) {   // R1: Unloaded space
           if (!res_hole) { res_hole = true; resNoteHole(); resNoteFirstUnknown(cx, cz, sy); }
           if (unknown_fog && !out_hit) goto ray_miss;   // Fog: stop here, sky / fog colour
         }
@@ -419,7 +419,7 @@ static uint16_t traceCrosshairRay(
   const int32_t deltaDistY = rayAxisDelta(absY, use_hdda);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = rayAxisStart(stepY > 0 ? FP_ONE - fracY : fracY, deltaDistY, absY);
-  // V63hr: a single ray sees the same clouds as the frame's row for that direction.
+  // A single ray sees the same clouds as the frame's row for that direction.
   cloudFrameSetup();
   cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL && (!labLongRays() || deltaDistY != INT32_MAX) ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
   uint16_t color = cfg.fog_enabled
@@ -440,7 +440,7 @@ static inline int renderRowStart(int stride_start, int stride) {
   return y > stride_start ? y : stride_start;
 }
 
-// V64ap: noinline so each instance keeps its own section (iram_tier3.ld places them on nosdk8266); inlined, they
+// Noinline so each instance keeps its own section (iram_tier3.ld places them on nosdk8266); inlined, they
 // sat in engineRenderViewport(). ENGINE_IRAM is ignored by GCC on templates.
 template <bool FOG_ENABLED>
 static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(

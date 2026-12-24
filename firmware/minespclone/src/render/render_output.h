@@ -27,29 +27,29 @@ enum RenderStyle : uint8_t {
   RS_VBOUND,         // voxel boundaries: line wherever the hit voxel/face changes between neighbouring pixels
   RS_VEDGE           // voxel edges: line only where the supporting plane changes (coplanar faces merge)
 };
-// V63dx: DITHER_BAYER42 is the 4x2 matrix (4 wide, 2 tall) for HDDA and the plane renderers; DITHER_BAYER24 is the same
+// DITHER_BAYER42 is the 4x2 matrix (4 wide, 2 tall) for HDDA and the plane renderers; DITHER_BAYER24 is the same
 // matrix transposed (2 wide, 4 tall), used instead while V-Sweep renders. Only DITHER_BAYER42 is an output mode.
-// V63fj: the 8x8 Bayer is gone (owner); its value 1 stays unused so the numbers keep matching ditherPixelMode.
+// The 8x8 Bayer is gone (owner); its value 1 stays unused so the numbers keep matching ditherPixelMode.
 enum OledDither : uint8_t { DITHER_BLUE = 0, DITHER_BAYER4 = 2, DITHER_BAYER2, DITHER_THRESHOLD, DITHER_FS,
                             DITHER_BAYER42, DITHER_BAYER24 };
 
-// output_on_oled lives in display_mode.h (V63bs: decided at boot; host tools still pick it at build time).
+// output_on_oled lives in display_mode.h (decided at boot; host tools still pick it at build time).
 #define OUTPUT_ON_OLED (output_on_oled)
 #define OUTPUT_MODE_COUNT ((uint8_t)(output_on_oled ? 13 : 9))
-#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 1 : 0))   // OLED default: 4x4 Bayer (V63fj: index 1)
-// V63fj: OLED mode index saved before 8x8 Bayer was removed (EEPROM marker 0x5D) -> the list below (marker 0x5E).
+#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 1 : 0))   // OLED default: 4x4 Bayer (index 1)
+// OLED mode index saved before 8x8 Bayer was removed (EEPROM marker 0x5D) -> the list below (marker 0x5E).
 static inline uint8_t outputModeFromV1(uint8_t old) { return old == 0 ? 0 : old == 1 ? 1 : (uint8_t)(old - 1); }
 
 static uint8_t render_style = RS_TEXTURE;
 static uint8_t oled_dither = DITHER_BAYER4;
 static uint8_t output_mode = OUTPUT_MODE_DEFAULT;   // index into the TFT or OLED list, persisted in EEPROM
-static uint8_t output_mode_saved_oled = 0xFF, output_mode_saved_tft = 0xFF;   // V63bs: one saved mode per display kind
+static uint8_t output_mode_saved_oled = 0xFF, output_mode_saved_tft = 0xFF;   // One saved mode per display kind
 static int8_t  oled_brightness = 0;                  // -4..+4 (16 luma levels per step)
 static bool    oled_invert = false;
 
 static const char output_names_tft[9][13] PROGMEM = {
   "Normal", "Grid", "Block ID", "1x1x1 Shaded", "Raysteps", "Depth", "Face Axis", "Voxel Bounds", "Voxel Edges"};
-// V63dx: "4x2 Bayer" was appended. V63fj: "8x8 Bayer" (was index 1) removed; saved indexes are converted on load.
+// "4x2 Bayer" was appended. "8x8 Bayer" (was index 1) removed; saved indexes are converted on load.
 static const char output_names_oled[13][11] PROGMEM = {
   "Blue Noise", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette", "Vox Bounds", "Vox Edges", "FS Dither", "Distance",
   "4x2 Bayer"};
@@ -75,8 +75,8 @@ static void edgeRelease();   // frees the pixel-neighbour rows used by the edge 
 static void applyOutputMode() {
   if (output_mode >= OUTPUT_MODE_COUNT) output_mode = OUTPUT_MODE_DEFAULT;
   if (OUTPUT_ON_OLED) {
-    // V63fj: Block ID, Shade and Distance used the 8x8 Bayer; they use the 4x4 now.
-    // V63go: Shade uses the 4x2 Bayer (2x4 while V-Sweep renders, as the 4x2 output mode), with exact face levels.
+    // Block ID, Shade and Distance used the 8x8 Bayer; they use the 4x4 now.
+    // Shade uses the 4x2 Bayer (2x4 while V-Sweep renders, as the 4x2 output mode), with exact face levels.
     static const uint8_t style[13]  = {RS_TEXTURE, RS_TEXTURE, RS_TEXTURE, RS_TEXTURE,
                                        RS_BLOCK_GRAY, RS_SHADE_GRAY, RS_GRID_MONO, RS_SILHOUETTE, RS_VBOUND, RS_VEDGE,
                                        RS_TEXTURE, RS_DEPTH, RS_TEXTURE};
@@ -93,7 +93,7 @@ static void applyOutputMode() {
   if (!(OUTPUT_ON_OLED && oled_dither == DITHER_FS)) fsRelease();
 }
 
-// V63bs: pick the saved mode of the display kind in use (after loadConfig and again after display detection).
+// Pick the saved mode of the display kind in use (after loadConfig and again after display detection).
 static void outputModeSelectForDisplay() {
   const uint8_t saved = output_on_oled ? output_mode_saved_oled : output_mode_saved_tft;
   output_mode = saved < OUTPUT_MODE_COUNT ? saved : OUTPUT_MODE_DEFAULT;
@@ -105,15 +105,15 @@ static inline uint16_t styleRgb565(unsigned r, unsigned g, unsigned b) {
 }
 static inline uint16_t styleGray565(unsigned g) { return styleRgb565(g, g, g); }
 
-// V63hi: the render lab Chunk inspector's block colours (map.html's palette), indexed by block id; the browser lab's
+// The render lab Chunk inspector's block colours (map.html's palette), indexed by block id; the browser lab's
 // diagnostic outputs (engine/simulator.cpp) use the same 16-entry list.
 static const uint8_t style_block_rgb[16][3] PROGMEM = {
   {23,43,69}, {67,71,78}, {129,134,139}, {151,108,69}, {113,165,77}, {215,195,140}, {67,140,194},
   {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {232,95,15}, {238,247,255}, {163,216,238},
-  {196,230,232}, {52,110,70}};   // V63hk: 14 glass, 15 cactus
+  {196,230,232}, {52,110,70}};   // 14 glass, 15 cactus
 static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom (Axis style)
-static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // V63hi: inspector face shades 1, .78, .9, .55
-// V63go: OLED Shade, one 4x2 Bayer level per face (of 0, 2, 4, 6, 8 dots in 8): top 8 (solid), X side 6, Z side 4,
+static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // Inspector face shades 1, .78, .9, .55
+// OLED Shade, one 4x2 Bayer level per face (of 0, 2, 4, 6, 8 dots in 8): top 8 (solid), X side 6, Z side 4,
 // bottom 2; the sky stays black (renderSky). Each grey is the centre of its level's tone band after the dither's
 // mild gamma, so the level holds at brightness -1..+1 (top and X side also at +2).
 static const uint8_t style_shade_oled[4] = {255, 200, 152, 88};
@@ -123,7 +123,7 @@ static inline uint16_t styleBlockColor(uint8_t block, unsigned mul) {
   return styleRgb565(platformReadByte(c) * mul / 255U, platformReadByte(c + 1) * mul / 255U, platformReadByte(c + 2) * mul / 255U);
 }
 // Unique gray per block id (1..13 -> 13 distinct levels 40..220, stepped by 5 mod 13 so neighbouring ids differ clearly;
-// V63hk: 14 glass and 15 cactus take the two levels above, 235 and 250).
+// 14 glass and 15 cactus take the two levels above, 235 and 250).
 static inline unsigned styleBlockGray(uint8_t block) {
   return block >= 14 ? 235U + ((unsigned)block - 14U) * 15U : 40U + (((unsigned)block * 5U) % 13U) * 15U;
 }
