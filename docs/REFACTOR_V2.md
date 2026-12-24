@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** Phases 0, 1 and 2 merged (V64az, V64ba, V64bi). Phase 3 is in review. The layout inventory below describes the original V64am plan.
+**Status:** Phases 0 to 4 merged. Phase 6 (comments) is in review, one PR per folder. Phase 5 (globals) is not started. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -207,7 +207,7 @@ One PR per header, in this order: `renderer.h`, `world.h`, `oled_2bit_core.h`, `
 
 ### Phase 6 — Version-tag comments
 
-- **Waits on:** D5. Do it after Phase 4 so the splits do not carry the churn.
+- **Waits on:** nothing (D5 decided 2026-12-24). Do it after Phase 4 so the splits do not carry the churn.
 - **Rules (suggested):**
   - Keep the reason, drop the tag: `// V63dt: allocated when…` becomes `// Allocated when…`. `git blame` and `docs/version_history/` keep the when.
   - Keep the tag where the comment points to a hardware failure (Exception 3/9, boot loop, IRAM overflow): `// Hardware fault V63aq: …`, and list these in a new `docs/HARDWARE_LESSONS.md`.
@@ -238,7 +238,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | D2 | `assets/` (8.1 MB, unreferenced): delete, or keep chosen images in `docs/images/` | Keep all owner photos in `assets/` | Resolved |
 | D3 | Where Windows users get desktop `.exe` files | GitHub Actions artifact | Resolved |
 | D4 | Rewrite git history to shrink clones | No | — |
-| D5 | Version-tag comments: keep reason and drop tag / drop entirely / leave | Keep reason, drop tag, keep hardware-fault tags | Phase 6 |
+| D5 | Version-tag comments: keep reason and drop tag / drop entirely / leave | Keep reason, drop tag, keep hardware-fault tags. **Decided 2026-12-24 ("Phase 6, comments")** | Resolved |
 | D6 | `device_ui.h` cut points | Table in Phase 4. **Decided 2026-12-24 ("Yes, use the plan's cuts")**; the code order forced three adjustments, listed in the Phase 4 table notes | Resolved |
 | D7 | Which session or agent does each phase | — | — |
 
@@ -250,8 +250,8 @@ Each is open until the owner answers; the suggestion is only a default.
 | 1 One entry header | Merged in V64ba. Desktop keeps its own loop driver. | [#76](https://github.com/kouzerumatsukite/Minespclone/pull/76) |
 | 2 Repo root and committed output | Merged in V64bi. Assets kept as owner photos. Windows executables come from the `minespclone-desktop-windows` Actions artifact. | [#87](https://github.com/kouzerumatsukite/Minespclone/pull/87) |
 | 3 Firmware folders | Merged in V64em (#188): pure move, nosdk8266 sections identical to the base build. `surface_pool.h` is in `world/`; `view_distance.h` and `iram_tiers.h` in `core/`; `iram_tier*.ld` stay in `firmware/minespclone/`. | this PR |
-| 4 Header splits | Merged (pure moves, nosdk8266 identical): `oled_2bit_core.h` (#189), `device_oled_2bit_impl.h` (#190), `renderer.h` (#191). `world.h` split into six parts (#192). `device_ui.h` split into five parts plus the heap tracker moving to `device_mem_view.h` (this PR, cut points as decided in D6; goldens unchanged, nosdk8266 sections equal except `.bss` +8 B). Not flashed yet: needs one board boot. | #189, #190, #191, #192, this PR (`device_ui.h`) |
+| 4 Header splits | Complete (PRs 189 to 193). Merged (pure moves, nosdk8266 identical): `oled_2bit_core.h` (#189), `device_oled_2bit_impl.h` (#190), `renderer.h` (#191). `world.h` split into six parts (#192). `device_ui.h` split into five parts plus the heap tracker moving to `device_mem_view.h` (this PR, cut points as decided in D6; goldens unchanged, nosdk8266 sections equal except `.bss` +8 B). Not flashed yet: needs one board boot. | #189, #190, #191, #192, this PR (`device_ui.h`) |
 | 5 Globals | not started | |
-| 6 Version-tag comments | not started | |
+| 6 Version-tag comments | In review: one PR per folder (`oled`, `world`, `render`, `core`, `ui`, `app`+`log`+`net`+`usb`), all comment-only. Kept hardware-fault tags are in [HARDWARE_LESSONS.md](HARDWARE_LESSONS.md); `tools/list_version_comments.py` lists what is left. | #194, #196, #197, #198, #199, this PR |
 
 Update this table in each phase's PR.
