@@ -22,7 +22,10 @@ jobs:
         run: |
           BASE="origin/${{ github.base_ref }}"
           VERSION_H=$(python3 tools/paths.py)
-          if git diff "$BASE"...HEAD -- "$VERSION_H" | grep -q '^+#define MINESPCLONE_VERSION'; then
+          # Compare the version define itself, so a moved version header (Refactor v2 Phase 3) is not read as a bump.
+          OLD_H="firmware/minespclone/firmware_version.h"
+          BASE_DEF=$(git show "$BASE:$VERSION_H" 2>/dev/null || git show "$BASE:$OLD_H" || true)
+          if [ "$(printf '%s\n' "$BASE_DEF" | grep '^#define MINESPCLONE_VERSION')" != "$(grep '^#define MINESPCLONE_VERSION' "$VERSION_H")" ]; then
             echo "::error file=$VERSION_H::Do not bump MINESPCLONE_VERSION in a PR; add docs/changes/<name>.md (see docs/changes/README.md)."
             exit 1
           fi
