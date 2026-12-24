@@ -248,8 +248,8 @@ Each is open until the owner answers; the suggestion is only a default.
 | 0 Safety net | Merged in V64az. | [#75](https://github.com/kouzerumatsukite/Minespclone/pull/75) |
 | 1 One entry header | Merged in V64ba. Desktop keeps its own loop driver. | [#76](https://github.com/kouzerumatsukite/Minespclone/pull/76) |
 | 2 Repo root and committed output | Merged in V64bi. Assets kept as owner photos. Windows executables come from the `minespclone-desktop-windows` Actions artifact. | [#87](https://github.com/kouzerumatsukite/Minespclone/pull/87) |
-| 3 Firmware folders | In review: pure move, nosdk8266 sections identical to the base build. `surface_pool.h` is in `world/`; `view_distance.h` and `iram_tiers.h` in `core/`; `iram_tier*.ld` stay in `firmware/minespclone/`. | this PR |
-| 4 Header splits | `oled_2bit_core.h` and `device_oled_2bit_impl.h` split (merged, pure moves); `renderer.h` in review ([#191](https://github.com/kouzerumatsukite/Minespclone/pull/191), pure move, nosdk8266 identical). Other headers in their own PRs. | #191 (`renderer.h`) |
+| 3 Firmware folders | Merged in V64em (#188): pure move, nosdk8266 sections identical to the base build. `surface_pool.h` is in `world/`; `view_distance.h` and `iram_tiers.h` in `core/`; `iram_tier*.ld` stay in `firmware/minespclone/`. | this PR |
+| 4 Header splits | Merged (pure moves, nosdk8266 identical): `oled_2bit_core.h` (#189), `device_oled_2bit_impl.h` (#190), `renderer.h` (#191). In review: `world.h` split into six parts (#192). Still to do: `device_ui.h`, which needs the cut points agreed first (D6). | #189, #190, #191, #192 |
 | 5 Globals | not started | |
 | 6 Version-tag comments | not started | |
 
