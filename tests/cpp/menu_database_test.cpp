@@ -1,6 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../firmware/minespclone/menu_database.h"
+#include "../../firmware/minespclone/src/ui/menu_database.h"
 
 static const char playName[] PROGMEM = "Play Game";
 static const char playDescription[] PROGMEM =

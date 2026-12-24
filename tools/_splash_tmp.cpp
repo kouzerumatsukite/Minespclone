@@ -1,8 +1,8 @@
 // Host preview of the 128x64 OLED Wi-Fi / keyboard / log / gameplay screens (real engine frame, dithered).
 // sh tools/oled_screens_preview.sh [outdir] [scale]
 #include "../desktop/native_platform.h"
-#include "../firmware/minespclone/engine.h"
-#include "../firmware/minespclone/device_oled_screens.h"
+#include "../firmware/minespclone/src/core/engine.h"
+#include "../firmware/minespclone/src/oled/device_oled_screens.h"
 #include <string>
 #include <sys/stat.h>
 using namespace deviceOledScreens;

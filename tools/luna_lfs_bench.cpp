@@ -1,6 +1,6 @@
 #include "luna_lfs_platform.h"
-#include "device_diagnostics.h"
-#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/src/app/device_diagnostics.h"
+#include "../firmware/minespclone/src/core/engine.h"
 
 uint32_t luna_bd_reads, luna_bd_progs, luna_bd_erases, luna_bd_syncs;
 uint32_t luna_bd_read_bytes, luna_bd_prog_bytes;

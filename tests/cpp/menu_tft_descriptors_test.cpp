@@ -1,6 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../firmware/minespclone/menu_tft_descriptions.h"
+#include "../../firmware/minespclone/src/ui/menu_tft_descriptions.h"
 
 int main() {
   const unsigned count = sizeof(menu_tft_descriptions) / sizeof(menu_tft_descriptions[0]);

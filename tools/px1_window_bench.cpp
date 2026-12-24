@@ -2,7 +2,7 @@
 // whenever the 256 B chunk fills, optional periodic flush), decodes it back and compares, then prints sizes.
 // Build one binary per setting, e.g.:
 //   g++ -std=c++17 -O2 -DPX1_ENC_WINDOW=512 tools/px1_window_bench.cpp -o /tmp/pxw512 && /tmp/pxw512 logs...
-#include "../firmware/minespclone/px1.h"
+#include "../firmware/minespclone/src/log/px1.h"
 #include <chrono>
 #include <cstdio>
 #include <string>

@@ -4,7 +4,7 @@
 #endif
 #include <algorithm>
 #include <iterator>
-#include "../../firmware/minespclone/device_files.h"
+#include "../../firmware/minespclone/src/net/device_files.h"
 static int fails=0;
 #define CHECK(c) do{if(!(c)){++fails;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
 static AsyncWebServerRequest run(const char*route,std::map<std::string,std::string> q,bool auth=true,int method=HTTP_GET){AsyncWebServerRequest r;r.authed=auth;r.path=route;for(auto&kv:q)r.q[kv.first]=Param{String(kv.second.c_str())};

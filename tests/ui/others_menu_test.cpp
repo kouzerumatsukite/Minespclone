@@ -4,11 +4,11 @@
 #define ESP8266 1
 #define ARDUINO_ARCH_ESP8266 1
 #include "mock/Arduino.h"
-#include "../../firmware/minespclone/device_platform.h"
-#include "../../firmware/minespclone/engine.h"
-#include "../../firmware/minespclone/device_session.h"
-#include "../../firmware/minespclone/device_ui.h"
-#include "../../firmware/minespclone/device_app.h"
+#include "../../firmware/minespclone/src/app/device_platform.h"
+#include "../../firmware/minespclone/src/core/engine.h"
+#include "../../firmware/minespclone/src/app/device_session.h"
+#include "../../firmware/minespclone/src/ui/device_ui.h"
+#include "../../firmware/minespclone/src/app/device_app.h"
 #include <string>
 #include <unistd.h>
 static int fails = 0;

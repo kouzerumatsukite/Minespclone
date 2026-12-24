@@ -1,7 +1,7 @@
 // Compare horizontal shared-slab traversal against Plane AoS (same event
 // order, budget, texture atlas, cloud/fog and world storage accessors).
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cassert>
 #include <filesystem>
 #include <cstdio>

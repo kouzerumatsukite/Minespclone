@@ -8,7 +8,7 @@
 #include <chrono>
 #include <cassert>
 #define platformSerialPrintf(...) std::printf(__VA_ARGS__)
-#include "../../firmware/minespclone/device_diagnostics.h"
+#include "../../firmware/minespclone/src/app/device_diagnostics.h"
 #define ENGINE_IRAM
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
@@ -80,7 +80,7 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
   visit(e.first.c_str(),context);
  }
 }
-#include "../../firmware/minespclone/save_map.h"
+#include "../../firmware/minespclone/src/world/save_map.h"
 static unsigned saveUiCalls=0,saveUiLastBar=0,saveUiLastSide=0;
 static uint16_t saveUiLastColor=0;
 static bool saveUiSawRed=false,saveUiSawOrange=false,saveUiSawYellow=false,saveUiSawGreen=false;
@@ -118,7 +118,7 @@ static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){}
 static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t* p){assert(x>=0&&y>=0&&x+w<=128&&y+h<=112);for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 static bool poolReleasedBeforeMetaCommit=false;
 static void observePoolReleasedBeforeMetaCommit(){
  poolReleasedBeforeMetaCommit=!subchunk_pool&&active_pool_slots==0&&allocated_pool_capacity==0&&

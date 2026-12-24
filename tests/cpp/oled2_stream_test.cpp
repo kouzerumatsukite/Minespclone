@@ -1,4 +1,4 @@
-// V63dz/V63ea: OLED grey-mode core (firmware/minespclone/oled_2bit_core.h).
+// V63dz/V63ea: OLED grey-mode core (firmware/minespclone/src/oled/oled_2bit_core.h).
 // Stream: the SPI-FIFO phase stream is decoded back into I2C transactions by a model slave, for 1..4 planes, both line
 // orders, with and without the mux re-write: per plane a command transaction [addr, 0x00, (A8 3F), 81 contrast, 20 00,
 // 21 00 7F, 22 00 07] and a data transaction [addr, 0x40, the plane's 1024 bytes], planes in order with their own
@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "../../firmware/minespclone/oled_2bit_core.h"
+#include "../../firmware/minespclone/src/oled/oled_2bit_core.h"
 using namespace std;
 using namespace oled2;
 static int fails = 0;

@@ -9,7 +9,7 @@
 //     voxel steps are high; the empty-space step counts are what R7 would change.
 //   g++ -std=gnu++17 -O1 tests/cpp/residency_experiments.cpp -o residency_experiments -lm && ./residency_experiments
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cmath>
 
 static const int N = 5, NS = 4;          // the default 5x5 window, 4 subchunks high

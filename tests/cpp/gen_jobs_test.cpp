@@ -12,7 +12,7 @@
 #define MINESPCLONE_TEST_HOOKS 1
 #define MINESPCLONE_GEN_JOBS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <vector>
 #include <thread>
 #include <atomic>

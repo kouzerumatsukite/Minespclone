@@ -1,7 +1,7 @@
 # PX codec lab (Python prototypes)
 
 Reference code from the PX1/PX2 experiments (2026-12-08/09). The firmware and the /files page use their own ports
-(`firmware/minespclone/px1.h`, the script in `device_files.h`); these files are for trying ideas on the PC.
+(`firmware/minespclone/src/log/px1.h`, the script in `device_files.h`); these files are for trying ideas on the PC.
 
 | File | What |
 |---|---|
@@ -31,7 +31,7 @@ Decoders take the same options: `PX1Decoder(symbol_bits=16, rep=4, short_len=Tru
 ## Persistent dictionary for PX1 logs (V63cn experiment)
 
 - `px1_dict_build.py OUT.bin BUDGET files...` picks the text fragments between numbers that repeat most across log lines.
-- `px1_dict_gen.py` generates `px1dict.h` from `firmware/minespclone/px1.h`: LZ distances above the 1 KB window point
+- `px1_dict_gen.py` generates `px1dict.h` from `firmware/minespclone/src/log/px1.h`: LZ distances above the 1 KB window point
   into the dictionary (`dist = WINDOW + (dictLen - pos)`). The firmware header is not changed.
 - `px1_dict_bench.cpp`: same as `tools/px1_window_bench.cpp` with `PXD_DICT=dict.bin`.
 - `log_dict_v63cn.bin`: 1,659 B, 78 fragments, built from 11 of the 21 captures (every other file by name).
@@ -46,7 +46,7 @@ Results on the 10 held-out captures (1,293,284 B): see docs/CHANGELOG.md, V63cn.
 
 ## PX1 v2 token experiment (V63co, size-only)
 
-- `px1_v2_gen.py` generates `px1v2lab.h` from `firmware/minespclone/px1.h`, adding candidate tokens behind switches:
+- `px1_v2_gen.py` generates `px1v2lab.h` from `firmware/minespclone/src/log/px1.h`, adding candidate tokens behind switches:
   `V2_SHORT=1` short LZ (`011`, 18 bits), `V2_REP=0|1|2` repeat-distance slots (`111`, 8–9 bits), `V2_SEQ=1` 2-bit
   literal count in every LZ token (up to 3 RAW literals inline).
 - `px1_v2_bench.cpp`: same as `tools/px1_window_bench.cpp`, but **size-only** (no decoder for the new tokens; round
@@ -62,7 +62,7 @@ Results: docs/PX1_SPEC.md section 10 (best of that lab: short LZ + 2 slots, 15.6
 
 ## PX1-K (V63cp, owner's opcode layout, round trips checked)
 
-- `px1_k_gen.py` generates `px1k.h` from `firmware/minespclone/px1.h`, patching the encoder **and** the decoder:
+- `px1_k_gen.py` generates `px1k.h` from `firmware/minespclone/src/log/px1.h`, patching the encoder **and** the decoder:
   `10` short LZ, `111` continue, `000` relative distance, `011` pair slots. Switches: `K_SHORT`, `K_CONT`, `K_REL`
   (default 1), `K_SLOT_BITS` (0 = off, up to 5), `K_ALIGN` (1 = every op a whole number of bytes; use with
   `K_SLOT_BITS=5`).

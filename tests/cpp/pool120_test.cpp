@@ -1,7 +1,7 @@
 /* Host-only experiment using the real paired pool. Run in a scratch directory. */
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include "pool120_prototype.h"
 #include <filesystem>
 #include <vector>

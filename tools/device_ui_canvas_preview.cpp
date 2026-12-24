@@ -12,8 +12,8 @@
 #define pgm_read_byte(p) (*(const uint8_t*)(p))
 #define pgm_read_word_unaligned(p) (*(const uint16_t*)(p))
 #define pgm_read_dword_unaligned(p) (*(const uint32_t*)(p))
-#include "firmware/minespclone/fonts.h"
-#include "firmware/minespclone/device_ui_keyboard_renderer.h"
+#include "firmware/minespclone/src/ui/fonts.h"
+#include "firmware/minespclone/src/ui/device_ui_keyboard_renderer.h"
 void pixel(int,int,int,int) {}
 namespace preview {
 constexpr int W=128,H=128;

@@ -49,7 +49,14 @@ FIRMWARE={
 'device_files.h':('both','/files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h.'),
 'server.h':('both','ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config.'),
 }
-P={f'{FIRMWARE_DIR}/{name}': info for name,info in FIRMWARE.items()}
+# Phase 3 layout: headers live in firmware/minespclone/src/<area>/. Locate each described file by its base name.
+SRC_DIR=f'{FIRMWARE_DIR}/src'
+SRC_FILES={}
+for _r,_d,_fs in os.walk(os.path.join(ROOT,SRC_DIR)):
+    for _f in _fs:
+        _rel=os.path.relpath(os.path.join(_r,_f),os.path.join(ROOT,FIRMWARE_DIR)).replace(os.sep,'/')
+        SRC_FILES.setdefault(_f,_rel)
+P={f'{FIRMWARE_DIR}/{SRC_FILES.get(name,name)}': info for name,info in FIRMWARE.items()}
 P.update({
 'platforms/nosdk32/nosdk32_boot.c':('cpp','nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs.'),
 'platforms/nosdk32/main.cpp':('none','nosdk32 entry translation unit: includes the firmware headers against platforms/nosdk32/shim and calls appSetup/appLoop.'),
@@ -148,7 +155,7 @@ for p,(mode,desc) in P.items():
 # unlisted source files
 known=set(P)
 extra=[]
-for d in(FIRMWARE_DIR,'desktop','engine','web','tests/cpp','tests/files','tests/ui','tests/ui/golden','tests/ui/mock','tests/javascript','tools','docs','docs/changes'):
+for d in(FIRMWARE_DIR,*sorted(os.path.relpath(r,ROOT).replace(os.sep,'/') for r,_x,_y in os.walk(os.path.join(ROOT,SRC_DIR)) if os.path.basename(r)!='fonts'),'desktop','engine','web','tests/cpp','tests/files','tests/ui','tests/ui/golden','tests/ui/mock','tests/javascript','tools','docs','docs/changes'):
     dd=os.path.join(ROOT,d)
     if not os.path.isdir(dd): continue
     for f in sorted(os.listdir(dd)):

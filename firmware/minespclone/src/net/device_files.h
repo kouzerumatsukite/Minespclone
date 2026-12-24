@@ -11,10 +11,10 @@
 // browsing can never starve the engine. Zipping, JSON bundling and R55 inspection are done by the
 // browser, which keeps this module small.
 #pragma once
-#include "platform_flash.h"
+#include "../core/platform_flash.h"
 #include "route_table.h"
-#include "px1.h"
-#include "flash_guard.h"
+#include "../log/px1.h"
+#include "../core/flash_guard.h"
 #include <memory>
 #include <new>
 

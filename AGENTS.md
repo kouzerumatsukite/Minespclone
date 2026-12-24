@@ -12,7 +12,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 ## Layout
 
-- `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone_app.h` and `engine.h`.
+- `firmware/minespclone/`: `minespclone.ino`, `platformio.ini` and the linker tier scripts. Code is in `src/<area>/` with areas `core`, `world`, `render`, `oled`, `ui`, `log`, `net`, `usb`, `app`. Single translation unit, include order set in `src/minespclone_app.h` and `src/core/engine.h`. Includes inside `src/` are relative to the including file.
 - `desktop/`: native adapter and SDL2 frontend.
 - `engine/simulator.cpp`: WASM adapter used by `web/`.
 - `platforms/nosdk8266/`: bare-metal ESP8266 target (no Wi-Fi, upstream LittleFS v2.9.3, configurable `MAIN_MHZ`).
@@ -50,7 +50,7 @@ Read PROGMEM tables only with `memcpy_P` or `pgm_read_byte` (16-bit values as tw
 
 Arduino core macros: the ESP8266 core defines `bit()`, `_BV()`, `lowByte()`, `highByte()`, `bitRead()`/`bitSet()`/`bitClear()`/`bitWrite()` (and `min`/`max`/`abs`/`round`/`constrain`/`sq`/`radians`/`degrees` exist in some cores). Never use these as names of functions, methods or variables in firmware headers (V63bu: `px1::Decoder::bit()` broke the build).
 
-Wi-Fi keyboard: the layout lives only in `firmware/minespclone/keyboard_layout.h` (`kb::KEYS`, line tables per display). Do not add key positions to the renderers or row/column checks to the handler; run `tests/cpp/keyboard_layout_test.cpp` after any layout change.
+Wi-Fi keyboard: the layout lives only in `firmware/minespclone/src/ui/keyboard_layout.h` (`kb::KEYS`, line tables per display). Do not add key positions to the renderers or row/column checks to the handler; run `tests/cpp/keyboard_layout_test.cpp` after any layout change.
 
 PROGMEM on the ESP8266: read 16-bit values as two `pgm_read_byte` calls (`kb::readU16`, `menuDatabaseReadU16`). `pgm_read_word` faulted three times (V63aq menu tables, V63bx keyboard icons, V63bq OLED splash); `tests/ui/run.sh` fails if it appears.
 
@@ -72,7 +72,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - Clean build takes ~69 s; warm sketch-only rebuild takes ~4 s (reuse `--build-path` when iterating).
    - If `arduino.esp8266.com` is unreachable (some cloud sandboxes), clone `github.com/esp8266/Arduino` at tag `3.1.2` into `~/Arduino/hardware/esp8266com/esp8266`, run `git submodule update --init` and `python3 tools/get.py` there, and use the FQBN `esp8266com:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash`. Libraries can be cloned from GitHub tags (tested 2026-12-17: LovyanGFX `1.3.1`, ESP32Async ESPAsyncTCP `v2.0.0`, ESP32Async ESPAsyncWebServer `v3.12.1`).
    - **IRAM is nearly full** (V64ay PlatformIO 160 MHz: `32,733 / 32,768 B`, 35 B headroom). Check IRAM after any `IRAM_ATTR` edit.
-   - **IRAM tiers (VNEXT):** mark hot code `IRAM_TIER2` (IRAM on `nonos8266` and `nosdk8266`, flash on Arduino) or `IRAM_TIER3` (`nosdk8266` only) instead of `IRAM_ATTR`, see `firmware/minespclone/iram_tiers.h`. GCC ignores section attributes on function templates, so list template instances in `firmware/minespclone/iram_tier2.ld` / `iram_tier3.ld`. `IRAM_TIER=1` on the bare-metal build scripts turns the tiers off for an A/B run. Renderer benchmarks in espemu: `tools/espemu_renderer_bench.py` (same world and camera on every build).
+   - **IRAM tiers (VNEXT):** mark hot code `IRAM_TIER2` (IRAM on `nonos8266` and `nosdk8266`, flash on Arduino) or `IRAM_TIER3` (`nosdk8266` only) instead of `IRAM_ATTR`, see `firmware/minespclone/src/core/iram_tiers.h`. GCC ignores section attributes on function templates, so list template instances in `firmware/minespclone/iram_tier2.ld` / `iram_tier3.ld`. `IRAM_TIER=1` on the bare-metal build scripts turns the tiers off for an A/B run. Renderer benchmarks in espemu: `tools/espemu_renderer_bench.py` (same world and camera on every build).
 
 2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**
    - Build: `./platforms/nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).

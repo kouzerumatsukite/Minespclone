@@ -2,7 +2,7 @@
 // Build -DENGINE_SMALL_POOL -O2 -I. Run in disposable directories.
 #define TRAVERSAL_PROFILE 1
 #include "desktop/native_platform.h"
-#include "firmware/minespclone/engine.h"
+#include "firmware/minespclone/src/core/engine.h"
 #include <cassert>
 #include <filesystem>
 

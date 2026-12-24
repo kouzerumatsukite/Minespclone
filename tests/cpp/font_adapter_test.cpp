@@ -32,8 +32,8 @@ struct MockLcd {
 
 static MockLcd lcd;
 static void platformYield() {}
-#include "../../firmware/minespclone/device_oled_menu.h"
-#include "../../firmware/minespclone/device_font.h"
+#include "../../firmware/minespclone/src/oled/device_oled_menu.h"
+#include "../../firmware/minespclone/src/ui/device_font.h"
 
 int main() {
   // The active position table remains 4-byte aligned from V61p.3. Verify

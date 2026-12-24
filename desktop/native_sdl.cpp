@@ -2,7 +2,7 @@
 // The engine and its renderer remain unchanged; platformPixels writes into
 // native_framebuffer and SDL uploads that RGB565 buffer as a streaming texture.
 #include "native_platform.h"
-#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/src/core/engine.h"
 
 #include <SDL.h>
 

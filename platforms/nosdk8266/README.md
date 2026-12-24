@@ -83,7 +83,7 @@ esptool.py --chip esp8266 --port /dev/ttyUSB0 --baud 460800 write_flash \
 
 **Real ESP8266 hardware:**
 - **Boot & PLL (`nosdk_boot.c`)**: `Cache_Read_Enable(0,0,1)`, `.bss` zeroing, C++ `.init_array` ctors, configurable `MAIN_MHZ`, IRQ-masked IRAM flash ops (`nosdk_flash_read` / `nosdk_flash_write_sector`).
-- **USB Low-Speed Host (`firmware/minespclone/usb_host.h`, `MINESPCLONE_USB_HW = 1`)**: Bit-banged D+ (`GPIO15`) / D- (`GPIO0`), Xtensa `CCOMPARE0` Timer0 ISR (`ets_isr_attach` / `unmask` / `mask`), `usbhost::tick()` and `usbhost::sendLevels()` linked into IRAM (`0x4010xxxx`).
+- **USB Low-Speed Host (`firmware/minespclone/src/usb/usb_host.h`, `MINESPCLONE_USB_HW = 1`)**: Bit-banged D+ (`GPIO15`) / D- (`GPIO0`), Xtensa `CCOMPARE0` Timer0 ISR (`ets_isr_attach` / `unmask` / `mask`), `usbhost::tick()` and `usbhost::sendLevels()` linked into IRAM (`0x4010xxxx`).
 - **ST7735 128×128 TFT (`shim/LovyanGFX.hpp`)**: Direct HSPI register driver (`SCK=14`, `MOSI=13`, `CS=4`, `DC=5`, `RST=16`).
 - **HSPI for the grey OLED's SPI transports (`shim/SPI.h`, V64m)**: `SPI.begin()` switches GPIO12/13/14 to HSPI and sets `SPI1U` / `SPI1U1` / `SPI1C` like the Arduino core's `SPIClass`; `setFrequency()` writes an exact APB / n divider to `SPI1CLK` (`0x60000118`). `SPI.end()` gives the pins back to GPIO.
 - **FRC1 Timer1 (`nosdk_boot.c`, `shim/Arduino.h`, V64m)**: `timer1_*` on the FRC1 registers and IRQ 9 (`ets_isr_attach`), as `core_esp8266_timer.cpp`; ticks are given for an 80 MHz timer clock and rescaled when `MAIN_MHZ` runs the APB at another rate. Used by the SPI async transport.

@@ -108,12 +108,12 @@ Let N be the allocated side in columns, C = N², and I the width in bytes of a p
 
 | Array | Bytes for the entire window | Source |
 | --- | ---: | --- |
-| `world_cols` | (2 + 4I) × C | [ChunkColumn and PoolSlot](../firmware/minespclone/types.h) |
-| `world_fail` | C | [World grid and failures](../firmware/minespclone/world.h) |
-| `res_col_sum` | 2C | [ResColumnSummary](../firmware/minespclone/residency.h) |
+| `world_cols` | (2 + 4I) × C | [ChunkColumn and PoolSlot](../firmware/minespclone/src/core/types.h) |
+| `world_fail` | C | [World grid and failures](../firmware/minespclone/src/world/world.h) |
+| `res_col_sum` | 2C | [ResColumnSummary](../firmware/minespclone/src/world/residency.h) |
 | `res_first_unknown` | ceil(C / 2) | One bit per subchunk |
 | `res_evicted` | 3 × ceil(C / 2) | Three eviction bitmaps |
-| `StreamOrder::cone` | C extra during streaming | Local scratch in [world.h](../firmware/minespclone/world.h) |
+| `StreamOrder::cone` | C extra during streaming | Local scratch in [world.h](../firmware/minespclone/src/world/world.h) |
 
 Persistent array bytes = **(5 + 4I) × C + 4 × ceil(C / 2)**. Round each bitmap independently. This works out to 11 bytes per ESP8266 column or 15 per ESP32 column, plus two bytes per whole window when N is odd.
 
@@ -224,7 +224,7 @@ Done when the measured allocation tracks the chosen width, odd dimensions round 
 
 ### H · Widen renderer coordinates
 
-Own [renderer.h](../firmware/minespclone/renderer.h) after B. The device Plane cache packs eight-bit coordinates and checks that N × 8 is strictly below 256. A 31-column side fits. A 32-column side already fails that assertion. Inspect PlaneCacheWord, PLANE_COORD_BITS, PlaneResume, lane coordinates and boundary sentinels. Compare the browser's wider representation with a compact device layout. Include renderer RAM and IRAM deltas outside the grid estimates.
+Own [renderer.h](../firmware/minespclone/src/render/renderer.h) after B. The device Plane cache packs eight-bit coordinates and checks that N × 8 is strictly below 256. A 31-column side fits. A 32-column side already fails that assertion. Inspect PlaneCacheWord, PLANE_COORD_BITS, PlaneResume, lane coordinates and boundary sentinels. Compare the browser's wider representation with a compact device layout. Include renderer RAM and IRAM deltas outside the grid estimates.
 
 Done when 31, 32, 33 and 63 columns have explicit supported or rejected outcomes, supported paths preserve positive and negative world positions across ring shifts, and all renderer modes agree on edge hits. Check 256 and 512 steps independently of coordinate width.
 

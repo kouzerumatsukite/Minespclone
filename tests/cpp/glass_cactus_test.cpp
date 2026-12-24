@@ -2,7 +2,7 @@
 // and generator v8 desert cactus generation (Desert + Mixed presets, v7 compatibility, spacing, sand base).
 //   g++ -std=gnu++17 -O1 tests/cpp/glass_cactus_test.cpp -o /tmp/glass_cactus_test -lm && /tmp/glass_cactus_test
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>

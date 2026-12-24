@@ -1,17 +1,17 @@
 #pragma once
-#include "platform_flash.h"
-#include "device_oled_menu.h"
-#include "device_oled_screens.h"
+#include "../core/platform_flash.h"
+#include "../oled/device_oled_menu.h"
+#include "../oled/device_oled_screens.h"
 #include "menu_database.h"
 #include "menu_tft_descriptions.h"
 #include "menu_pages.h"
 #include "menu_console.h"
-#include "save_map.h"
+#include "../world/save_map.h"
 #include "device_font.h"
 #include "device_ui_keyboard_renderer.h"
 #include "keyboard_layout.h"
 #include "about_sprites.h"     // V63cw: pictures on the About screen (Kouzy, Claude's cube)
-#include "px1.h"                // V63bk: PX1 session-log compression
+#include "../log/px1.h"                // V63bk: PX1 session-log compression
 #include <stdarg.h>
 #include <stdlib.h>  // malloc for the optional OLED preview framebuffer
 
@@ -197,11 +197,11 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
   return false;
 }
 
-#include "device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
-#include "device_px1_bench.h" // V63dk: Experimental > Benchmark PX1-K
-#include "device_log_convert.h" // V63gf: compress / recompress / uncompress saved logs
+#include "../log/device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
+#include "../log/device_px1_bench.h" // V63dk: Experimental > Benchmark PX1-K
+#include "../log/device_log_convert.h" // V63gf: compress / recompress / uncompress saved logs
 static bool logConvVisible() { return logconv::visible(); }
-#include "device_oled_2bit.h"   // V63dz: Experimental > OLED Special Mode (settings; implementation after device_ui_oled.h)
+#include "../oled/device_oled_2bit.h"   // V63dz: Experimental > OLED Special Mode (settings; implementation after device_ui_oled.h)
 
 // Read old sessions in fixed-width rows. This avoids allocating a whole-file
 // buffer on the ESP8266 heap.

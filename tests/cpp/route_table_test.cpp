@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../firmware/minespclone/route_table.h"
+#include "../../firmware/minespclone/src/net/route_table.h"
 
 static int calls = 0;
 static void a(AsyncWebServerRequest*) { calls |= 1; }

@@ -1,6 +1,6 @@
 #pragma once
 // Bare-metal HSPI (SPI1) ST7735 128x128 TFT + bit-banged I2C SSD1306 128x64 OLED LovyanGFX facade for nosdk8266/nonos8266.
-// Pinout matches firmware/minespclone/device_platform.h: TFT SCK=14, MOSI=13, CS=4, DC=5, RST=16; OLED I2C pins via Bus_I2C.
+// Pinout matches firmware/minespclone/src/app/device_platform.h: TFT SCK=14, MOSI=13, CS=4, DC=5, RST=16; OLED I2C pins via Bus_I2C.
 #include <Arduino.h>
 
 #define TFT_BLACK   0x0000u

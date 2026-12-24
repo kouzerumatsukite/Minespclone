@@ -18,7 +18,7 @@
 #include <io.h>
 #endif
 
-#include "../firmware/minespclone/device_diagnostics.h" // non-Arduino no-op diagnostics backend
+#include "../firmware/minespclone/src/app/device_diagnostics.h" // non-Arduino no-op diagnostics backend
 
 #ifndef ENGINE_IRAM
 #define ENGINE_IRAM

@@ -37,7 +37,7 @@
 //    peak units with the conversion in flight, and loads, demotions and promotions per second by cause.
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <filesystem>
 #include <cstring>
 #include <cmath>

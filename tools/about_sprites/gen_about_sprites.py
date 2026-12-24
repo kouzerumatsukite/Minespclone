@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate firmware/minespclone/about_sprites.h from the drawings in this folder (V63cy).
+"""Regenerate firmware/minespclone/src/ui/about_sprites.h from the drawings in this folder (V63cy).
 
     python3 tools/about_sprites/gen_about_sprites.py
 
@@ -90,5 +90,5 @@ static inline uint16_t color(const Sprite& s, uint8_t i) {{
 static inline bool oledLit(const Sprite& s, uint8_t i) {{ return i && ((s.oledMask >> i) & 1U); }}
 }}  // namespace aboutSprites
 '''
-open(os.path.join(ROOT,'firmware/minespclone/about_sprites.h'),'w').write(h)
+open(os.path.join(ROOT,'firmware/minespclone/src/ui/about_sprites.h'),'w').write(h)
 print('ok', ka, cb)

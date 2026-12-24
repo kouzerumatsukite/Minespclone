@@ -1,5 +1,5 @@
 #pragma once
-#include "text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
 
 // ESP8266 crash forensics:
 // - RTC breadcrumbs survive watchdog/software resets more reliably than RAM.
@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#include "platform_flash.h" // platformSerialPrintf / platformSnprintf / platformFlash: literals stay in flash on ESP8266
+#include "../core/platform_flash.h" // platformSerialPrintf / platformSnprintf / platformFlash: literals stay in flash on ESP8266
 
 #if defined(ESP8266)
 #include <Arduino.h>

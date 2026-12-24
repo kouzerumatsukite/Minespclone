@@ -63,7 +63,7 @@ static bool measuredFinish(PlatformFile&f,const char*p=nullptr){
 #define platformFinishWrite measuredFinish
 #define platformRename measuredRename
 #define platformRemove measuredRemove
-#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/src/core/engine.h"
 #undef platformOpen
 #undef platformFileRead
 #undef platformFileWrite

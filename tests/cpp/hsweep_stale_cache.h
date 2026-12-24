@@ -13,7 +13,7 @@ static void browserWindowFree(void *p){free(p);}
 static void *browserGuardAllocate(size_t n){return calloc(1,n);}
 static void browserGuardFree(void *p){free(p);}
 #endif
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>

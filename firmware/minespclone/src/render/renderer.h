@@ -1,5 +1,5 @@
 #pragma once
-#include "iram_tiers.h"
+#include "../core/iram_tiers.h"
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
 // Device builds profile V-Sweep with the CPU cycle counter (a few cycles per call, ~1 ms per frame in total; reported
 // with OLED gameplay): shade = texture/fog colour of hit pixels, sky = sky fill, yield = platformYield() in the renderer.

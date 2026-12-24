@@ -4,7 +4,7 @@
 //   g++ -std=c++17 -O1 tests/cpp/spawn_pool_retry_test.cpp -o spawn_pool_retry_test -lm
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cstdio>
 #include <filesystem>
 

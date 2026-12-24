@@ -1,5 +1,5 @@
 #pragma once
-#include "text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
 // V63dz/V63ea: OLED grey modes, portable core (no ESP registers here, so the host tests compile it).
 // N bit planes (N = 1..4) are shown one after another, plane k at its own contrast; with binary weights
 // (255, 128, 64, 32) a pixel's N-bit level reads as 2^N steps of brightness. Plane 0 carries the top bit.

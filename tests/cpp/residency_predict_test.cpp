@@ -5,7 +5,7 @@
 //   g++ -std=gnu++17 -O1 tests/cpp/residency_predict_test.cpp -o residency_predict_test -lm
 //   ./residency_predict_test [columns-per-side]   (default 12: 144 columns, 576 subchunks per world)
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <chrono>
 
 static int g_fail = 0;

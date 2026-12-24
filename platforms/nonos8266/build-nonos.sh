@@ -7,7 +7,7 @@ NOSDK_DIR="$ROOT_DIR/platforms/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NONOS_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-160}"
 MMU_4816="${MMU_4816:-0}"
-IRAM_TIER="${IRAM_TIER:-2}"   # V64ap: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2
+IRAM_TIER="${IRAM_TIER:-2}"   # V64ap: IRAM tiers (firmware/minespclone/src/core/iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2
 
 # Auto-discover ESP8266 NONOS SDK (bundled with esp8266/Arduino package or standalone NONOS_SDK_DIR)
 if [ -z "${NONOS_SDK_DIR:-}" ]; then

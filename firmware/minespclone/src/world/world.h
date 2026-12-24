@@ -9,8 +9,8 @@
 #else
 #define MINESPCLONE_PSRAM_HEAP 0
 #endif
-#include "platform_flash.h"
-#include "iram_tiers.h"
+#include "../core/platform_flash.h"
+#include "../core/iram_tiers.h"
 // World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS

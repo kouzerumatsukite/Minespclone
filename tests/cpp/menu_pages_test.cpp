@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../firmware/minespclone/menu_tft_descriptions.h"
-#include "../../firmware/minespclone/menu_pages.h"
+#include "../../firmware/minespclone/src/ui/menu_tft_descriptions.h"
+#include "../../firmware/minespclone/src/ui/menu_pages.h"
 
 static const MenuPageId pages[] = { MENU_PAGE_MAIN, MENU_PAGE_PLAY_GAME, MENU_PAGE_NEW_WORLD, MENU_PAGE_ENGINE_SETTINGS, MENU_PAGE_CHUNK_LOADING,
   MENU_PAGE_RENDER_SETTINGS, MENU_PAGE_DISPLAY_SETTINGS, MENU_PAGE_WIFI_SETTINGS, MENU_PAGE_LOG_SETTINGS, MENU_PAGE_LOG_WIPE_CONFIRM };

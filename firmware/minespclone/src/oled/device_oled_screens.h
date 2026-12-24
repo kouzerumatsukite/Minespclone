@@ -1,12 +1,12 @@
 #pragma once
-#include "text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
 // 128x64 1-bit adaptations of the Wi-Fi manager, log viewer and gameplay frame for the two-colour panel:
 // rows 0..15 are the yellow band (title in menus, HUD in gameplay, separator at y=15), rows 16..63 are the blue body.
 // Pure draw functions over OledMenuCanvas: no globals, so the host preview tool and tests drive them directly.
 // Input semantics stay with the existing handlers (wifiManagerHandleInput, menu log scroll); only drawing lives here.
-#include "keyboard_layout.h"
+#include "../ui/keyboard_layout.h"
 #include "device_oled_menu.h"
-#include "platform_flash.h"   // V63dv: fixed texts in flash
+#include "../core/platform_flash.h"   // V63dv: fixed texts in flash
 
 namespace deviceOledScreens {
 // V63dv: a fixed text kept in flash, copied into one shared buffer right before it is drawn. Use one OLED_P per call

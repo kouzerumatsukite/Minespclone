@@ -1,5 +1,5 @@
 #pragma once
-#include "platform_flash.h"
+#include "../core/platform_flash.h"
 // Device session state, configuration, server integration and world lifecycle.
 enum AppState : uint8_t {
   STATE_SPLASH = 0,
@@ -53,7 +53,7 @@ static uint8_t wifi_manager_connect_state = 0;
 static void saveConfig();
 static bool startWorldFromMenu();
 static bool stopWorldFromMenu();
-#include "usb_host.h"   // V63gm: bit-banged USB keyboard / mouse (Others > Experimental > USB keyboard)
+#include "../usb/usb_host.h"   // V63gm: bit-banged USB keyboard / mouse (Others > Experimental > USB keyboard)
 static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0 | on), off by default
 enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT = 3 };
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
@@ -90,7 +90,7 @@ static void deviceRenderViewport() {
 static bool viewRemotePoolAllowed(uint8_t pool);
 static void viewSetRemotePool(uint8_t pool);
 static unsigned viewRequestedPool();
-#include "server.h"
+#include "../net/server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
 // load order; V63hr: +23 sky clouds; V63ht: +24 texture cache; V64i:

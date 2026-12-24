@@ -1,4 +1,4 @@
-#include "px1.h"
+#include "../../firmware/minespclone/src/log/px1.h"
 #include <cstdio>
 #include <chrono>
 #include <vector>

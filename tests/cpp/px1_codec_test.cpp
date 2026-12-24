@@ -1,11 +1,11 @@
-// V63bk PX1 log codec (firmware/minespclone/px1.h; V63cr: format version 2, PX1-K). Build and run from the project root:
+// V63bk PX1 log codec (firmware/minespclone/src/log/px1.h; V63cr: format version 2, PX1-K). Build and run from the project root:
 //   g++ -std=c++17 -O1 tests/cpp/px1_codec_test.cpp -o /tmp/px1_codec_test && /tmp/px1_codec_test [file...]
 // Round-trips synthetic logs (and any files given) through the encoder in logger-sized pieces with periodic
 // flushes, then fuzzes the decoder with corrupted and random input. Writes /tmp/px1_codec_test.px1 for
 // tools/px1log.py cross-checks.
 static unsigned long g_unaligned = 0;
 #define PX1_TEST_ALIGN g_unaligned
-#include "../../firmware/minespclone/px1.h"
+#include "../../firmware/minespclone/src/log/px1.h"
 #include <cstdio>
 #include <cstdlib>
 #include <random>

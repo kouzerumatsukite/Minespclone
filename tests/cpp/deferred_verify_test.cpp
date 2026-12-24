@@ -3,7 +3,7 @@
 // Run from a scratch directory (creates ./saves). Results print to stderr with a "[T]" prefix.
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 static int g_failures = 0;
 #define CHECK(c) do { if (!(c)) { ++g_failures; std::fprintf(stderr, "[T]   CHECK FAILED line %d: %s\n", __LINE__, #c); } } while (0)
 
