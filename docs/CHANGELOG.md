@@ -1,3 +1,18 @@
+# V64eo — Refactor v2 Phase 4 - split device_oled_2bit_impl.h
+**Timestamp:** 2026-12-24 14:24 WITA (UTC+08:00)
+Pure move. device_oled_2bit_impl.h (1,427 lines) is cut into grey_spi.h, grey_i2s.h, grey_session.h and grey_demo.h in src/oled/; no code changed. nosdk8266 ELF byte-identical to the base build, OLED preview and gameplay pictures unchanged.
+Details: [V64eo_refactor-v2-phase4-oled-impl.md](version_history/V64eo_refactor-v2-phase4-oled-impl.md)
+
+# V64en — Refactor v2 Phase 4: split oled_2bit_core.h
+**Timestamp:** 2026-12-24 14:02 WITA (UTC+08:00)
+Pure move. oled_2bit_core.h keeps its includes and macros and pulls in phase_encoder.h, plane_stream.h, grey_settings.h and grey_rows.h in order.
+Details: [V64en_refactor-v2-phase4-oled-2bit-core.md](version_history/V64en_refactor-v2-phase4-oled-2bit-core.md)
+
+# V64em — Refactor v2 Phase 3, firmware moved into src folders
+**Timestamp:** 2026-12-24 13:21 WITA (UTC+08:00)
+Pure move of the 76 firmware headers into firmware/minespclone/src/<area>/ (core, world, render, oled, ui, log, net, usb, app); only include paths and scripts changed. nosdk8266 loadable sections are identical to the base build.
+Details: [V64em_refactor-v2-phase3-src-folders.md](version_history/V64em_refactor-v2-phase3-src-folders.md)
+
 # V64el — GPIO3 serial-RX restore only on real Xtensa hardware
 **Timestamp:** 2026-12-24 05:54 WITA (UTC+08:00)
 displayRestoreSerialRx() wrote IO_MUX 0x60000814 in the desktop, WASM and host-test builds too, because the desktop shim defines ESP8266 and ARDUINO_ARCH_ESP8266. It is now guarded with __XTENSA__; the board builds (Arduino, nosdk8266, nonos8266) are unchanged.
