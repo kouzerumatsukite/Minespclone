@@ -1,5 +1,5 @@
 #pragma once
-// V63v: keep string LITERALS in flash on ESP8266. Its DRAM holds .rodata, so a plain "..." literal costs RAM.
+// Keep string LITERALS in flash on ESP8266. Its DRAM holds .rodata, so a plain "..." literal costs RAM.
 // Every macro takes a string LITERAL (PSTR needs one) and only works inside function bodies.
 // Other targets get the plain C behaviour, so native and ESP32 builds are unchanged.
 #if defined(ENGINE_FREESTANDING)
@@ -12,7 +12,7 @@
   #include <string.h>
 #endif
 #include "firmware_version.h" // MINESPCLONE_VERSION
-#include "log_filter.h"   // V63ba: platformSerialPrintf honours Log Settings (logging switch + categories)
+#include "log_filter.h"   // platformSerialPrintf honours Log Settings (logging switch + categories)
 #if defined(ESP8266)
   #include <pgmspace.h>
   #ifndef platformSerialPrintf
@@ -26,7 +26,7 @@
   // WebSocket text()/textAll() take __FlashStringHelper* in ESPAsyncWebServer. If your library copy lacks that
   // overload, change this ONE macro to String(F(s)) (costs a short-lived heap copy per message).
   #define platformWsFlash(s) F(s)
-  // V63du: printf with a flash format on a Print (AsyncResponseStream, Serial): platformStreamPrintf(s, "fmt", ...)
+  // Printf with a flash format on a Print (AsyncResponseStream, Serial): platformStreamPrintf(s, "fmt", ...)
   #define platformStreamPrintf(stream, fmt, ...) (stream)->printf_P(PSTR(fmt), ##__VA_ARGS__)
   // flash pointer for APIs that accept PGM_P (send_P, strcmp_P, strncpy_P)
   #define platformFlashP(s) PSTR(s)
@@ -52,7 +52,7 @@
   }
 #endif
 
-// V63dn: append to buf[0..cap) at pos with a flash format (pos stays <= cap). Lets a message be built in pieces, so
+// Append to buf[0..cap) at pos with a flash format (pos stays <= cap). Lets a message be built in pieces, so
 // optional words are formats of their own instead of RAM literals passed as %s (ESP8266 keeps those in RAM).
 #define platformAppendf(buf, cap, pos, ...) do { \
     if ((size_t)(pos) < (size_t)(cap)) { \

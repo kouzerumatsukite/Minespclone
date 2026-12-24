@@ -1,5 +1,5 @@
 #pragma once
-// V63ba: runtime log filter shared by platformLog (serial + flash + WebSocket + on-screen console) and
+// Runtime log filter shared by platformLog (serial + flash + WebSocket + on-screen console) and
 // platformSerialPrintf (serial-only diagnostics). A line is classified by its leading "[tag]" and dropped when
 // logging is off or its category is unchecked in Log Settings > Log Categories. Lines mentioning
 // error / fail / crash always pass, so a fault is never hidden by the filter.

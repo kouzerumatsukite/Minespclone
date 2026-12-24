@@ -1,5 +1,5 @@
 #pragma once
-// V63be: one view of LittleFS free space, shared by saves, session logs and quit-time compaction.
+// One view of LittleFS free space, shared by saves, session logs and quit-time compaction.
 // Thresholds (free bytes):
 //   FLASH_LOG_RESERVE  (128 KB) - session logs stop writing below this, so logs can never eat the space saves need.
 //   FLASH_SAVE_FLOOR   ( 48 KB) - gameplay saves stop below this ("flash full" mode). The rest is left for the quit
