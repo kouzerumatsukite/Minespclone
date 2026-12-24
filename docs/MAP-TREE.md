@@ -1,6 +1,6 @@
 # Code map tree
 
-Generated 2026-12-24 13:22:14 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `66682d876524` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-24 14:02:46 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `e73c8db6c099` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
@@ -1070,137 +1070,85 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `deviceOledScreens::splashBlock` :418 [device,esp8266] — **calls** deviceOledScreens::splashBlockScaled · **called by** deviceOledScreens::renderSplash
 - `deviceOledScreens::renderSplash` :419 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidth, OledMenuCanvas::textWidthSmall, deviceOledScreens::splashBlock, platformFlashCopy, snprintf_P · **reads** deviceOledScreens::oled_txt · **called by** drawSplashScreen
 
-## `firmware/minespclone/src/oled/oled_2bit_core.h`
+## `firmware/minespclone/src/oled/grey_rows.h`
 
-- `oled2::copyP` :44 [device,esp8266] — **called by** oled2::FlashText::FlashText, oled2::appendP, oled2::demoInput, oled2::drawPrompt, oled2::planeTimeText, oled2::rowText, oled2::transportName, oled2::transportTag
-- `oled2::appendP` :51 [device,esp8266] — **calls** oled2::copyP · **called by** oled2::rowText
-- `oled2::FlashText::FlashText` :57 [device,esp8266] — **calls** oled2::copyP · **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
-- `oled2::FlashText::c` :57 [device,esp8266] — **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
-- `oled2::sda_high_bit` :66 (global) [device,esp8266] — **read by** oled2::i2sFill, oled2::pairOf · **written by** oled2::sessionStart
-- `oled2::pairOf` :67 [device,esp8266] — **reads** oled2::sda_high_bit · **called by** oled2::PhaseWriter::push, oled2::PhaseWriter::reset
-- `oled2::t_hstart` :74 (global) [device,esp8266] — **written by** oled2::phaseTiming
-- `oled2::t_idle` :74 (global) [device,esp8266] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
-- `oled2::t_sstop` :74 (global) [device,esp8266] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
-- `oled2::phasesFor` :75 [device,esp8266] — **called by** oled2::phaseTiming
-- `oled2::phaseTiming` :79 [device,esp8266] — **calls** oled2::phasesFor · **writes** oled2::t_hstart, oled2::t_idle, oled2::t_sstop · **called by** oled2::buildStreams
-- `oled2::PhaseWriter::reset` :106 [device,esp8266] — **calls** oled2::pairOf · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail, oled2::spiOpen, oled2::tablesInit
-- `oled2::PhaseWriter::push` :107 [device,esp8266] — **calls** oled2::pairOf · **called by** oled2::PhaseWriter::byte, oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::stop
-- `oled2::PhaseWriter::idleBlock` :112 [device,esp8266] — **calls** oled2::PhaseWriter::push · **called by** oled2::PhaseWriter::stop, oled2::spiOpen
-- `oled2::PhaseWriter::idle` :113 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
-- `oled2::PhaseWriter::start` :114 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
-- `oled2::PhaseWriter::byte` :115 [device,esp8266] — **calls** oled2::PhaseWriter::push · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::tablesInit
-- `oled2::PhaseWriter::stop` :121 [device,esp8266] — **calls** oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::push · **reads** oled2::t_idle, oled2::t_sstop · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
-- `oled2::phaseHold` :132 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
-- `oled2::u0` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u1` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u2` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u3` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u4` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u5` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::u6` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::tablesInit` :137 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::reset · **writes** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **takes address** oled2::tablesInit::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/../oled/oled_2bit_core.h:139:15)::operator() · **called by** oled2::sessionStart
-- `oled2::expandByte` :149 [device,esp8266] — **reads** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **called by** oled2::PlaneStream::next
-- `oled2::buildCommands` :154 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams, oled2::sendSetup
-- `oled2::buildHead` :167 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
-- `oled2::buildDataHead` :179 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
-- `oled2::buildPageHeader` :201 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
-- `oled2::buildHeadCommands` :211 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
-- `oled2::buildTail` :220 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::reset, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
-- `oled2::rev8` :227 [device,esp8266] — **called by** oled2::PlaneStream::byteAt, oled2::mirrorByteAt, oled2::mirrorPlane, oled2::planeByte
-- `oled2::mirrorByteAt` :229 [device,esp8266] — **calls** oled2::rev8
-- `oled2::planeByte` :233 [device,esp8266] — **calls** oled2::rev8 · **called by** oled2::PlaneStream::byteAt
-- `oled2::mirrorPlane` :239 [device,esp8266] — **calls** oled2::rev8 · **called by** oled2::present
-- `oled2::PlaneStream::byteAt` :293 [device,esp8266] — **calls** oled2::planeByte, oled2::rev8 · **called by** oled2::PlaneStream::next
-- `oled2::PlaneStream::begin` :325 [device,esp8266] — **called by** oled2::i2sAsyncStart, oled2::i2sSendAll, oled2::spiAsyncStart, oled2::spiSendAll
-- `oled2::PlaneStream::resetPark` :331 [device,esp8266] — **called by** oled2::buildStreams
-- `oled2::PlaneStream::requestStop` :332 [device,esp8266] — **called by** oled2::i2sAsyncStop, oled2::spiAsyncStop
-- `oled2::PlaneStream::next` :333 [device,esp8266] — **calls** oled2::PlaneStream::byteAt, oled2::expandByte · **called by** oled2::ChunkPrefetch::fill, oled2::i2sFill
-- `oled2::ChunkPrefetch::reset` :390 [device,esp8266] — **called by** oled2::spiPrepare
-- `oled2::ChunkPrefetch::fill` :391 [device,esp8266] — **calls** oled2::PlaneStream::next · **called by** oled2::spiPump
-- `oled2::levelOf` :397 [device,esp8266] — **called by** oled2::drawDemoBody
-- `oled2::Planes::set` :408 [device,esp8266] — **calls** OledMenuCanvas::setPixel · **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
-- `oled2::Planes::white` :409 [device,esp8266] — **calls** OledMenuCanvas::setPixel · **called by** oled2::clearRows
-- `oled2::Planes::clear` :410 [device,esp8266] — **calls** OledMenuCanvas::clear · **called by** oled2::clearAllPlanes
-- `oled2::Planes::top` :411 [device,esp8266] — **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
-- `oled2::clearRows` :413 [device,esp8266] — **calls** oled2::Planes::white · **called by** oled2::drawBodyText, oled2::drawDemoBody, oled2::drawHud, oled2::gameBody
-- `oled2::demoIsGame` :422 [device,esp8266] — **called by** oled2::demoDrawInto, oled2::drawDemoBody
-- `oled2::demoMoves` :423 [device,esp8266] — **called by** oled2::service
-- `oled2::drawDemoBody` :424 [device,esp8266] — **calls** oled2::Planes::set, oled2::Planes::top, oled2::clearRows, oled2::demoIsGame, oled2::levelOf · **called by** oled2::demoDrawInto
-- `oled2::drawHud` :481 [device,esp8266] — **calls** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidthSmall, oled2::clearRows · **called by** oled2::demoDrawInto
-- `oled2::fast_family` :521 (global) [device,esp8266] — **read by** oled2::rowAdjust, oled2::transportForFamily, oled2::transportFromBits · **written by** oled2::spiAvailable
-- `oled2::transportAsync` :522 [device,esp8266] — **called by** oled2::demoApply, oled2::gameplayHeapReserve, oled2::planesTotal, oled2::rowAdjust, oled2::rowText, oled2::service, oled2::sessionStart, oled2::transportToBits
-- `oled2::transportI2s` :523 [device,esp8266] — **called by** oled2::buildStreams, oled2::fastAsyncRunning, oled2::fastAsyncStart, oled2::fastAsyncStop, oled2::fastClose, oled2::fastOpen, oled2::fastSendAll, oled2::fastSendRaw, oled2::gameplayHeapReserve, oled2::i2cClockTop, oled2::sessionStart, oled2::transportForFamily, oled2::transportSclHz
-- `oled2::transportSpi` :524 [device,esp8266] — **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::transportForFamily, oled2::transportSclHz
-- `oled2::transportForFamily` :526 [device,esp8266] — **calls** oled2::transportI2s, oled2::transportSpi · **reads** oled2::fast_family · **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::transportForBoard, oled2::transportSclHz
-- `oled2::transportToBits` :535 [device,esp8266] — **calls** oled2::transportAsync · **called by** oled2::settingsSave
-- `oled2::transportFromBits` :536 [device,esp8266] — **reads** oled2::fast_family · **called by** oled2::settingsLoad
-- `oled2::spiClockDiv` :556 [device,esp8266] — **called by** oled2::spiClockHz, oled2::spiOpen
-- `oled2::spiClockHz` :557 [device,esp8266] — **calls** oled2::spiClockDiv · **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::spiChunkUs, oled2::spiClockIndexFor, oled2::spiOpen, oled2::spiPrepare, oled2::transportSclHz
-- `oled2::spiI2cRate` :558 [device,esp8266] — **called by** oled2::sessionStart, oled2::settingsLoad, oled2::spiClockIndexFor, oled2::transportSclHz
-- `oled2::i2cClockHz` :614 [device,esp8266] — **called by** oled2::i2sOpen, oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsClamp, oled2::settingsLoad, oled2::transportSclHz
-- `oled2::spiClockIndexFor` :619 [device,esp8266] — **calls** oled2::spiClockHz, oled2::spiI2cRate · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsDefault, oled2::transportSclHz
-- `oled2::i2sSclHzFor` :629 [device,esp8266] — **called by** oled2::transportSclHz
-- `oled2::i2cClockTop` :641 [device,esp8266] — **calls** oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowAdjust, oled2::settingsClamp
-- `oled2::transportSclHz` :646 [device,esp8266] — **calls** oled2::i2cClockHz, oled2::i2sSclHzFor, oled2::spiClockHz, oled2::spiClockIndexFor, oled2::spiI2cRate, oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowText
-- `oled2::muxHoldStep` :670 [device,esp8266] — **called by** oled2::rowAdjust
-- `oled2::settingsDefault` :684 [device,esp8266] — **calls** oled2::Settings::Settings, oled2::spiClockIndexFor · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsLoad
-- `oled2::sdaHighBitFor` :702 [device,esp8266] — **called by** oled2::sessionStart
-- `oled2::planeUs` :706 [device,esp8266] — **called by** oled2::buildStreams, oled2::sessionStart
-- `oled2::planeTimeStep` :707 [device,esp8266] — **called by** oled2::planeTimeStepOf, oled2::rowAdjust
-- `oled2::planeT10Of` :724 [device,esp8266] — **called by** oled2::planeUsOf
-- `oled2::planeUsOf` :728 [device,esp8266] — **calls** oled2::planeT10Of · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present, oled2::sessionStart
-- `oled2::planeTimeOwn` :729 [device,esp8266] — **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart
-- `oled2::planeTimeStepOf` :734 [device,esp8266] — **calls** oled2::planeTimeStep · **called by** oled2::rowAdjust
-- `oled2::muxHighOf` :741 [device,esp8266] — **called by** oled2::muxHighCmd, oled2::muxHighCut, oled2::muxHighMax, oled2::muxHighMin, oled2::muxHighMixed, oled2::planeOffset, oled2::planeStartLine, oled2::rowText, oled2::sessionStart, oled2::setupCommands
-- `oled2::muxHighCut` :745 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeOffsetMoved
-- `oled2::muxHighMixed` :749 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMapPerPlane, oled2::rowText
-- `oled2::muxHighMax` :753 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::parkwShowUs, oled2::refreshEstimateHz
-- `oled2::muxHighMin` :758 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::rowText
-- `oled2::adjSigned` :767 [device,esp8266] — **called by** oled2::rowText, oled2::sessionStart
-- `oled2::offsetAdjUsed` :768 [device,esp8266] — **called by** oled2::planeOffsetMoved
-- `oled2::startAdjUsed` :772 [device,esp8266] — **called by** oled2::planeMapMoved
-- `oled2::planeOffsetMoved` :776 [device,esp8266] — **calls** oled2::muxHighCut, oled2::offsetAdjUsed · **called by** oled2::lowRestoreCommands, oled2::planeMapMoved, oled2::planeMuxCommands
-- `oled2::planeMapMoved` :777 [device,esp8266] — **calls** oled2::planeOffsetMoved, oled2::startAdjUsed · **called by** oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::sessionStart
-- `oled2::planeMapPerPlane` :778 [device,esp8266] — **calls** oled2::muxHighMixed · **called by** oled2::planeMuxCommands
-- `oled2::muxLowUsed` :784 [device,esp8266] — **called by** oled2::buildStreams, oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::rowText, oled2::rowVisible, oled2::sessionStart, oled2::startLineWaitUs
-- `oled2::lowRestoreNeeded` :786 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::planeMuxCommands
-- `oled2::lowMapWithPark` :787 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::lowMuxCommands, oled2::sessionStart
-- `oled2::baseStartLine` :798 [device,esp8266] — **called by** oled2::lowMuxCommands, oled2::rowText, oled2::sessionStart
-- `oled2::lowMuxCommands` :799 [device,esp8266] — **calls** oled2::baseStartLine, oled2::lowMapWithPark · **called by** oled2::buildStreams, oled2::present
-- `oled2::lowStartLine` :807 [device,esp8266] — **called by** oled2::lowRestoreCommands, oled2::sessionStart
-- `oled2::muxHighCmd` :818 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
-- `oled2::planeOffset` :820 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
-- `oled2::planeStartLine` :824 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
-- `oled2::lowRestoreCommands` :833 [device,esp8266] — **calls** oled2::lowStartLine, oled2::planeOffsetMoved · **called by** oled2::buildStreams, oled2::present
-- `oled2::planeMuxCommands` :843 [device,esp8266] — **calls** oled2::lowRestoreNeeded, oled2::muxHighCmd, oled2::planeMapPerPlane, oled2::planeOffset, oled2::planeOffsetMoved, oled2::planeStartLine · **called by** oled2::buildStreams, oled2::present
-- `oled2::startLineDelayUs` :860 [device,esp8266] — **calls** oled2::refreshEstimateHz · **called by** oled2::parkwGapUs, oled2::sessionStart, oled2::startLineWaitUs
-- `oled2::releasePage` :869 [device,esp8266] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
-- `oled2::parkwGapUs` :875 [device,esp8266] — **calls** oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::sessionStart, oled2::startLineWaitUs
-- `oled2::parkwShowUs` :882 [device,esp8266] — **calls** oled2::muxHighMax, oled2::planeUsOf, oled2::refreshEstimateHz · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present
-- `oled2::parkwShowUs` :890 [device,esp8266] — **calls** oled2::parkwShowUs · **called by** oled2::buildStreams, oled2::sessionStart
-- `oled2::startLineWaitUs` :891 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::parkwGapUs, oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::rowText, oled2::sessionStart
-- `oled2::settingsClamp` :897 [device,esp8266] — **calls** oled2::i2cClockHz, oled2::i2cClockTop, oled2::settingsDefault, oled2::spiClockIndexFor · **called by** oled2::gameplayHeapReserve, oled2::sessionStart, oled2::settingsLoad
-- `oled2::setupCommands` :922 [device,esp8266] — **calls** oled2::muxHighCmd, oled2::muxHighOf, oled2::planeOffset, oled2::planeStartLine · **called by** oled2::sessionCommands
-- `oled2::ssd1306CommandLen` :939 [device,esp8266] — **called by** oled2::setupChunkLen
-- `oled2::setupChunkLen` :948 [device,esp8266] — **calls** oled2::ssd1306CommandLen · **called by** oled2::sendSetup
-- `oled2::sessionCommands` :957 [device,esp8266] — **calls** oled2::setupCommands · **called by** oled2::sendSetup
-- `oled2::refreshEstimateHz` :965 [device,esp8266] — **called by** oled2::refreshEstimateHz, oled2::rowText, oled2::sessionStart
-- `oled2::refreshEstimateHz` :969 [device,esp8266] — **calls** oled2::muxHighMax, oled2::refreshEstimateHz · **called by** oled2::parkwShowUs, oled2::rowText, oled2::startLineDelayUs
-- `oled2::showMaskFor` :974 [device,esp8266] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
-- `oled2::pageRow` :993 [device,esp8266] — **called by** oled2::rowMuxHigh, oled2::rowOpenTarget
-- `oled2::rowMuxHigh` :994 [device,esp8266] — **calls** oled2::pageRow
-- `oled2::rowPage` :995 [device,esp8266] — **called by** menuO2SettingRow, oled2::demoInput, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowStep, oled2::rowText, oled2::rowVisible
-- `oled2::rowPageItem` :996 [device,esp8266] — **called by** oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowText
-- `oled2::rowOpensPage` :997 [device,esp8266] — **called by** oled2::rowOpenTarget
-- `oled2::rowOpenTarget` :1000 [device,esp8266] — **calls** oled2::pageRow, oled2::rowOpensPage, oled2::rowPage, oled2::rowPageItem · **called by** menuO2SettingRow, oled2::demoInput
-- `oled2::rowVisible` :1007 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::rowPage · **called by** oled2::demoInput, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::menuRowCount, oled2::rowStep
-- `oled2::rowStep` :1018 [device,esp8266] — **calls** oled2::rowPage, oled2::rowVisible · **called by** menuO2SettingRow, oled2::demoInput
-- `oled2::planeTimeText` :1024 [device,esp8266] — **calls** oled2::copyP, snprintf_P · **called by** oled2::rowText
-- `oled2::hzShort` :1030 [device,esp8266] — **calls** snprintf_P · **called by** oled2::rowText
-- `oled2::rowText` :1037 [device,esp8266] — **calls** 27: oled2::adjSigned, oled2::appendP, oled2::baseStartLine, oled2::copyP, oled2::hzShort, oled2::i2cClockHz, oled2::muxHighCmd, oled2::muxHighMin, oled2::muxHighMixed, oled2::muxHighOf, oled2::muxLowUsed, oled2::planeOffset, oled2::planeStartLine, oled2::planeTimeOwn, oled2::planeTimeText, oled2::refreshEstimateHz, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::showMaskFor, oled2::spiClockHz, oled2::startLineWaitUs, oled2::transportAsync, oled2::transportForFamily, ... (query for all) · **called by** menuBuildItems, menuO2SettingRow, oled2::demoDrawInto, oled2::demoInput, oled2::labLogRow
-- `oled2::rowRepeats` :1156 [device,esp8266] — **calls** oled2::rowPage, oled2::rowPageItem · **called by** menuCursorRepeats, oled2::demoInput
-- `oled2::contrastStep` :1161 [device,esp8266] — **called by** oled2::rowAdjust
-- `oled2::rowAdjust` :1162 [device,esp8266] — **calls** oled2::Settings::operator=, oled2::contrastStep, oled2::i2cClockHz, oled2::i2cClockTop, oled2::muxHoldStep, oled2::planeTimeStep, oled2::planeTimeStepOf, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::settingsDefault, oled2::showMaskFor, oled2::spiClockIndexFor, oled2::transportAsync, oled2::transportForFamily, oled2::transportSpi · **reads** oled2::fast_family · **takes address** oled2::Settings::operator=, oled2::rowAdjust::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/../oled/oled_2bit_core.h:1164:15)::operator() · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::pageRow` :19 [device,esp8266] — **called by** oled2::rowMuxHigh, oled2::rowOpenTarget
+- `oled2::rowMuxHigh` :20 [device,esp8266] — **calls** oled2::pageRow
+- `oled2::rowPage` :21 [device,esp8266] — **called by** menuO2SettingRow, oled2::demoInput, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowStep, oled2::rowText, oled2::rowVisible
+- `oled2::rowPageItem` :22 [device,esp8266] — **called by** oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowText
+- `oled2::rowOpensPage` :23 [device,esp8266] — **called by** oled2::rowOpenTarget
+- `oled2::rowOpenTarget` :26 [device,esp8266] — **calls** oled2::pageRow, oled2::rowOpensPage, oled2::rowPage, oled2::rowPageItem · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::rowVisible` :33 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::rowPage · **called by** oled2::demoInput, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::menuRowCount, oled2::rowStep
+- `oled2::rowStep` :44 [device,esp8266] — **calls** oled2::rowPage, oled2::rowVisible · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::planeTimeText` :50 [device,esp8266] — **calls** oled2::copyP, snprintf_P · **called by** oled2::rowText
+- `oled2::hzShort` :56 [device,esp8266] — **calls** snprintf_P · **called by** oled2::rowText
+- `oled2::rowText` :63 [device,esp8266] — **calls** 27: oled2::adjSigned, oled2::appendP, oled2::baseStartLine, oled2::copyP, oled2::hzShort, oled2::i2cClockHz, oled2::muxHighCmd, oled2::muxHighMin, oled2::muxHighMixed, oled2::muxHighOf, oled2::muxLowUsed, oled2::planeOffset, oled2::planeStartLine, oled2::planeTimeOwn, oled2::planeTimeText, oled2::refreshEstimateHz, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::showMaskFor, oled2::spiClockHz, oled2::startLineWaitUs, oled2::transportAsync, oled2::transportForFamily, ... (query for all) · **called by** menuBuildItems, menuO2SettingRow, oled2::demoDrawInto, oled2::demoInput, oled2::labLogRow
+- `oled2::rowRepeats` :182 [device,esp8266] — **calls** oled2::rowPage, oled2::rowPageItem · **called by** menuCursorRepeats, oled2::demoInput
+- `oled2::contrastStep` :187 [device,esp8266] — **called by** oled2::rowAdjust
+- `oled2::rowAdjust` :188 [device,esp8266] — **calls** oled2::Settings::operator=, oled2::contrastStep, oled2::i2cClockHz, oled2::i2cClockTop, oled2::muxHoldStep, oled2::planeTimeStep, oled2::planeTimeStepOf, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::settingsDefault, oled2::showMaskFor, oled2::spiClockIndexFor, oled2::transportAsync, oled2::transportForFamily, oled2::transportSpi · **reads** oled2::fast_family · **takes address** oled2::Settings::operator=, oled2::rowAdjust::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/../oled/grey_rows.h:190:15)::operator() · **called by** menuO2SettingRow, oled2::demoInput
+
+## `firmware/minespclone/src/oled/grey_settings.h`
+
+- `oled2::fast_family` :12 (global) [device,esp8266] — **read by** oled2::rowAdjust, oled2::transportForFamily, oled2::transportFromBits · **written by** oled2::spiAvailable
+- `oled2::transportAsync` :13 [device,esp8266] — **called by** oled2::demoApply, oled2::gameplayHeapReserve, oled2::planesTotal, oled2::rowAdjust, oled2::rowText, oled2::service, oled2::sessionStart, oled2::transportToBits
+- `oled2::transportI2s` :14 [device,esp8266] — **called by** oled2::buildStreams, oled2::fastAsyncRunning, oled2::fastAsyncStart, oled2::fastAsyncStop, oled2::fastClose, oled2::fastOpen, oled2::fastSendAll, oled2::fastSendRaw, oled2::gameplayHeapReserve, oled2::i2cClockTop, oled2::sessionStart, oled2::transportForFamily, oled2::transportSclHz
+- `oled2::transportSpi` :15 [device,esp8266] — **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::transportForFamily, oled2::transportSclHz
+- `oled2::transportForFamily` :17 [device,esp8266] — **calls** oled2::transportI2s, oled2::transportSpi · **reads** oled2::fast_family · **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::transportForBoard, oled2::transportSclHz
+- `oled2::transportToBits` :26 [device,esp8266] — **calls** oled2::transportAsync · **called by** oled2::settingsSave
+- `oled2::transportFromBits` :27 [device,esp8266] — **reads** oled2::fast_family · **called by** oled2::settingsLoad
+- `oled2::spiClockDiv` :47 [device,esp8266] — **called by** oled2::spiClockHz, oled2::spiOpen
+- `oled2::spiClockHz` :48 [device,esp8266] — **calls** oled2::spiClockDiv · **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::spiChunkUs, oled2::spiClockIndexFor, oled2::spiOpen, oled2::spiPrepare, oled2::transportSclHz
+- `oled2::spiI2cRate` :49 [device,esp8266] — **called by** oled2::sessionStart, oled2::settingsLoad, oled2::spiClockIndexFor, oled2::transportSclHz
+- `oled2::i2cClockHz` :105 [device,esp8266] — **called by** oled2::i2sOpen, oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsClamp, oled2::settingsLoad, oled2::transportSclHz
+- `oled2::spiClockIndexFor` :110 [device,esp8266] — **calls** oled2::spiClockHz, oled2::spiI2cRate · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsDefault, oled2::transportSclHz
+- `oled2::i2sSclHzFor` :120 [device,esp8266] — **called by** oled2::transportSclHz
+- `oled2::i2cClockTop` :132 [device,esp8266] — **calls** oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowAdjust, oled2::settingsClamp
+- `oled2::transportSclHz` :137 [device,esp8266] — **calls** oled2::i2cClockHz, oled2::i2sSclHzFor, oled2::spiClockHz, oled2::spiClockIndexFor, oled2::spiI2cRate, oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowText
+- `oled2::muxHoldStep` :161 [device,esp8266] — **called by** oled2::rowAdjust
+- `oled2::settingsDefault` :175 [device,esp8266] — **calls** oled2::Settings::Settings, oled2::spiClockIndexFor · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsLoad
+- `oled2::sdaHighBitFor` :193 [device,esp8266] — **called by** oled2::sessionStart
+- `oled2::planeUs` :197 [device,esp8266] — **called by** oled2::buildStreams, oled2::sessionStart
+- `oled2::planeTimeStep` :198 [device,esp8266] — **called by** oled2::planeTimeStepOf, oled2::rowAdjust
+- `oled2::planeT10Of` :215 [device,esp8266] — **called by** oled2::planeUsOf
+- `oled2::planeUsOf` :219 [device,esp8266] — **calls** oled2::planeT10Of · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present, oled2::sessionStart
+- `oled2::planeTimeOwn` :220 [device,esp8266] — **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart
+- `oled2::planeTimeStepOf` :225 [device,esp8266] — **calls** oled2::planeTimeStep · **called by** oled2::rowAdjust
+- `oled2::muxHighOf` :232 [device,esp8266] — **called by** oled2::muxHighCmd, oled2::muxHighCut, oled2::muxHighMax, oled2::muxHighMin, oled2::muxHighMixed, oled2::planeOffset, oled2::planeStartLine, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::muxHighCut` :236 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeOffsetMoved
+- `oled2::muxHighMixed` :240 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMapPerPlane, oled2::rowText
+- `oled2::muxHighMax` :244 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::parkwShowUs, oled2::refreshEstimateHz
+- `oled2::muxHighMin` :249 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::rowText
+- `oled2::adjSigned` :258 [device,esp8266] — **called by** oled2::rowText, oled2::sessionStart
+- `oled2::offsetAdjUsed` :259 [device,esp8266] — **called by** oled2::planeOffsetMoved
+- `oled2::startAdjUsed` :263 [device,esp8266] — **called by** oled2::planeMapMoved
+- `oled2::planeOffsetMoved` :267 [device,esp8266] — **calls** oled2::muxHighCut, oled2::offsetAdjUsed · **called by** oled2::lowRestoreCommands, oled2::planeMapMoved, oled2::planeMuxCommands
+- `oled2::planeMapMoved` :268 [device,esp8266] — **calls** oled2::planeOffsetMoved, oled2::startAdjUsed · **called by** oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::sessionStart
+- `oled2::planeMapPerPlane` :269 [device,esp8266] — **calls** oled2::muxHighMixed · **called by** oled2::planeMuxCommands
+- `oled2::muxLowUsed` :275 [device,esp8266] — **called by** oled2::buildStreams, oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::rowText, oled2::rowVisible, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::lowRestoreNeeded` :277 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::planeMuxCommands
+- `oled2::lowMapWithPark` :278 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::lowMuxCommands, oled2::sessionStart
+- `oled2::baseStartLine` :289 [device,esp8266] — **called by** oled2::lowMuxCommands, oled2::rowText, oled2::sessionStart
+- `oled2::lowMuxCommands` :290 [device,esp8266] — **calls** oled2::baseStartLine, oled2::lowMapWithPark · **called by** oled2::buildStreams, oled2::present
+- `oled2::lowStartLine` :298 [device,esp8266] — **called by** oled2::lowRestoreCommands, oled2::sessionStart
+- `oled2::muxHighCmd` :309 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::planeOffset` :311 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::planeStartLine` :315 [device,esp8266] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::lowRestoreCommands` :324 [device,esp8266] — **calls** oled2::lowStartLine, oled2::planeOffsetMoved · **called by** oled2::buildStreams, oled2::present
+- `oled2::planeMuxCommands` :334 [device,esp8266] — **calls** oled2::lowRestoreNeeded, oled2::muxHighCmd, oled2::planeMapPerPlane, oled2::planeOffset, oled2::planeOffsetMoved, oled2::planeStartLine · **called by** oled2::buildStreams, oled2::present
+- `oled2::startLineDelayUs` :351 [device,esp8266] — **calls** oled2::refreshEstimateHz · **called by** oled2::parkwGapUs, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::releasePage` :360 [device,esp8266] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
+- `oled2::parkwGapUs` :366 [device,esp8266] — **calls** oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::parkwShowUs` :373 [device,esp8266] — **calls** oled2::muxHighMax, oled2::planeUsOf, oled2::refreshEstimateHz · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present
+- `oled2::parkwShowUs` :381 [device,esp8266] — **calls** oled2::parkwShowUs · **called by** oled2::buildStreams, oled2::sessionStart
+- `oled2::startLineWaitUs` :382 [device,esp8266] — **calls** oled2::muxLowUsed, oled2::parkwGapUs, oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::rowText, oled2::sessionStart
+- `oled2::settingsClamp` :388 [device,esp8266] — **calls** oled2::i2cClockHz, oled2::i2cClockTop, oled2::settingsDefault, oled2::spiClockIndexFor · **called by** oled2::gameplayHeapReserve, oled2::sessionStart, oled2::settingsLoad
+- `oled2::setupCommands` :413 [device,esp8266] — **calls** oled2::muxHighCmd, oled2::muxHighOf, oled2::planeOffset, oled2::planeStartLine · **called by** oled2::sessionCommands
+- `oled2::ssd1306CommandLen` :430 [device,esp8266] — **called by** oled2::setupChunkLen
+- `oled2::setupChunkLen` :439 [device,esp8266] — **calls** oled2::ssd1306CommandLen · **called by** oled2::sendSetup
+- `oled2::sessionCommands` :448 [device,esp8266] — **calls** oled2::setupCommands · **called by** oled2::sendSetup
+- `oled2::refreshEstimateHz` :456 [device,esp8266] — **called by** oled2::refreshEstimateHz, oled2::rowText, oled2::sessionStart
+- `oled2::refreshEstimateHz` :460 [device,esp8266] — **calls** oled2::muxHighMax, oled2::refreshEstimateHz · **called by** oled2::parkwShowUs, oled2::rowText, oled2::startLineDelayUs
+- `oled2::showMaskFor` :465 [device,esp8266] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
 
 ## `firmware/minespclone/src/oled/oled_2bit_i2s.h` · 1 `#if` ranges not taken
 
@@ -1221,6 +1169,67 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::i2s::probeLag` :155 [device,esp8266] — **called by** oled2::i2sOpen
 - `oled2::i2s::dividersFor` :166 [device,esp8266] — **calls** oled2::i2s::Dividers::Dividers · **called by** oled2::i2sOpen
 - `oled2::i2s::idleFramesFor` :179 [device,esp8266] — **called by** oled2::i2sOpen
+
+## `firmware/minespclone/src/oled/phase_encoder.h`
+
+- `oled2::copyP` :7 [device,esp8266] — **called by** oled2::FlashText::FlashText, oled2::appendP, oled2::demoInput, oled2::drawPrompt, oled2::planeTimeText, oled2::rowText, oled2::transportName, oled2::transportTag
+- `oled2::appendP` :14 [device,esp8266] — **calls** oled2::copyP · **called by** oled2::rowText
+- `oled2::FlashText::FlashText` :20 [device,esp8266] — **calls** oled2::copyP · **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
+- `oled2::FlashText::c` :20 [device,esp8266] — **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
+- `oled2::sda_high_bit` :29 (global) [device,esp8266] — **read by** oled2::i2sFill, oled2::pairOf · **written by** oled2::sessionStart
+- `oled2::pairOf` :30 [device,esp8266] — **reads** oled2::sda_high_bit · **called by** oled2::PhaseWriter::push, oled2::PhaseWriter::reset
+- `oled2::t_hstart` :37 (global) [device,esp8266] — **written by** oled2::phaseTiming
+- `oled2::t_idle` :37 (global) [device,esp8266] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
+- `oled2::t_sstop` :37 (global) [device,esp8266] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
+- `oled2::phasesFor` :38 [device,esp8266] — **called by** oled2::phaseTiming
+- `oled2::phaseTiming` :42 [device,esp8266] — **calls** oled2::phasesFor · **writes** oled2::t_hstart, oled2::t_idle, oled2::t_sstop · **called by** oled2::buildStreams
+- `oled2::PhaseWriter::reset` :69 [device,esp8266] — **calls** oled2::pairOf · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail, oled2::spiOpen, oled2::tablesInit
+- `oled2::PhaseWriter::push` :70 [device,esp8266] — **calls** oled2::pairOf · **called by** oled2::PhaseWriter::byte, oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::stop
+- `oled2::PhaseWriter::idleBlock` :75 [device,esp8266] — **calls** oled2::PhaseWriter::push · **called by** oled2::PhaseWriter::stop, oled2::spiOpen
+- `oled2::PhaseWriter::idle` :76 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
+- `oled2::PhaseWriter::start` :77 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
+- `oled2::PhaseWriter::byte` :78 [device,esp8266] — **calls** oled2::PhaseWriter::push · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::tablesInit
+- `oled2::PhaseWriter::stop` :84 [device,esp8266] — **calls** oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::push · **reads** oled2::t_idle, oled2::t_sstop · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
+- `oled2::phaseHold` :95 [device,esp8266] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
+- `oled2::u0` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u1` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u2` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u3` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u4` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u5` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u6` :98 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::tablesInit` :100 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::reset · **writes** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **takes address** oled2::tablesInit::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/../oled/phase_encoder.h:102:15)::operator() · **called by** oled2::sessionStart
+- `oled2::expandByte` :112 [device,esp8266] — **reads** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **called by** oled2::PlaneStream::next
+- `oled2::buildCommands` :117 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams, oled2::sendSetup
+- `oled2::buildHead` :130 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildDataHead` :142 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildPageHeader` :164 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
+- `oled2::buildHeadCommands` :174 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildTail` :183 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::reset, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
+- `oled2::rev8` :190 [device,esp8266] — **called by** oled2::PlaneStream::byteAt, oled2::mirrorByteAt, oled2::mirrorPlane, oled2::planeByte
+- `oled2::mirrorByteAt` :192 [device,esp8266] — **calls** oled2::rev8
+- `oled2::planeByte` :196 [device,esp8266] — **calls** oled2::rev8 · **called by** oled2::PlaneStream::byteAt
+- `oled2::mirrorPlane` :202 [device,esp8266] — **calls** oled2::rev8 · **called by** oled2::present
+
+## `firmware/minespclone/src/oled/plane_stream.h`
+
+- `oled2::PlaneStream::byteAt` :51 [device,esp8266] — **calls** oled2::planeByte, oled2::rev8 · **called by** oled2::PlaneStream::next
+- `oled2::PlaneStream::begin` :83 [device,esp8266] — **called by** oled2::i2sAsyncStart, oled2::i2sSendAll, oled2::spiAsyncStart, oled2::spiSendAll
+- `oled2::PlaneStream::resetPark` :89 [device,esp8266] — **called by** oled2::buildStreams
+- `oled2::PlaneStream::requestStop` :90 [device,esp8266] — **called by** oled2::i2sAsyncStop, oled2::spiAsyncStop
+- `oled2::PlaneStream::next` :91 [device,esp8266] — **calls** oled2::PlaneStream::byteAt, oled2::expandByte · **called by** oled2::ChunkPrefetch::fill, oled2::i2sFill
+- `oled2::ChunkPrefetch::reset` :148 [device,esp8266] — **called by** oled2::spiPrepare
+- `oled2::ChunkPrefetch::fill` :149 [device,esp8266] — **calls** oled2::PlaneStream::next · **called by** oled2::spiPump
+- `oled2::levelOf` :155 [device,esp8266] — **called by** oled2::drawDemoBody
+- `oled2::Planes::set` :166 [device,esp8266] — **calls** OledMenuCanvas::setPixel · **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
+- `oled2::Planes::white` :167 [device,esp8266] — **calls** OledMenuCanvas::setPixel · **called by** oled2::clearRows
+- `oled2::Planes::clear` :168 [device,esp8266] — **calls** OledMenuCanvas::clear · **called by** oled2::clearAllPlanes
+- `oled2::Planes::top` :169 [device,esp8266] — **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
+- `oled2::clearRows` :171 [device,esp8266] — **calls** oled2::Planes::white · **called by** oled2::drawBodyText, oled2::drawDemoBody, oled2::drawHud, oled2::gameBody
+- `oled2::demoIsGame` :180 [device,esp8266] — **called by** oled2::demoDrawInto, oled2::drawDemoBody
+- `oled2::demoMoves` :181 [device,esp8266] — **called by** oled2::service
+- `oled2::drawDemoBody` :182 [device,esp8266] — **calls** oled2::Planes::set, oled2::Planes::top, oled2::clearRows, oled2::demoIsGame, oled2::levelOf · **called by** oled2::demoDrawInto
+- `oled2::drawHud` :239 [device,esp8266] — **calls** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidthSmall, oled2::clearRows · **called by** oled2::demoDrawInto
 
 ## `firmware/minespclone/src/render/display_mode.h`
 
