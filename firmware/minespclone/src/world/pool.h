@@ -4,7 +4,7 @@
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS
 // ============================================================================
-// V63fn: terrain generation jobs for a worker on another core (ESP32; host tests set it to 1). See genJobSubmit().
+// Terrain generation jobs for a worker on another core (ESP32; host tests set it to 1). See genJobSubmit().
 #ifndef MINESPCLONE_GEN_JOBS
   #if defined(ESP32)
     #define MINESPCLONE_GEN_JOBS 1
@@ -25,10 +25,10 @@ static int active_world_h = 32;
 // Per-tick streaming budgets, set from the Engine Settings menu and saved in EEPROM.
 static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
 static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
-// V64d (R3): Engine > Load order. 1 View (default): protection bubble, ray demand, view cone, rest, nearest first
-// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +22 (V63hr keeps sky clouds at +23).
+// R3: Engine > Load order. 1 View (default): protection bubble, ray demand, view cone, rest, nearest first
+// within each. 0 Nearest: the older nearest-first order, kept to compare on the board. EEPROM +22 (sky clouds are at +23).
 static uint8_t stream_order_view = 1;
-// V63bc: time budget per physics streaming tick. After the first load, no further load starts once this much
+// Time budget per physics streaming tick. After the first load, no further load starts once this much
 // time has passed, so a tick cannot stack 3-4 heavy (33-45 ms) chunk generations into one 100-190 ms frame.
 // One load always runs, so streaming never stops; one heavy chunk can still take ~45 ms on its own.
 static const uint8_t STREAM_BUDGET_MS[] = {0, 5, 10, 15, 20, 30, 50};   // 0 = no limit (old behaviour)
@@ -140,7 +140,7 @@ static void worldLoadProbe();
 
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
-// V64at: half slots for the high plane of subchunks with more than 4 kinds. A slot split into halves is taken from
+// Half slots for the high plane of subchunks with more than 4 kinds. A slot split into halves is taken from
 // the free list; each half is one pool unit (slot * 2 + half). Split slots with a free half are used first.
 static uint32_t pool_split_words[(MAX_POOL_SLOTS+31)/32];
 static uint32_t pool_half_used_words[2][(MAX_POOL_SLOTS+31)/32];
@@ -176,7 +176,7 @@ static inline void worldPoolRecordPhysicsRequest(PoolSlot slot,
                                                   const char *request_source) {
   if (slot >= active_pool_slots || !request_source ||
       strcmp(request_source, "physics") != 0) return;
-  pool_slot_physics_tick[slot] = (uint16_t)(worldNowMs() / 100UL);   // V64d: the world clock, as the check uses
+  pool_slot_physics_tick[slot] = (uint16_t)(worldNowMs() / 100UL);   // The world clock, as the check uses
   pool_slot_physics_valid[slot >> 5] |= 1UL << (slot & 31);
 }
 
@@ -240,7 +240,7 @@ static void worldPoolDiagReset() {
 static bool worldPoolDiagRecordLoad(int32_t gx, int sy, int32_t gz) {
   ++pool_diag_loads;
   ++pool_diag_window_loads;
-  const uint32_t now = worldNowMs();   // V64h: the scheduler's clock (the same as millis() on the board)
+  const uint32_t now = worldNowMs();   // The scheduler's clock (the same as millis() on the board)
   for (unsigned i = 0; i < sizeof(pool_recent_evictions)/sizeof(pool_recent_evictions[0]); ++i) {
     PoolRecentEviction &entry = pool_recent_evictions[i];
     if (entry.valid && entry.gx == gx && entry.gz == gz && entry.sy == sy &&
@@ -287,7 +287,7 @@ static void worldStallReport() {
   for (int i=0;i<STALL_KINDS;++i) world_stall_max_us[i]=world_stall_count[i]=world_stall_total_us[i]=0;
 }
 
-static void resReport(bool reset_window = true);   // V64a, residency.h
+static void resReport(bool reset_window = true);   // residency.h
 static void worldPoolDiagReport() {
   const uint32_t loads = pool_diag_window_loads;
   const uint32_t reloads = pool_diag_window_reloads;
@@ -403,8 +403,8 @@ static bool world_chunks_frozen = false;
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
 // ============================================================================
-// V64at: pool slots are packed (types.h SubChunk). The common case, a subchunk of at most 4 kinds, stays a few
-// instructions and always inlined (V64ap: an outlined read shared an iCache set with sweepShade and the Vertical
+// Pool slots are packed (types.h SubChunk). The common case, a subchunk of at most 4 kinds, stays a few
+// instructions and always inlined (an outlined read shared an iCache set with sweepShade and the Vertical
 // Sweep loop on nonos8266); one with more kinds reads its high bits out of line. Renderers read a voxel only where
 // a ray hits a block (the pyramid answers empty space), about 9,600 reads in an HDDA or Vertical Sweep frame.
 static inline const uint8_t *poolHalfBytes(uint16_t hi) {
@@ -776,4 +776,4 @@ static inline unsigned chunkColumnDirty(const ChunkColumn& col) {
 static inline unsigned chunkColumnNonempty(const ChunkColumn& col) {
   unsigned bits=0;for(int b=0;b<active_sub_y/4;++b)bits|=unsigned((&col)[b].nonempty_mask)<<(4*b);return bits;
 }
-#include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
+#include "residency.h"   // R0: Residency metrics; needs getRingColumn()

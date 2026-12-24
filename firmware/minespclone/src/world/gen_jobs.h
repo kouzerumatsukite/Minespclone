@@ -11,16 +11,16 @@ enum LoadResult : uint8_t {
   LOAD_STORAGE_ERROR, // flash read / I-O failure: back off and retry, never regenerate
   LOAD_DECODE_ERROR,  // checksum-valid but undecodable record: back off, then regenerate clean
   LOAD_GEN_FAILED,    // generator reported failure: back off and retry
-  LOAD_QUEUED         // V63fn: generation handed to the worker; stays LOADING until worldGenCommit() finishes it
+  LOAD_QUEUED         // Generation handed to the worker; stays LOADING until worldGenCommit() finishes it
 };
 
 // Generate or load exactly one 8x8x8 subchunk. State transitions are:
 // UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
 // Any failed attempt returns to UNLOADED so the scheduler can retry later.
-// V63ds: while a new world's spawn area is preloaded, the slot's stored region files (the world being replaced) are
+// While a new world's spawn area is preloaded, the slot's stored region files (the world being replaced) are
 // ignored, so they can stay on flash until the new world is ready; a failed New World leaves the old save intact.
 // Put a generated sub-chunk (pyramid already built) into the window: a pool slot if it holds blocks, otherwise
-// known-empty. Shared by the inline generator and (V63fn) the worker's results.
+// known-empty. Shared by the inline generator and the worker's results.
 static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz, int32_t gx, int32_t gz,
                                        const RawSubChunk &staged, const char *request_source, uint32_t loadStarted) {
   (void)cx; (void)cz;
@@ -34,7 +34,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
     worldPoolRecordPhysicsRequest(slot, request_source);
-    resSlotLoaded(slot);   // V64e (R4)
+    resSlotLoaded(slot);   // R4
     platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld source=%s recent_reload=%u in %lu us\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,recent_reload ? 1U : 0U,
       (unsigned long)(platformMicros()-loadStarted));
@@ -50,7 +50,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
   return LOAD_OK;
 }
 
-// ---- V63fn: generation jobs (a worker on another core) -------------------------------------------------------------
+// ---- Generation jobs (a worker on another core) -------------------------------------------------------------
 // The streaming tick reads stored chunks itself (flash access stalls both cores' caches anyway) and hands terrain
 // generation, which is pure CPU work, to a worker: the sub-chunk stays LOADING, a job (global coordinates + world
 // epoch) is queued, the worker generates into the job's own SubChunk, and the next streaming tick commits finished

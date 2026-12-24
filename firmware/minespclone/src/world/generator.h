@@ -1,5 +1,5 @@
 #pragma once
-// V60c: terrain generation, included in the single engine translation unit.
+// Terrain generation, included in the single engine translation unit.
 // Requires cfg, worldSeed, generatorVersion and abs(int) from the engine/adapter.
 // No world storage or renderer dependencies; voxel access is supplied by callbacks.
 #include "../core/types.h"
@@ -31,7 +31,7 @@ static int temperature(int x,int z){return noise2(x,z,512,fieldSeed(3001));}
 static int moisture(int x,int z){return noise2(x,z,384,fieldSeed(3002));}
 static int ruggedness(int x,int z){return noise2(x,z,256,fieldSeed(3003));}
 static int continentalness(int x,int z){return noise2(x,z,1024,fieldSeed(3004));}
-// V59i: warped climate boundary, with continuous aridity and independent detail.
+// Warped climate boundary, with continuous aridity and independent detail.
 static int coastInfluence(int x,int z){
   int c=continentalness(x,z);
   int t=(80-c)*256/104;
@@ -55,7 +55,7 @@ static int climateAt(int x,int z,int h){
   }
   return 0;
 }
-// V59h: regional availability in [0,256], independent of river contour.
+// Regional availability in [0,256], independent of river contour.
 static int riverAvailability(int x,int z){
   int n=noise2(x,z,512,fieldSeed(1205));
   int m=moisture(x,z);
@@ -214,7 +214,7 @@ static int cactusHeightAt(int x,int z,int h,int world_h){
 }
 template<class Put,class Get>
 static bool generateCacti(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
-  // V64aj (generator 8): desert cacti, at most one per 4x4 cell with 0..2 jitter so two cacti
+  // Generator 8: desert cacti, at most one per 4x4 cell with 0..2 jitter so two cacti
   // never spawn cardinally adjacent; completely local to the 8x8 subchunk.
   if(cfg.world_preset!=5&&cfg.world_preset!=8)return true;
   for(int cz=noiseCell(bz,4);cz<=noiseCell(bz+7,4);++cz)

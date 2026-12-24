@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // Literal copies without unaligned loads
 #include "../core/platform_flash.h"
 #include "../core/codec.h"
 #include "../core/flash_guard.h"
@@ -241,13 +241,13 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
  if(k>=64)return -1;int8_t states[64];mapFileStatuses(p,dirtyFile,states);return states[k];
 }
 using CompactProgressCallback = void (*)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t,uint16_t);
-// V63be: set by compact() when it skipped a region because flash has no room for the new snapshot. Nothing was
+// Set by compact() when it skipped a region because flash has no room for the new snapshot. Nothing was
 // written and the region still reads correctly from its snapshot + overlay; compactWorld() retries it later.
 static bool lastCompactDeferred=false;
 static uint32_t lastCompactNeedBytes=0;
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,
                     CompactProgressCallback progress=nullptr,uint16_t* completedColumnMask=nullptr);
-// V63bc+1: why the last append failed (logged by storage.h): 0 ok, 1 key, 2 index, 3 corrupt (not clean, not torn),
+// Why the last append failed (logged by storage.h): 0 ok, 1 key, 2 index, 3 corrupt (not clean, not torn),
 // 4 repair open, 5 repair truncate, 6 size limit, 7 open, 8 size mismatch, 9 write/finish.
 static uint8_t lastAppendFail=0;
 static const char* appendFailName(uint8_t s){
@@ -324,7 +324,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,CompactProgr
                             progress(completed,total,k+1,workTotal,regionX,regionZ,0));
   }
  );
- // V63be preflight: the temp snapshot (pos bytes) must fit next to the old snapshot and the overlay, which are
+ // Preflight: the temp snapshot (pos bytes) must fit next to the old snapshot and the overlay, which are
  // only removed after it is verified. Without room, skip this region untouched instead of failing half-way.
  lastCompactNeedBytes=pos+MINESPCLONE_COMPACT_MARGIN;
  if(flashguard::probe()&&flashguard::freeBytes()<lastCompactNeedBytes){lastCompactDeferred=true;return false;}
@@ -454,7 +454,7 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
                          total = dirtyRegionCount(dir));
  if(!total)return true;
  uint32_t done=0;
- // V63be: a region without room for its new snapshot is deferred, not failed. Each compacted region frees its
+ // A region without room for its new snapshot is deferred, not failed. Each compacted region frees its
  // overlay (and old snapshot), so deferred regions are retried in another pass while the previous pass freed
  // space. Whatever is still deferred stays as snapshot + overlay, which loads exactly the same.
  for(unsigned pass=0;;++pass){

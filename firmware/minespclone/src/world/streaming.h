@@ -82,7 +82,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
           const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
           worldPoolRecordPhysicsRequest(slot, request_source);
-          resSlotLoaded(slot);   // V64e (R4)
+          resSlotLoaded(slot);   // R4
           platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
             (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
             scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
@@ -101,7 +101,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     }
   }
 
-  if ((res_features & RES_F_PREDICT) && resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
+  if ((res_features & RES_F_PREDICT) && resPredictEmpty(cx, sy, cz)) {   // R2: Above anything the generator can place here, no stored record
     chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
     chunkSetNonempty(col,sy,false);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
@@ -112,7 +112,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     return LOAD_OK;
   }
 #if MINESPCLONE_GEN_JOBS
-  // V63fn: a streaming tick may hand the generation to the worker (another core). The chunks around the player's
+  // A streaming tick may hand the generation to the worker (another core). The chunks around the player's
   // body are still generated here, at once, so physics never waits on the queue for the ground it stands on.
   if (world_gen_async_now) {
     int pminx, pmaxx, pminy, pmaxy, pminz, pmaxz;
@@ -144,12 +144,12 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
   return loadSubChunkResult(cx, sy, cz, request_source) == LOAD_OK;
 }
 
-// V63cp: set when the last spawn preload stopped because the pool (minus the edit reserve) was full.
+// Set when the last spawn preload stopped because the pool (minus the edit reserve) was full.
 static bool spawn_preload_pool_short = false;
 // Set by the device layer: frees heap it holds (the PX1 log writer) so an Auto pool can grow. Returns true if it
 // freed something. Called only when a spawn preload ran out of slots on an Auto pool.
 static bool (*world_pool_release_hook)() = nullptr;
-// V63fu: set by the device layer: heap the display will take on the first gameplay frame (grey OLED planes and stream
+// Set by the device layer: heap the display will take on the first gameplay frame (grey OLED planes and stream
 // buffer), so the pool leaves it free instead of the grey session eating the streaming floor (or failing to start).
 static uint32_t (*world_pool_display_reserve_hook)() = nullptr;
 static uint32_t pool_display_reserve = 0;   // bytes held back by the current resetPoolAndGrid (0 when no hook)
@@ -171,7 +171,7 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
   if (body_hi < body_lo) body_hi = body_lo;
 
   spawn_preload_pool_short = false;
-  for (int i = 0; i < active_cols_xz * active_cols_xz; ++i) resSummaryStep(center_cx, center_cz);   // V64c: all at once while loading
+  for (int i = 0; i < active_cols_xz * active_cols_xz; ++i) resSummaryStep(center_cx, center_cz);   // All at once while loading
   unsigned required_total = 0;
   unsigned loaded_data = 0;
   unsigned loaded_empty = 0;
@@ -288,7 +288,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   worldPlayerProtectionBounds(protect_min_x, protect_max_x,
                               protect_min_y, protect_max_y,
                               protect_min_z, protect_max_z);
-  const uint32_t now_ms = worldNowMs();   // V64d: was millis(); the same clock on the board, the test clock on the host
+  const uint32_t now_ms = worldNowMs();   // Was millis(); the same clock on the board, the test clock on the host
   chunkVictimExpire(worldNowMs());
 
   for (int cz = 0; cz < active_cols_xz; cz++) {
@@ -327,7 +327,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
     worldStallNote(STALL_EVICT, platformMicros()-evict_t0, best_cx, best_cz);
     if (released) {
       worldPoolDiagRecordEviction(gx, best_sy, gz);
-      resNoteEvicted(best_cx, best_sy, best_cz);   // V64aw
+      resNoteEvicted(best_cx, best_sy, best_cz);
       platformLog("[pool] evicted chunk %ld,%d,%ld reason=%s request=%s dist2=%d free=%d/%d heap=%lu B\n",
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist,
         poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
@@ -374,7 +374,7 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
   const LoadResult r = loadSubChunkResult(fcx, fsy, fcz, request_source); // re-marks itself on failure
   const uint32_t now = worldNowMs();
   if (r == LOAD_OK || r == LOAD_POOL_FULL || r == LOAD_BUSY || r == LOAD_QUEUED) {
-    if (r != LOAD_BUSY && r != LOAD_QUEUED) chunkFailClear(fcx, fsy, fcz);   // V63fn: a queued one clears on commit   // readable again (POOL_FULL is a pool matter, not a failure)
+    if (r != LOAD_BUSY && r != LOAD_QUEUED) chunkFailClear(fcx, fsy, fcz);   // A queued one clears on commit   // readable again (POOL_FULL is a pool matter, not a failure)
     STREAM_STAT(retry_success);
     world_retry_interval_ms = FAIL_RETRY_MIN_MS;
     world_retry_next_ms = now;                    // next failed chunk is due right away
@@ -390,7 +390,7 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
 // 2. Evicts farthest-first only in emergencies, excluding the active collision
 //    envelope and chunks recently requested by physics.
 // 3. If every possible victim is protected, streaming pauses rather than churn.
-// V64d (R3): what the priority scan needs, computed once per streaming tick.
+// R3: What the priority scan needs, computed once per streaming tick.
 //  - the protection bubble: the body box of worldPlayerProtectionBounds(), plus the subchunk under the feet and where
 //    the body will be in RES_LEAD_S seconds at the current speed (at most one subchunk ahead);
 //  - the view cone per window column: yaw +- (horizontal half FOV + 0.35 rad), integer dot product in XZ; the
@@ -403,9 +403,9 @@ struct StreamOrder {
   int bmin_x, bmax_x, bmin_y, bmax_y, bmin_z, bmax_z;
   bool summaries;
   uint8_t *cone;
-  int pcx, pcz, near_r;   // V64cg: near ring around the player column, radius in columns (0: off)
+  int pcx, pcz, near_r;   // Near ring around the player column, radius in columns (0: off)
 };
-// V64cg: Near Ring radius from the pool: the (2r+1)^2 columns, at about 2 surface subchunks each, take at most half the
+// Near Ring radius from the pool: the (2r+1)^2 columns, at about 2 surface subchunks each, take at most half the
 // pool, so the view cone and ray demand keep the other half. At least the 3 x 3 columns the cone already counts.
 static int resNearRadius(int slots, int cols) {
   int r = 1;
@@ -462,7 +462,7 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
   if ((res_features & RES_F_DEMAND) && resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
   if ((res_features & RES_F_BURIED) && o.summaries && resSummary(cx, cz).top != RES_SUM_NONE &&
       sy * CHUNK_W + CHUNK_W - 1 < (int)resSummary(cx, cz).low) {   // own column first: most subchunks stop here
-    // V64cg: below the lowest ground of this column and the 8 around it, no ray can reach the subchunk without first
+    // Below the lowest ground of this column and the 8 around it, no ray can reach the subchunk without first
     // meeting a block, so nothing on screen needs it. A neighbour outside the window or without a summary yet may be
     // lower, so it keeps the subchunk visible.
     int low = 255;
@@ -485,12 +485,12 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
     const ResColumnSummary &s = resSummary(cx, cz);
     if (s.top != RES_SUM_NONE) surface = sy * CHUNK_W <= (int)s.top && sy * CHUNK_W + CHUNK_W - 1 >= (int)s.low;
   }
-  if (near && surface) return RES_CLASS_NEAR;   // V64cg: what a turn in place shows first
+  if (near && surface) return RES_CLASS_NEAR;   // What a turn in place shows first
   if (!in_cone) return RES_CLASS_REST;
   return surface ? RES_CLASS_CONE_SURFACE : RES_CLASS_CONE;
 }
 
-// V64e (R4): eviction with Load Order View. A load of class c at distance d may only take the slot of a subchunk
+// R4: Eviction with Load Order View. A load of class c at distance d may only take the slot of a subchunk
 // that ranks below it: a higher class (lower priority), or the same class and strictly farther. So two subchunks
 // cannot take each other's slot every tick. A slot the renderer read lately ranks as demand. Never the protection
 // envelope or a slot physics asked for lately.
@@ -523,7 +523,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
         if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
         uint8_t k = streamOrderClass(o, cx, sy, cz);
         if (k == RES_CLASS_BUBBLE) continue;
-        // V64aw: a slot loaded in the last 8..16 frames is kept for everything but the bubble (no load / drop swap).
+        // A slot loaded in the last 8..16 frames is kept for everything but the bubble (no load / drop swap).
         if (cand_class != RES_CLASS_BUBBLE && (res_features & RES_F_SWAP) && resSlotFresh(slot)) continue;
         // On screen lately counts as demand: only a nearer demand load may take its slot, so what is drawn is not
         // traded for other things on screen every tick (the walk-up converges, since nearer always wins).
@@ -531,7 +531,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
         if (seen && k > RES_CLASS_DEMAND) k = RES_CLASS_DEMAND;
         const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
         if (k < cand_class || (k == cand_class && d2 <= cand_d2)) continue;   // ranks above or level with the load
-        const bool idle = !seen && k >= RES_CLASS_REST;   // V64cg: and buried
+        const bool idle = !seen && k >= RES_CLASS_REST;   // And buried
         // Larger rank goes first: idle, clean, class, distance (d2 < 2^20 in any window).
         const uint32_t rank = ((uint32_t)idle << 31) | ((uint32_t)!dirty << 30) | ((uint32_t)k << 24) | (uint32_t)d2;
         if (best_cx < 0 || rank > best_rank) {
@@ -547,7 +547,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
   worldStallNote(STALL_EVICT, platformMicros() - evict_t0, best_cx, best_cz);
   if (released) {
     worldPoolDiagRecordEviction(gx, best_sy, gz);
-    resNoteEvicted(best_cx, best_sy, best_cz);   // V64aw
+    resNoteEvicted(best_cx, best_sy, best_cz);
     if (best_seen) { if (res_evict_seen != 0xFFFFU) ++res_evict_seen; }
     else if (res_evict_unseen != 0xFFFFU) ++res_evict_unseen;
     if (best_dirty && res_evict_dirty != 0xFFFFU) ++res_evict_dirty;
@@ -569,7 +569,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   int pcx = ((int)floorf(player.x)) >> 3;
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
-  resSummaryStep(pcx, pcz);   // V64c (R2): one column summary per tick
+  resSummaryStep(pcx, pcz);   // R2: One column summary per tick
 
   // Low heap: the voxel pool is ONE allocation, so evicting slots cannot hand heap back.
   // Three zones: free >= EMERGENCY_FREE_HEAP_BYTES normal; STREAM_HARD_FREE_HEAP_BYTES <= free <
@@ -592,17 +592,17 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
   StreamOrder order;
   if (stream_order_view) streamOrderPrepare(order, pcx, pcz);
-  const bool view_evict = stream_order_view && (res_features & RES_F_EVICT_VIEW);   // V64i
+  const bool view_evict = stream_order_view && (res_features & RES_F_EVICT_VIEW);
 
 #ifdef MINESPCLONE_R55_LIVE_BATCH
   R55LivePair livePair;
 #endif
   const uint32_t tick_t0 = platformMicros();
-  resEvictedTick(worldNowMs());   // V64aw: a new tick; turn the evicted-lately halves when due
+  resEvictedTick(worldNowMs());   // A new tick; turn the evicted-lately halves when due
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;
 #if MINESPCLONE_GEN_JOBS
-    if (world_gen_async_now && genQueueFull()) break;   // V63fn: the worker is busy; the next tick goes on
+    if (world_gen_async_now && genQueueFull()) break;   // The worker is busy; the next tick goes on
 #endif
     if (step > 0 && budget_us && (uint32_t)(platformMicros() - tick_t0) >= budget_us) { ++stream_budget_cuts; break; }
 
@@ -618,7 +618,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
       continue;
     }
 
-    // V64d (R3): one pass, smallest (class, distance) wins. Nearest order uses class 0 for everything.
+    // R3: One pass, smallest (class, distance) wins. Nearest order uses class 0 for everything.
     uint32_t best_key = 0xFFFFFFFFUL;
     int best_d2 = 0x7FFFFFFF;
     int best_cx = -1, best_sy = -1, best_cz = -1;
@@ -641,10 +641,10 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             if (world_fail_count && chunkFailed(cx, sy, cz)) continue;
             const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
-            if (k == RES_CLASS_BURIED) continue;   // V64cg: Skip Buried: never prefetched
+            if (k == RES_CLASS_BURIED) continue;   // Skip Buried: never prefetched
             const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
-            // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (V64aw:
-            // 1..2 s, from a bitmap over the window). V64aw: ray demand skips what this tick evicted; only the bubble
+            // Prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (1..2 s,
+            // from a bitmap over the window). Ray demand skips what this tick evicted; only the bubble
             // never waits. Stops evict / reload ping-pong when the view asks for more than the pool holds.
             if ((key < best_key
 #ifdef MINESPCLONE_R55_LIVE_BATCH
@@ -681,7 +681,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
       livePair.clear(); // eviction can save dirty records
 #endif
       const bool evicted = view_evict
-        ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
+        ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // R4
         : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
       if (!evicted) {
         break; // Pool is full and no loaded sub-chunk is farther than this candidate
@@ -691,7 +691,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
     if ((step & 15)==0) platformYield();
     STREAM_STAT(steps_total); STREAM_STAT(steps_healthy);
-    // V64d (R3): with View order, only the protection bubble is something physics asked for. A load further out in
+    // R3: With View order, only the protection bubble is something physics asked for. A load further out in
     // the physics tick is logged as "physics-ahead" and does not get the physics eviction protection, so far view
     // cone loads can never lock the pool against the bubble.
     const char *load_source = request_source;
@@ -719,7 +719,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
         break;
       }
     }
-    if (result == LOAD_OK && res_class_loads[best_class] != 0xFFFFU) ++res_class_loads[best_class];   // V64d
+    if (result == LOAD_OK && res_class_loads[best_class] != 0xFFFFU) ++res_class_loads[best_class];
     // BUSY / STORAGE / DECODE / GEN failures never evict: the failure table backs the chunk off and
     // the next iteration moves on to the next-nearest unloaded subchunk.
   }
@@ -728,9 +728,9 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
   const uint32_t t0 = platformMicros();
   update3DChunkStreamingImpl(max_loads_per_tick, request_source, budget_us);
   worldStallNote(STALL_TICK, platformMicros()-t0, max_loads_per_tick, poolFreeCount());
-  resStreamTickEnd(worldNowMs());   // V64a: closes the ring-shift fill timer
+  resStreamTickEnd(worldNowMs());   // Closes the ring-shift fill timer
 }
-// V63fn: the per-tick streaming call (physics): with a worker, finished generation jobs are committed first and new
+// The per-tick streaming call (physics): with a worker, finished generation jobs are committed first and new
 // ones may be queued. Every other caller (spawn preload, camera restore, demos) stays synchronous.
 static void update3DChunkStreamingTick(int max_loads_per_tick, const char *request_source, uint32_t budget_us) {
 #if MINESPCLONE_GEN_JOBS
