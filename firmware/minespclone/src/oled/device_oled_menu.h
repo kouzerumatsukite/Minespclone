@@ -64,7 +64,7 @@ public:
   // Page framebuffer rotated 180 degrees (the physical SSD1306 is mounted with setRotation(2)). Logical (x,y)
   // then lives at physical (W-1-x, H-1-y). Only meaningful together with `pixels`.
   bool flip180 = false;
-  // V63fx: buffer pages page_lo..page_hi exist (the grey planes 1..3 hold only the game pages, the HUD pages are
+  // Buffer pages page_lo..page_hi exist (the grey planes 1..3 hold only the game pages, the HUD pages are
   // plane 0's). `pixels` points at page page_lo; writes outside the window are dropped, reads give black.
   uint8_t page_lo = 0, page_hi = (uint8_t)(OLED_MENU_H / 8 - 1);
 
@@ -76,7 +76,7 @@ public:
   // Draw straight into an SSD1306 page buffer (byte = 8 vertically stacked pixels, LSB on top). flip=true when
   // the buffer is the rotation-2 panel buffer of the physical display.
   void bindDirect(uint8_t* framebuffer, bool flip) { bindPages(framebuffer, flip, 0, (uint8_t)(OLED_MENU_H / 8 - 1)); }
-  // V63fx: a buffer holding only buffer pages lo..hi (128 B each, page lo first).
+  // A buffer holding only buffer pages lo..hi (128 B each, page lo first).
   void bindPages(uint8_t* framebuffer, bool flip, uint8_t lo, uint8_t hi) {
     flip180 = flip;
     page_lo = lo; page_hi = hi;
@@ -294,7 +294,7 @@ public:
     return font_width(text);
   }
 
-  static int textWidthBig(const char* text) {   // V63bq: for centring drawTextBig
+  static int textWidthBig(const char* text) {   // For centring drawTextBig
     if (!text || !text[0]) return 0;
     font_load(&font_kouzuNx8, 1);
     return font_width(text);
@@ -373,7 +373,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
     if (value && value[0]) canvas.drawTextClipped(valueX, y, value, textOn, OLED_MENU_W - 2 - valueX);
   }
 
-  // V63ao: one description line (marquee) at y=48 with the one-line HUD under it at y=56, on every page.
+  // One description line (marquee) at y=48 with the one-line HUD under it at y=56, on every page.
   if (showDescription) {
     canvas.drawTextMarqueeSmall(OLED_MENU_W - descriptionScrollPx1, 48,
                                 description1 ? description1 : "", true);
@@ -386,7 +386,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Description marquee for the shared menu table (V63w).
+// Description marquee for the shared menu table.
 // The OLED shows the SAME description text as the TFT menu (menu_tft_descriptions.h, colour codes
 // stripped). The text is split at a word boundary into two rows, because the OLED has two 6-px rows.
 // A row that fits the 124-px viewport stays put; a longer row scrolls left until its end is visible.

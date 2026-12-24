@@ -1,15 +1,15 @@
 #pragma once
-#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // Literal copies without unaligned loads
 // 128x64 1-bit adaptations of the Wi-Fi manager, log viewer and gameplay frame for the two-colour panel:
 // rows 0..15 are the yellow band (title in menus, HUD in gameplay, separator at y=15), rows 16..63 are the blue body.
 // Pure draw functions over OledMenuCanvas: no globals, so the host preview tool and tests drive them directly.
 // Input semantics stay with the existing handlers (wifiManagerHandleInput, menu log scroll); only drawing lives here.
 #include "../ui/keyboard_layout.h"
 #include "device_oled_menu.h"
-#include "../core/platform_flash.h"   // V63dv: fixed texts in flash
+#include "../core/platform_flash.h"   // Fixed texts in flash
 
 namespace deviceOledScreens {
-// V63dv: a fixed text kept in flash, copied into one shared buffer right before it is drawn. Use one OLED_P per call
+// A fixed text kept in flash, copied into one shared buffer right before it is drawn. Use one OLED_P per call
 // (a second one in the same expression would overwrite the first).
 static char oled_txt[26];
 #define OLED_P(s) (platformFlashCopy(oled_txt, sizeof oled_txt, platformFlashP(s)), (const char*)oled_txt)
@@ -93,7 +93,7 @@ static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
   }
 }
 
-// ---- Wi-Fi password keyboard. Layout = keyboard_layout.h (V63bw: the TFT arrangement, shared by both displays);
+// ---- Wi-Fi password keyboard. Layout = keyboard_layout.h (the TFT arrangement, shared by both displays);
 // this function only draws it in 1 bit: title band = network name + page tag, password text with caret, keys.
 struct KeyboardView {
   bool upper, numbers, symbols, visible;
@@ -101,9 +101,9 @@ struct KeyboardView {
   const char* ssid;
   const char* password;
   bool lock = false;   // caps lock (ABC) or symbol-layer lock (SYM)
-  uint8_t cursor = 0xFF;   // V63bx: caret position in the password (0xFF or past the end = after the last character)
-  bool caretOn = true;     // V63by: blink phase
-  bool clearArmed = false; // V63cb: CLR pressed once, shows "OK?"
+  uint8_t cursor = 0xFF;   // Caret position in the password (0xFF or past the end = after the last character)
+  bool caretOn = true;     // Blink phase
+  bool clearArmed = false; // CLR pressed once, shows "OK?"
 };
 
 static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, int h, const char* label, bool sel) {
@@ -187,10 +187,10 @@ static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   c.clear();
   char right[16];
   if (v.scroll == 0) platformSnprintf(right, sizeof(right), "END"); else platformSnprintf(right, sizeof(right), "-%u", v.scroll);
-  titleBand(c, v.title, right, 20);   // V63eo: "Minespclone Vxxyy" in About (was 12)
+  titleBand(c, v.title, right, 20);   // "Minespclone Vxxyy" in About (was 12)
   for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
     const int y = 18 + (int)r * 9;
-    c.drawTextClipped(1, y, v.lines[r], true, OLED_MENU_W - 4);   // V63de: Nx7, the TFT viewer's font; no row highlight
+    c.drawTextClipped(1, y, v.lines[r], true, OLED_MENU_W - 4);   // Nx7, the TFT viewer's font; no row highlight
   }
   if (v.maxScroll) {               // thumb: bottom = newest
     const int trackY = BODY_Y, trackH = 48;
@@ -235,14 +235,14 @@ static inline unsigned bayerValue(int x, int y, int bits) {
   }
   return v;
 }
-// V63dx: 4x2 ordered dither, owner's order (V63dy: revised). Each number is a threshold in eighths of the tone range:
+// 4x2 ordered dither, owner's order. Each number is a threshold in eighths of the tone range:
 // a cell turns on once the tone passes rank/8, so 1s light at 1/8, 3s at 3/8, 5s at 5/8, 7s at 7/8.
 //   1 5 7 3        for HDDA / plane (4 wide, 2 tall)
 //   7 3 1 5
 // Each rank appears twice, so a tile shows 0, 2, 4, 6 or 8 dots (5 levels, switch points centred between them).
 // Packed one rank per nibble, cell (col, row) at bit 4 * (row * 4 + col): 1,5,7,3 / 7,3,1,5 -> 0x51373751.
 // Vertical sweep uses the transpose (2 wide, 4 tall): rows 1 7 / 5 3 / 7 1 / 3 5.
-// Why the transpose (V63gq, owner's design): interlace. HDDA and the plane renderers interlace by row (even rows one
+// Why the transpose (owner's design): interlace. HDDA and the plane renderers interlace by row (even rows one
 // frame, odd rows the next); V-Sweep draws columns and interlaces by column. Each row of 1 5 7 3 / 7 3 1 5 holds all
 // four thresholds, so each row field is a complete 5-level dither on its own and a field drawn at another moment
 // (camera turning) still shows the right tone. Read by columns the same matrix splits into {1, 7} and {5, 3}: one
@@ -252,7 +252,7 @@ static inline unsigned bayer42Value(int col, int row) {
   return (0x51373751U >> ((((unsigned)row & 1U) * 4U + ((unsigned)col & 3U)) * 4U)) & 15U;
 }
 // mode: 0 blue noise, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold, 6 Bayer 4x2, 7 Bayer 2x4 (the 4x2 transposed)
-// (matches OledDither in render_output.h; V63fj: 1, the 8x8 Bayer, is gone).
+// (matches OledDither in render_output.h; the 8x8 Bayer is gone).
 // bias: brightness steps of 16 luma levels; invert flips the result. Mild gamma (average of linear and squared)
 // keeps bright sky/grass from clipping to white; threshold mode compares the raw luma.
 static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int bias, bool invert) {
@@ -272,7 +272,7 @@ static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int b
   }
   return on != invert;
 }
-// V63fj: grey (OLED Special Mode) with the output mode's own dither. A tone falls between two of the 2^bits levels;
+// Grey (OLED Special Mode) with the output mode's own dither. A tone falls between two of the 2^bits levels;
 // the fraction past the lower one is compared with the mode's threshold at (x, y), so each mode puts its pattern
 // between every pair of neighbouring levels: threshold = 4 plain bands at 2 bits, 2x2 Bayer = 4 thresholds between
 // levels, 4x4 = 16, 4x2 / 2x4 = 4 (ranks 1, 3, 5, 7 in eighths), blue noise = 256. Threshold compares the raw luma,
@@ -331,11 +331,11 @@ static inline void ditherView(OledMenuCanvas& c, const uint16_t* view, int srcSt
       c.setPixel(x, dstY + y, ditherPixel565(view[(srcRowOffset + y) * srcStride + x], x, dstY + y));
 }
 // net = pre-formatted "STA <ip>" or "AP <ip>" (caller alternates every 4 s); slots = slab pool used/total.
-// alert (V63be): when set, replaces the network line with an inverted warning, e.g. "FLASH FULL".
+// alert: when set, replaces the network line with an inverted warning, e.g. "FLASH FULL".
 struct HudView { int fps; const char* net; int slotsUsed; int slotsTotal; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; const char* alert = nullptr; };
 static inline void gameCrosshair(OledMenuCanvas& c) {
   // 9x9 sprite: '.' = leave the scene untouched, '#' = black, 'o' = white.
-  static const char SPR[9][10] PROGMEM = {   // V63dv: in flash (was 9 RAM strings + a pointer table)
+  static const char SPR[9][10] PROGMEM = {   // In flash (was 9 RAM strings + a pointer table)
     "...###...",
     "...#o#...",
     "...#o#...",
@@ -354,7 +354,7 @@ static inline void gameCrosshair(OledMenuCanvas& c) {
       else if (k == 'o') c.fillRect(x0 + x, y0 + y, 1, 1, true);
     }
 }
-// Yellow HUD band (rows 0..15), Nx6 font, two lines at y=1 and y=9, no separator line (V63bg).
+// Yellow HUD band (rows 0..15), Nx6 font, two lines at y=1 and y=9, no separator line.
 // Inverted boxes (alert rows 0..7, low heap rows 8..15) sit one row above their text and end one row below it.
 // Left: network line (STA/AP alternating) and slab slot usage + selected block. Right: fps and heap (heap inverted when low).
 static inline void gameHud(OledMenuCanvas& c, const HudView& h) {
@@ -383,22 +383,22 @@ static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int v
   gameHud(c, h);
 }
 
-// ---- boot splash (V63bq) -------------------------------------------------------------------------------------
+// ---- boot splash -------------------------------------------------------------------------------------
 // Yellow band: a small isometric grass block and the title; version right-aligned. Body: subtitle, free heap,
 // and a blocky terrain skyline along the bottom (grass line on top, dithered dirt below).
 struct SplashView { const char* version; int heapKb; const char* target; };
 // 15x14 isometric block, one 16-bit mask per row and face (bit 14 = leftmost pixel). Top face solid (brightest),
-// left face 50% dither, right face 25% dither (V63br).
+// left face 50% dither, right face 25% dither.
 static const uint16_t SPLASH_TOP[14] PROGMEM = {0x0080, 0x03E0, 0x0FF8, 0x3FFE, 0x3FFE, 0x0FF8, 0x03E0, 0x0080, 0, 0, 0, 0, 0, 0};
 static const uint16_t SPLASH_LEFT[14] PROGMEM = {0, 0, 0, 0, 0x4000, 0x7000, 0x7C00, 0x7F00, 0x7F80, 0x7F80, 0x7F80, 0x1F80, 0x0780, 0x0180};
 static const uint16_t SPLASH_RIGHT[14] PROGMEM = {0, 0, 0, 0, 0x0001, 0x0007, 0x001F, 0x007F, 0x007F, 0x007F, 0x007F, 0x007C, 0x0070, 0x0040};
 static inline bool splashBit(const uint16_t* t, int x, int y) {
   if (x < 0 || x >= 15 || y < 0 || y >= 14) return false;
-  const uint8_t* p = (const uint8_t*)&t[y];   // two byte reads: pgm_read_word faults on the ESP8266 (V63aq, V63cd)
+  const uint8_t* p = (const uint8_t*)&t[y];   // Hardware fault V63aq, V63cd: two byte reads, pgm_read_word faults on the ESP8266
   const uint16_t row = (uint16_t)(pgm_read_byte(p) | (pgm_read_byte(p + 1) << 8));
   return (row >> (14 - x)) & 1U;
 }
-// V63dd: drawn `scale` times bigger (the About logo uses 2), only rows in [yMin, yMax). The dither is taken on the
+// Drawn `scale` times bigger (the About logo uses 2), only rows in [yMin, yMax). The dither is taken on the
 // output pixel, so a scaled face keeps the fine 50% / 25% texture instead of growing 2x2 blocks.
 static void splashBlockScaled(OledMenuCanvas& c, int ox, int oy, int scale, int yMin, int yMax) {
   for (int Y = 0; Y < 14 * scale; ++Y) {
@@ -407,7 +407,7 @@ static void splashBlockScaled(OledMenuCanvas& c, int ox, int oy, int scale, int 
     for (int X = 0; X < 15 * scale; ++X) {
       const int x = X / scale, y = Y / scale, px = ox + X;
       bool on = false;
-      // V63br shading: top brightest (solid), left face 50% dither, right face 25% dither.
+      // Shading: top brightest (solid), left face 50% dither, right face 25% dither.
       if (splashBit(SPLASH_TOP, x, y)) on = true;
       else if (splashBit(SPLASH_LEFT, x, y)) on = ((px + py) & 1) == ((ox + oy) & 1);
       else if (splashBit(SPLASH_RIGHT, x, y)) on = ((px - ox) & 1) == 0 && ((py - oy) & 1) == 0;

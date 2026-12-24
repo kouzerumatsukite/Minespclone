@@ -15,7 +15,7 @@ static bool spi_open = false;
 static bool settings_loaded = false;
 #define STREAM_FIXED (MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)
 
-// The wiring-specific pair: SPI header (D7/D6) or, V64ab, the I2S pins (GPIO3/GPIO2). spiAvailable() = either is wired
+// The wiring-specific pair: SPI header (D7/D6) or the I2S pins (GPIO3/GPIO2). spiAvailable() = either is wired
 // (the name stays: every caller asks "is a fast transport possible"); it also tells the Transport row which family to cycle.
 static bool spiWiring() {
 #if OLED2_SPI_HW
@@ -33,11 +33,11 @@ static bool spiAvailable() {
 // A saved SPI transport on I2S wiring (or the other way round) becomes the same kind in the board's family.
 static uint8_t transportForBoard(uint8_t t) {
   if (t == T_I2C || !spiAvailable()) return t;
-  return transportForFamily(t);                         // V64ai: shared with the menu rows (oled_2bit_core.h)
+  return transportForFamily(t);                         // Shared with the menu rows (oled_2bit_core.h)
 }
 static bool sessionActive() { return active; }
 static bool demoActive() { return demo; }
-// V63fh: flash text copied to a RAM buffer (one use per statement).
+// Flash text copied to a RAM buffer (one use per statement).
 static const char* transportName(uint8_t t) {
   static char b[12]; copyP(b, sizeof b, t == T_SPI ? PSTR("SPI") : t == T_SPI_ASYNC ? PSTR("SPI async") : t == T_I2S ? PSTR("I2S") : t == T_I2S_ASYNC ? PSTR("I2S async") : PSTR("I2C")); return b;
 }
@@ -45,7 +45,7 @@ static const char* transportName(uint8_t t) {
 static const char* transportTag(uint8_t t) {
   static char b[4]; copyP(b, sizeof b, t == T_I2S_ASYNC ? PSTR("IAS") : t == T_SPI_ASYNC ? PSTR("ASY") : t == T_SPI ? PSTR("SPI") : t == T_I2S ? PSTR("I2S") : PSTR("I2C")); return b;
 }
-static const char DIALOG_OPT[3][7] PROGMEM = {"Yes", "No", "Cancel"};   // V63fh: was a pointer table + RAM texts
+static const char DIALOG_OPT[3][7] PROGMEM = {"Yes", "No", "Cancel"};   // Was a pointer table + RAM texts
 static Planes planesOf(uint8_t set) {
   Planes p; p.n = cur.bits;
   for (int k = 0; k < p.n; ++k) p.c[k] = &canv[set & 1][k];
@@ -80,7 +80,7 @@ static uint32_t nowCycles() {
 #if OLED2_SPI_8266
 static volatile bool spi_async_running = false;
 static IRAM_ATTR void spiLoad(const uint8_t* bytes, size_t n) {
-  uint32_t fifo[16] = {};                               // V63fb: the bits after the chunk are 0 (both lines low), so
+  uint32_t fifo[16] = {};                               // The bits after the chunk are 0 (both lines low), so
   uint8_t* f = (uint8_t*)fifo;                          // the trailing-edge state is the same whatever the FIFO held
   for (size_t i = 0; i < n; ++i) f[i] = bytes[i];
   const size_t words = (n + 3) / 4;
@@ -88,7 +88,7 @@ static IRAM_ATTR void spiLoad(const uint8_t* bytes, size_t n) {
   SPI1U1 = (SPI1U1 & ~(SPIMMOSI << SPILMOSI)) | (((uint32_t)(n * 8 - 1) & SPIMMOSI) << SPILMOSI);
   SPI1CMD |= SPIBUSY;
 }
-static ChunkPrefetch spi_next;                          // V63ef: built while the previous chunk is on the wire
+static ChunkPrefetch spi_next;                          // Built while the previous chunk is on the wire
 static uint32_t spi_chunk_cycles = 0;                   // CPU cycles one full chunk takes on the wire
 // Loads the next chunk when the SPI is idle, then builds the one after it. Returns false once the stream is finished
 // (holding still returns true).
@@ -111,13 +111,13 @@ static IRAM_ATTR void spiTimerIsr() {
 }
 static void spiWaitIdle() { while (SPI1CMD & SPIBUSY) {} }
 static void spiSendRaw(const uint8_t* b, size_t n) {
-  for (size_t i = 0; i < n; i += 63) { spiWaitIdle(); spiLoad(b + i, n - i < 63 ? n - i : 63); }   // V63fb: whole blocks
+  for (size_t i = 0; i < n; i += 63) { spiWaitIdle(); spiLoad(b + i, n - i < 63 ? n - i : 63); }   // Whole blocks
   spiWaitIdle();
 }
 static bool spiOpen() {
   SPI.begin();
-  SPI.setFrequency(spiClockHz(cur.spi_clock));          // an exact 80 MHz / n (V63ff), so the core finds it exactly
-  { const uint32_t r = SPI1CLK;                          // V63ff: what the hardware really runs
+  SPI.setFrequency(spiClockHz(cur.spi_clock));          // an exact 80 MHz / n, so the core finds it exactly
+  { const uint32_t r = SPI1CLK;                          // What the hardware really runs
     const uint32_t div = (r & 0x80000000UL) ? 1UL : (((r >> 18) & 0x1FFFUL) + 1UL) * (((r >> 12) & 0x3FUL) + 1UL);
     platformLog("[OLED2] SPI clock 80 MHz / %u requested, SPI1CLK %08lX = 80 MHz / %lu = %lu Hz\n", (unsigned)spiClockDiv(cur.spi_clock),
                 (unsigned long)r, (unsigned long)div, (unsigned long)(80000000UL / div)); }
@@ -147,7 +147,7 @@ static void spiClose() {
   spi_open = false;
 }
 // One chunk of 64 stream bytes = 256 phases = 256 SPI clocks in dual mode; the timer fires a little after.
-// V63ff: at least 20 us (as at 16 MHz before): faster clocks finish a chunk sooner but the interrupt rate stays bounded.
+// At least 20 us (as at 16 MHz before): faster clocks finish a chunk sooner but the interrupt rate stays bounded.
 static uint32_t spiChunkUs() { const uint32_t us = 252UL * 1000000UL / spiClockHz(cur.spi_clock) + 4UL; return us < 20UL ? 20UL : us; }
 static void spiPrepare() {
   spi_next.reset();
@@ -165,16 +165,16 @@ static void spiAsyncStart() {
 static void spiSendAll() {
   stream.begin(false, stream.nplanes);
   spiPrepare();
-  // V63ei: during a long plane-time hold the SPI is idle and nothing is pending: yield then (watchdog, Wi-Fi).
+  // During a long plane-time hold the SPI is idle and nothing is pending: yield then (watchdog, Wi-Fi).
   while (spiPump()) { if (stream.holding && !spi_next.n && !(SPI1CMD & SPIBUSY)) yield(); }
   spiWaitIdle();
 }
 #elif OLED2_SPI_ESP32
-// ---------------------------------------------------------------- SPI DMA (ESP32, V63fm) ------------------------------
+// ---------------------------------------------------------------- SPI DMA (ESP32) ------------------------------
 // The same phase stream (7-byte blocks, oled_2bit_core.h) on the classic ESP32's VSPI in dual-output half-duplex mode:
 // SCK 18, MOSI 23 = SDA, MISO 19 = SCL (the "SPI header" wiring of displayDetect, IOMUX pins: any 80 MHz / n clock).
 // Chunks are up to 4032 bytes (576 blocks, ~16k phases) sent by DMA, two in flight, so the only gaps are between
-// transactions; every chunk still ends at a block boundary, which is what makes a gap harmless (V63fb/V63fd).
+// transactions; every chunk still ends at a block boundary, which is what makes a gap harmless.
 // "SPI async" runs the stream in a FreeRTOS task on core 0; "SPI" runs the same loop in the caller.
 // Holds (plane time, mux park, start line) are timed from when each chunk will reach the wire, as on the ESP8266.
 static const size_t ESP_CHUNK = 4032;                   // multiple of BLOCK (7), under the 4092-byte DMA descriptor

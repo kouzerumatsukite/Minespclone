@@ -1,13 +1,13 @@
 #pragma once
 // Refactor v2 Phase 4: SPI probe, gameplay body, tuning demo and lab of device_oled_2bit_impl.h (code moved unchanged, same order). Included only from there.
 namespace oled2 {
-// ---------------------------------------------------------------- SPI probe (V63ee) -----------------------------------
+// ---------------------------------------------------------------- SPI probe -----------------------------------
 // OLED Special Mode > SPI Probe: shows the wiring on the panel, then the SPI owns D5/D6/D7 and repeats bursts A, B, C
 // (oled_2bit_core.h) every 1 ms at 1 MHz until any key (or 60 s); then the LovyanGFX panel init runs again.
 static bool probe = false;
 static uint32_t probe_t0 = 0, probe_last = 0, probe_rounds = 0;
 static bool probeActive() { return probe; }
-static bool probeAvailable() { return spiWiring() && OLED2_SPI_8266; }   // V63fm: the probe drives ESP8266 registers
+static bool probeAvailable() { return spiWiring() && OLED2_SPI_8266; }   // The probe drives ESP8266 registers
 static void probeStop() {
   if (!probe) return;
 #if OLED2_SPI_8266
@@ -28,7 +28,7 @@ static bool probeStart() {
 #if MINESPCLONE_SSD1306_MENU
   OledMenuCanvas& c = oled_menu_canvas;
   c.clear();
-  deviceOledScreens::titleBand(c, FT("SPI PROBE"), nullptr);   // V63fh: texts in flash
+  deviceOledScreens::titleBand(c, FT("SPI PROBE"), nullptr);   // Texts in flash
   c.drawTextClippedSmall(2, 18, FT("D5 SCK   D7 MOSI = SDA"), true, 124);
   c.drawTextClippedSmall(2, 27, FT("D6 MISO = SCL   1 MHz"), true, 124);
   c.drawTextClippedSmall(2, 36, FT("Every 1 ms: A B C bursts"), true, 124);
@@ -70,7 +70,7 @@ static bool demo_dirty = true;
 static uint32_t demo_frame = 0, demo_last_cycle = 0;
 static Settings demo_before;                           // restored by "No"
 
-// ---- V63ec: game demos ("Live game": the renderer in real time with a turning camera; "Screenshot": one frame at a
+// ---- Game demos ("Live game": the renderer in real time with a turning camera; "Screenshot": one frame at a
 // random spot, rendered again only when the planes change, e.g. a new bit depth). They use a demo world generated in
 // RAM: stored regions are ignored (nothing is read from or written to the save slot), the pool is capped at 24 slots
 // so the planes still fit, and it is released when the demo moves on. It is refused while a world is in memory.
@@ -171,7 +171,7 @@ static void demoDrawInto(uint8_t set) {
   }
   char label[24], value[24], status[34];
   rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
-  {                                                     // V63fq: free heap at the end of the status line (shorter units if too wide)
+  {                                                     // Free heap at the end of the status line (shorter units if too wide)
     const unsigned heapK = (unsigned)(ESP.getFreeHeap() / 1024U);
     snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps %uK"), transportTag(cur.transport),
              (unsigned)cur.bits, plane_rate, frame_rate, heapK);
@@ -185,12 +185,12 @@ static void demoDrawInto(uint8_t set) {
 }
 static uint8_t drawSet() { return nsets == 2 ? (uint8_t)(stream.set ^ 1) : 0; }
 
-// V63eb: "Apply settings?" is an ordinary 1-bit screen. The grey session is stopped and the panel set up again first,
+// "Apply settings?" is an ordinary 1-bit screen. The grey session is stopped and the panel set up again first,
 // so the question stays readable even when the settings being tried made the picture unreadable.
 static void drawPrompt() {
   OledMenuCanvas& c = oled_menu_canvas;
   c.clear();
-  deviceOledScreens::titleBand(c, FT("APPLY SETTINGS?"), nullptr);   // V63fh: texts and formats in flash
+  deviceOledScreens::titleBand(c, FT("APPLY SETTINGS?"), nullptr);   // Texts and formats in flash
   char a[40], b[40];
   int n = snprintf_P(a, sizeof a, PSTR("%ub %s "), (unsigned)live.bits, transportName(live.transport));
   for (int k = 0; k < live.bits && n > 0 && n < (int)sizeof a; ++k)
@@ -199,7 +199,7 @@ static void drawPrompt() {
              (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_t10 ? FT("hold") : FT("free"));
   c.drawTextClippedSmall(2, 19, a, true, 124);
   c.drawTextClippedSmall(2, 28, b, true, 124);
-  // V63fj: the choices in the bigger Nx7 font, centred as one row with 8 px between the boxes.
+  // The choices in the bigger Nx7 font, centred as one row with 8 px between the boxes.
   char o[3][8]; int w[3], total = 0;
   for (int i = 0; i < 3; ++i) { copyP(o[i], sizeof o[i], DIALOG_OPT[i]); w[i] = OledMenuCanvas::textWidth(o[i]) + 6; total += w[i]; }
   int x = (OLED_MENU_W - total - 2 * 8) / 2;
@@ -224,7 +224,7 @@ static bool demoStart() {
   demoDrawAllSets();
   present();
   demo_dirty = false;
-  labLogRow();                                          // V63ez: where the cursor starts
+  labLogRow();                                          // Where the cursor starts
   return true;
 }
 // Leave the demo for the menu (the prompt already stopped the grey session and set the panel up for 1-bit).
@@ -232,7 +232,7 @@ static void demoExit(bool keep) {
   if (keep) { saved = live; settingsSave(); }
   else live = saved;
   if (active) sessionStop();
-  gameWorldEnd();                                       // V63ec: the demo world is never kept
+  gameWorldEnd();                                       // The demo world is never kept
   demo = false; dialog = false;
   menu_dirty = true;
   if (keep) platformLog("[OLED2] demo closed, settings applied\n"); else platformLog("[OLED2] demo closed, changes dropped\n");
@@ -240,7 +240,7 @@ static void demoExit(bool keep) {
 // Apply a settings change to the running demo session.
 static void demoApply(uint8_t ch) {
   if (ch & CH_RESTART) {
-    // Going from SPI back to I2C needs the LovyanGFX init (it takes the pins back); V63ff: so does every SPI clock
+    // Going from SPI back to I2C needs the LovyanGFX init (it takes the pins back); so does every SPI clock
     // change (the owner's request: a panel confused by a too-fast clock starts clean). Other restarts keep the panel.
     const bool reinit = (cur.transport != T_I2C && live.transport == T_I2C) || (ch & CH_REINIT);
     sessionStop(reinit);
@@ -261,7 +261,7 @@ static void demoApply(uint8_t ch) {
     const uint8_t transport = cur.transport, bits = cur.bits, buf = cur.double_buf;
     const Settings before = cur;
     cur = live; cur.transport = transport; cur.bits = bits; cur.double_buf = buf;
-    // V63ev: a stream that cannot be built (a buffer too small for these settings) must never be streamed: keep the
+    // A stream that cannot be built (a buffer too small for these settings) must never be streamed: keep the
     // previous settings instead (a half-built page list crashed the SPI interrupt).
     if (transport != T_I2C && !buildStreams()) {
       platformLog("[OLED2] ERROR | these settings do not fit the stream buffers; kept the previous ones\n");
@@ -274,7 +274,7 @@ static void demoApply(uint8_t ch) {
   }
   demo_dirty = true;
 }
-// V63ez: the tuning demo ("lab") logs every move: the row the cursor is on with its value, every value change
+// The tuning demo ("lab") logs every move: the row the cursor is on with its value, every value change
 // (before -> after, "(held)" for auto-repeats), the Apply dialog's choices.
 static void labLogRow() {
   char lb[24], v[24];
@@ -284,10 +284,10 @@ static void labLogRow() {
 static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
   if (!demo) return;
   if (dialog) {
-    if (repeat) return;                                 // V63ej: the Apply dialog does not auto-repeat
+    if (repeat) return;                                 // The Apply dialog does not auto-repeat
     char opt[8];
     if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt();
-               copyP(opt, sizeof opt, DIALOG_OPT[dialog_sel]); platformLog("[OLED2] lab dialog: %s\n", opt); }   // V63ez
+               copyP(opt, sizeof opt, DIALOG_OPT[dialog_sel]); platformLog("[OLED2] lab dialog: %s\n", opt); }
     if (select) {
       copyP(opt, sizeof opt, DIALOG_OPT[dialog_sel]);
       platformLog("[OLED2] lab dialog chosen: %s\n", opt);
@@ -299,25 +299,25 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     }
     return;
   }
-  if (select) {                                         // V63eb: ask in plain 1-bit
-    platformLog("[OLED2] lab: Apply settings? (Yes/No/Cancel)\n");   // V63ez
+  if (select) {                                         // Ask in plain 1-bit
+    platformLog("[OLED2] lab: Apply settings? (Yes/No/Cancel)\n");
     dialog = true; dialog_sel = 0;
     sessionStop();
     drawPrompt();
     return;
   }
-  // V63ia (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
-  // (Right = +1, the "<" ">" around the value), as on the Grey Settings menu page. Before: V63eu had them swapped.
+  // Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
+  // (Right = +1, the "<" ">" around the value), as on the Grey Settings menu page.
   const int rowDir = nav, valDir = adj;
-  if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // V63ez: logged
-  if (valDir && !repeat && rowOpenTarget(demo_row) < R_COUNT) {   // V63hv: Left/Right open a plane's page, or go Back (V63ia keys)
+  if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // Logged
+  if (valDir && !repeat && rowOpenTarget(demo_row) < R_COUNT) {   // Left/Right open a plane's page, or go Back
     demo_row = rowOpenTarget(demo_row); demo_dirty = true; labLogRow();
     return;
   }
   int vd = valDir;
-  if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // V63ej: a held key repeats only cheap rows
+  if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // A held key repeats only cheap rows
   if (vd) {
-    char lb[24], before[24], after[24];                 // V63ez: every value change goes to the log
+    char lb[24], before[24], after[24];                 // Every value change goes to the log
     rowText(demo_row, live, spiAvailable(), lb, sizeof lb, before, sizeof before);
     const uint8_t row = demo_row;
     const uint8_t ch = rowAdjust(demo_row, vd, live, spiAvailable(), repeat);

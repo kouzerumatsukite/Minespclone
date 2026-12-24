@@ -6,15 +6,15 @@ namespace oled2 {
 // [pre][wait][head k][1024 data bytes of plane k][tail] for k = 0..nplanes-1, then again: either a fixed number of planes
 // (blocking sends) or until stopped (asynchronous refresh). Two plane sets: at the end of a full cycle the stream
 // switches to the other set if swap_req is set (double buffering). hold_cycles > 0 holds each plane until that many
-// clock cycles have passed since it started (the "plane time" / vsync setting). pre (optional, V63ed) is the mux pulse:
+// clock cycles have passed since it started (the "plane time" / vsync setting). pre (optional) is the mux pulse:
 // a command transaction setting a tiny mux ratio, then pre_hold_cycles of waiting before the head (which restores
 // A8 3F), so the panel's row counter wraps and the frame restarts with the plane. next() fills a chunk of up to max bytes
 // (max >= 7) and returns 0 both when finished and while holding; check `finished`.
 static const uint16_t PLANE_BYTES = 1024;
-// V63fx: grey planes 1..3 hold only the 6 game pages (the HUD is white or black, the same in every plane, so all planes
+// Grey planes 1..3 hold only the 6 game pages (the HUD is white or black, the same in every plane, so all planes
 // send plane 0's HUD pages).
 static const uint16_t GAME_PAGES = 6, GAME_PLANE_BYTES = GAME_PAGES * 128;
-// V64ab: the firmware always streams page by page (buildStreams sets paged); the one-transaction path is kept for the host
+// The firmware always streams page by page (buildStreams sets paged); the one-transaction path is kept for the host
 // stream tests only. On the device (OLED2_PAGED_ONLY, defined with OLED2_ISR) it is compiled out of the interrupt code:
 // IRAM was down to ~700 B free.
 #ifdef OLED2_PAGED_ONLY
@@ -27,23 +27,23 @@ struct PlaneStream {
   const uint8_t* plane[2][MAX_PLANES] = {};
   const uint8_t* tail = nullptr; uint16_t tailLen = 0;
   const uint8_t* pre = nullptr; uint16_t preLen = 0; uint32_t pre_hold_cycles = 0, pre_t0 = 0; bool pre_done = false;
-  // V63ek "Park": the mux-low transaction goes right AFTER each plane (pre_after). The panel keeps scanning that
+  // "Park": the mux-low transaction goes right AFTER each plane (pre_after). The panel keeps scanning that
   // plane to the end of its frame, then wraps into the tiny mux and waits there. The next plane starts once
   // pre_hold_cycles have passed since the park. `parked` survives begin() (blocking sends park between frames too);
   // resetPark() at session start.
   bool pre_after = false, parked = false;
-  bool vflip = false;                                    // V63en: send each plane mirrored vertically (C8h scan)
-  // V63eq: a second low-mux transaction (the C8h start line), sent mid_wait_cycles after the low-mux one: a start
+  bool vflip = false;                                    // Send each plane mirrored vertically (C8h scan)
+  // A second low-mux transaction (the C8h start line), sent mid_wait_cycles after the low-mux one: a start
   // line takes effect at once, a mux ratio only when the scan wraps, so it must wait until the beam has finished the
   // frame (sent with the mux, it shifted the rest of that frame: the owner saw the picture shake up and down).
   const uint8_t* mid = nullptr; uint16_t midLen = 0, mp = 0; uint32_t mid_wait_cycles = 0; bool mid_done = false;
-  // V63er "Show plane": bit k set = plane k shown; a hidden plane is sent black except its HUD pages (hud_pages: bit p
+  // "Show plane": bit k set = plane k shown; a hidden plane is sent black except its HUD pages (hud_pages: bit p
   // = buffer page p holds HUD rows), so the HUD stays readable while one plane is isolated.
   uint8_t show_mask = 15, hud_pages = 0;
-  // V63fx: bit k set = plane[*][k] holds only the game pages (buffer pages game_lo.., GAME_PLANE_BYTES); its HUD pages
+  // Bit k set = plane[*][k] holds only the game pages (buffer pages game_lo.., GAME_PLANE_BYTES); its HUD pages
   // are read from plane[set][0]. 0 = every plane is a full 1,024 B buffer.
   uint8_t sliced = 0, game_lo = 0;
-  // V63fy: hud_skip = the HUD pages (hud_pages, buffer coordinates) are written only when asked: the HUD is white or
+  // hud_skip = the HUD pages (hud_pages, buffer coordinates) are written only when asked: the HUD is white or
   // black, the same in every plane, so the panel RAM keeps it while the planes cycle their game pages. hud_req: send
   // them with the next plane; hud_on_swap: send them with the first plane after the next set swap (double buffering).
   bool hud_skip = false, hud_now = false;
@@ -60,14 +60,14 @@ struct PlaneStream {
     else b = buf[src - (uint16_t)game_lo * 128U];
     return vflip ? rev8(b) : b;
   }
-  // V63es Park+write: after each plane's data, its unpark transaction (contrast, full mux, start line 0), then
+  // Park+write: after each plane's data, its unpark transaction (contrast, full mux, start line 0), then
   // show_cycles of display before the park (pre_after) transaction.
   const uint8_t* unpark[MAX_PLANES] = {}; uint16_t unparkLen[MAX_PLANES] = {}, up = 0;
   uint32_t show_cycles = 0, show_t0 = 0; bool show_done = false;
-  // V63hv: per-plane times. With per_plane_time, plane k holds hold_k[k] (from its start) and Park+write shows it
+  // Per-plane times. With per_plane_time, plane k holds hold_k[k] (from its start) and Park+write shows it
   // show_k[k], in place of hold_cycles / show_cycles.
   uint32_t hold_k[MAX_PLANES] = {}, show_k[MAX_PLANES] = {}, hold_now = 0; bool per_plane_time = false;
-  // V63et page-by-page: paged = 8 page transactions per plane (pageHdr[p] + 128 data bytes + tail) in the order
+  // Page-by-page: paged = 8 page transactions per plane (pageHdr[p] + 128 data bytes + tail) in the order
   // RAM page 0..7, or 7..0 with page_rev; the unpark (if any) goes before write slot release_page (8 = after all).
   bool paged = false, page_rev = false; uint8_t release_page = 8;
   const uint8_t* pageHdr[8] = {}; uint16_t pageHdrLen[8] = {};
@@ -81,7 +81,7 @@ struct PlaneStream {
   uint32_t hold_cycles = 0, plane_t0 = 0;
   bool started = false, holding = false, finished = false;
   void begin(bool looping, uint8_t planes) {
-    hud_now = hud_req; hud_req = false;                  // V63fy
+    hud_now = hud_req; hud_req = false;
     up = 0; show_done = false; pj = 0; pphase = 0; ph = 0; px = 0;
     cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
     if (!pre_after) { mp = 0; mid_done = false; }        // a park's pending start line survives between sends
@@ -89,10 +89,10 @@ struct PlaneStream {
   void resetPark() { parked = false; pre_t0 = 0; mp = 0; mid_done = false; }
   void requestStop() { planes_left = 1; loop = false; }   // ends after the plane in progress (a whole transaction)
   OLED2_ISR size_t next(uint8_t* out, size_t max, uint32_t now) {
-    max -= max % BLOCK;                                  // V63fb: chunks end only between blocks
+    max -= max % BLOCK;                                  // Chunks end only between blocks
     size_t n = 0;
     while (n < max && !finished) {
-      if (holding) { if ((uint32_t)(now - plane_t0) < hold_now) break; holding = false; }   // V63hv: the finished plane's hold
+      if (holding) { if ((uint32_t)(now - plane_t0) < hold_now) break; holding = false; }   // The finished plane's hold
       if (!started) { started = true; plane_t0 = now; }
       if (!pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
       else if (midLen && !mid_done && !pre_done && (pre_after ? parked : pp == preLen)) {
@@ -101,11 +101,11 @@ struct PlaneStream {
       }
       else if (preLen && !pre_done && (!pre_after || parked)) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
-      else if (OLED2_IS_PAGED && pj < 8) {                       // V63et: page by page
+      else if (OLED2_IS_PAGED && pj < 8) {                       // Page by page
         const uint8_t pg = page_rev ? (uint8_t)(7 - pj) : pj;
         if (pphase == 0 && pj == release_page && up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
-        else if (pphase == 0 && hud_skip && !hud_now && ((hud_pages >> (vflip ? 7 - pg : pg)) & 1)) { ++pj; continue; }   // V63fy: HUD page kept in the panel RAM
-        else if (pphase == 0) {                         // V63ev: a missing header is skipped, never read past
+        else if (pphase == 0 && hud_skip && !hud_now && ((hud_pages >> (vflip ? 7 - pg : pg)) & 1)) { ++pj; continue; }   // HUD page kept in the panel RAM
+        else if (pphase == 0) {                         // A missing header is skipped, never read past
           if (ph < pageHdrLen[pg]) out[n++] = pageHdr[pg][ph++];
           if (ph >= pageHdrLen[pg]) { pphase = 1; ph = 0; }
         }
@@ -126,12 +126,12 @@ struct PlaneStream {
       else if (unparkLen[cur] && !show_done) { if ((uint32_t)(now - show_t0) < (per_plane_time ? show_k[cur] : show_cycles)) break; show_done = true; }
       else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
       else {
-        const uint32_t hold = per_plane_time ? hold_k[cur] : hold_cycles;   // V63hv: this plane's own time
+        const uint32_t hold = per_plane_time ? hold_k[cur] : hold_cycles;   // This plane's own time
         ++planes_done;
         hp = dp = tp = pp = 0; pre_done = false; started = false; up = 0; show_done = false; pj = 0; pphase = 0; ph = 0; px = 0;
         if (!pre_after) { mp = 0; mid_done = false; }
         if (++cur >= nplanes) { cur = 0; ++cycles_done; if (swap_req) { set ^= 1; swap_req = false; if (hud_on_swap) { hud_on_swap = false; hud_req = true; } } }
-        hud_now = hud_req; hud_req = false;              // V63fy: the HUD pages go out at most once per request
+        hud_now = hud_req; hud_req = false;              // The HUD pages go out at most once per request
         if (!loop) { if (planes_left) --planes_left; if (!planes_left) { finished = true; break; } }
         if (hold) { hold_now = hold; holding = true; break; }
       }
@@ -140,7 +140,7 @@ struct PlaneStream {
   }
 };
 
-// V63ef: the next FIFO chunk, built while the current one is still clocking out, so the SPI is reloaded within a few
+// The next FIFO chunk, built while the current one is still clocking out, so the SPI is reloaded within a few
 // cycles of going idle (the logic analyzer showed ~130 us dead time after every 128 us chunk at 2 MHz without it).
 // `startsAt` is when the chunk will begin to send, so mux/plane holds keep counting from the wire, not from the build.
 struct ChunkPrefetch {
@@ -171,9 +171,9 @@ struct Planes {
 static void clearRows(const Planes& p, int y0, int y1) { for (int y = y0; y < y1; ++y) for (int x = 0; x < 128; ++x) p.white(x, y, false); }
 
 // Test pictures in rows HUD_ROWS..63. frame = frames drawn so far (motion moves 1 px per frame).
-// V63ec: D_GAME_LIVE / D_GAME_SHOT are drawn by the device (the game renderer); drawDemoBody leaves them black.
+// D_GAME_LIVE / D_GAME_SHOT are drawn by the device (the game renderer); drawDemoBody leaves them black.
 enum Demo : uint8_t { D_BANDS = 0, D_GRADIENT, D_GRADIENT_LEFT, D_GRADIENT_RIGHT, D_MOTION_LEFT, D_MOTION_RIGHT,
-                      D_MOTION_GRADIENT, D_PLANE_BARS, D_GAME_LIVE, D_GAME_SHOT, D_CHECKER, D_COUNT };   // V63gp: Checker
+                      D_MOTION_GRADIENT, D_PLANE_BARS, D_GAME_LIVE, D_GAME_SHOT, D_CHECKER, D_COUNT };   // Checker
 static const char DEMO_NAMES[D_COUNT][14] PROGMEM = {"Shade bands", "Gradient", "Grad left", "Grad right", "Motion left",
                                                      "Motion right", "Motion+grad", "Plane bars", "Live game",
                                                      "Screenshot", "Checker"};
@@ -209,7 +209,7 @@ static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
           break;
         }
         case D_CHECKER: {
-          // V63gp: gamma / linearity chart. One column per inner level L (1..top-1): a 1-px checkerboard of levels L-1
+          // Gamma / linearity chart. One column per inner level L (1..top-1): a 1-px checkerboard of levels L-1
           // and L+1 (its light is exactly halfway between them) with a solid L box in the middle. Tune the plane
           // contrasts until each box disappears into its checkerboard: then every level sits halfway between its
           // neighbours, i.e. the steps are even in light. At 1 bit there is no inner level: a plain 0 / 1 checkerboard.
@@ -235,7 +235,7 @@ static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
 }
 
 // HUD (rows 0..15), white in every plane: line 1 = "label   <value>" (arrows off for the Apply dialog), line 2 = status.
-// V63ia: the "<" ">" bracket the value (Left/Right change it); the up/down hint under it means Up/Down pick the row.
+// The "<" ">" bracket the value (Left/Right change it); the up/down hint under it means Up/Down pick the row.
 static void drawHud(const Planes& p, const char* label, const char* value, const char* status, bool arrows = true) {
   clearRows(p, 0, HUD_ROWS);
   const int vw = OledMenuCanvas::textWidthSmall(value);
@@ -250,18 +250,18 @@ static void drawHud(const Planes& p, const char* label, const char* value, const
     if (value[0]) c.drawTextClippedSmall(vx, 1, value, true, vw + 1);
     if (arrows) c.drawTextClippedSmall(124, 1, ">", true, 4);
     if (status) c.drawTextClippedSmall(0, 9, status, true, arrows ? 114 : 128);
-    if (arrows) {                                       // V63fj: up/down hint under the value (V63ia: Up/Down = row)
+    if (arrows) {                                       // Up/down hint under the value (Up/Down = row)
       for (int r = 0; r < 3; ++r)
         for (int dx = -r; dx <= r; ++dx) { c.setPixel(118 + dx, 11 + r, true); c.setPixel(125 + dx, 13 - r, true); }
     }
   }
 }
 
-// ---------------------------------------------------------------- SPI probe (V63ee) -----------------------------------
+// ---------------------------------------------------------------- SPI probe -----------------------------------
 // Raw bursts for a logic analyzer on D5 (SCK), D7 (MOSI = SDA) and D6 (MISO = SCL), repeated every PROBE_PERIOD_US:
 //   A  dual mode, 4 x 0xE4 = pairs 11 10 01 00 per byte. 16 SCK pulses if the length register counts bits as 2 per
 //      clock in dual mode (32 if it counts clocks). The line that toggles on every clock carries the low bit of each
-//      pair; the one that toggles every second clock carries the high bit (measured, V63eg: high bit on MISO/SCL = "SPI Lines: Normal").
+//      pair; the one that toggles every second clock carries the high bit (measured: high bit on MISO/SCL = "SPI Lines: Normal").
 //      If MISO never moves, dual mode does not drive it.
 //   B  dual mode, 1 x 0x1B = pairs 00 01 10 11: ends with both lines high; watch them in the gap that follows (do they
 //      hold, float or drop?). A ended with both low, so the gap after A shows the low hold.

@@ -1,5 +1,5 @@
 #pragma once
-// V63dz/V63ea: OLED grey modes, device side. Included at the end of device_ui_oled.h (needs oled_menu_canvas, the panel
+// OLED grey modes, device side. Included at the end of device_ui_oled.h (needs oled_menu_canvas, the panel
 // and oledMenuReattach()).
 //
 // Planes: plane 0 of set 0 is the menu canvas itself (bound to the LovyanGFX page buffer); every other plane is 1 KB of
@@ -21,7 +21,7 @@
 #define OLED2_SPI_ESP32 0
 #include <SPI.h>
 #elif defined(ESP32) && MINESPCLONE_SSD1306_MENU && !defined(MINESPCLONE_HOST_MOCK)
-#define OLED2_SPI_HW 1                                 // V63fm: ESP32 (Lolin32): VSPI dual output by DMA + a task
+#define OLED2_SPI_HW 1                                 // ESP32 (Lolin32): VSPI dual output by DMA + a task
 #define OLED2_SPI_8266 0
 #define OLED2_SPI_ESP32 1
 #include <driver/spi_master.h>
@@ -30,7 +30,7 @@
 #define OLED2_SPI_8266 0
 #define OLED2_SPI_ESP32 0
 #endif
-// V64ab: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
+// I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
 // targets (those get the SLC / I2S registers from esp8266_slc_i2s_regs.h and pin function 1 from nosdk_pin_function()).
 #if OLED2_SPI_8266
 #define OLED2_I2S_8266 1
