@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 22:57:48 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `b8f976204238` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 22:59:00 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ee87038bd646` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -41,12 +41,12 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 |---:|---:|---:|---|
 | `firmware/minespclone/minespclone.ino` | 532 | 10 | Arduino entry: streaming diagnostics option, setup() and loop(). |
 | `firmware/minespclone/src/minespclone_app.h` | 395 | 13 | Application include order for the sketch, bare-metal ports and host adapters. |
-| `firmware/minespclone/src/core/types.h` | 13574 | 305 | Shared types: EngineConfig, BlockID, SubChunkResidency, ChunkColumn, RayHit, PlayerState, SavedWorldMeta. |
+| `firmware/minespclone/src/core/types.h` | 13554 | 305 | Shared types: EngineConfig, BlockID, SubChunkResidency, ChunkColumn, RayHit, PlayerState, SavedWorldMeta. |
 | `firmware/minespclone/src/core/noise.h` | 1606 | 33 | Deterministic hashing and 2D/3D noise. |
 | `firmware/minespclone/src/core/codec.h` | 4401 | 53 | R55 record framing and FNV-style checksum. |
 | `firmware/minespclone/src/core/engine_state.h` | 3432 | 100 | Global engine state (world ring, pool, player, config instance). |
 | `firmware/minespclone/src/core/engine_config.h` | 1545 | 50 | Compile-time limits and defaults. |
-| `firmware/minespclone/src/core/engine.h` | 596 | 24 | Single-translation-unit include order for the engine core. |
+| `firmware/minespclone/src/core/engine.h` | 589 | 24 | Single-translation-unit include order for the engine core. |
 | `firmware/minespclone/src/world/generator.h` | 17032 | 327 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
 | `firmware/minespclone/src/world/world.h` | 587 | 20 | World core entry (Refactor v2 Phase 4): includes the six parts below in order. |
 | `firmware/minespclone/src/world/pool.h` | 36520 | 780 | World part: subchunk pool, eviction diagnostics, chunk/voxel record access. |

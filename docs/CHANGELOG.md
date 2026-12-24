@@ -1,3 +1,8 @@
+# V64ev — Refactor v2 Phase 6, version-tag comments in src/core
+**Timestamp:** 2026-12-24 22:58 WITA (UTC+08:00)
+Comment-only cleanup in firmware/minespclone/src/core (reason kept, version tag dropped, hardware-fault tags kept); code lines identical.
+Details: [V64ev_phase6-comments-core.md](version_history/V64ev_phase6-comments-core.md)
+
 # V64eu — Refactor v2 Phase 6, version-tag comments in src/render
 **Timestamp:** 2026-12-24 22:56 WITA (UTC+08:00)
 Comment-only cleanup in firmware/minespclone/src/render (reason kept, version tag dropped, hardware-fault tags kept); code lines identical.
