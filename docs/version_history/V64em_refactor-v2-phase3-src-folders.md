@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 3, firmware moved into src folders
-summary: Pure move of the 76 firmware headers into firmware/minespclone/src/<area>/ (core, world, render, oled, ui, log, net, usb, app); only include paths and scripts changed. nosdk8266 loadable sections are identical to the base build.
----
+# V64em — Refactor v2 Phase 3, firmware moved into src folders
+
+**Timestamp:** 2026-12-24 13:21 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 3 (see docs/REFACTOR_V2.md). Folder names follow the suggestion in D1.
 
 - Commit 1 is `git mv` only. Commit 2 rewrites `#include` lines (relative to the including file inside `src/`), the paths in ports, tests, tools, workflows and docs, `tools/paths.py`, `tools/gen_code_map.py` and the grep globs in `tests/ui/run.sh`.

@@ -1,3 +1,8 @@
+# V64em — Refactor v2 Phase 3, firmware moved into src folders
+**Timestamp:** 2026-12-24 13:21 WITA (UTC+08:00)
+Pure move of the 76 firmware headers into firmware/minespclone/src/<area>/ (core, world, render, oled, ui, log, net, usb, app); only include paths and scripts changed. nosdk8266 loadable sections are identical to the base build.
+Details: [V64em_refactor-v2-phase3-src-folders.md](version_history/V64em_refactor-v2-phase3-src-folders.md)
+
 # V64el — GPIO3 serial-RX restore only on real Xtensa hardware
 **Timestamp:** 2026-12-24 05:54 WITA (UTC+08:00)
 displayRestoreSerialRx() wrote IO_MUX 0x60000814 in the desktop, WASM and host-test builds too, because the desktop shim defines ESP8266 and ARDUINO_ARCH_ESP8266. It is now guarded with __XTENSA__; the board builds (Arduino, nosdk8266, nonos8266) are unchanged.
