@@ -17,7 +17,7 @@ static void *heap_caps_malloc(size_t n,unsigned caps) {
 #define MINESPCLONE_TEST_HOOKS 1
 #define MINESPCLONE_TEST_PSRAM 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 int main() {
   setDefaultConfig();
   WorldViewDistance request={512,17,80,true,true,true,WORLD_POOL_PREFER_PSRAM};

@@ -2,7 +2,7 @@
 // Flash-resident page tables: which items a menu page shows, in order. Names, descriptions and actions are in
 // menu_tft_descriptions.h (one MenuDescriptor per item id). Pages whose list is dynamic (saved log files) are not here.
 #include "menu_database.h"
-#include "display_mode.h"
+#include "../render/display_mode.h"
 
 struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 

@@ -6,7 +6,7 @@
 // Library-independent on purpose, so it can be tested on the host.
 #include <stdint.h>
 #include <string.h>
-#include "platform_flash.h"
+#include "../core/platform_flash.h"
 
 class AsyncWebServerRequest;
 typedef void (*MscRouteFn)(AsyncWebServerRequest*);

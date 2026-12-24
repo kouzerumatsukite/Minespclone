@@ -27,7 +27,7 @@
 #include "../tests/ui/mock/Arduino.h"
 // The host drives the loop itself and has no Arduino scheduler callback.
 #define MINESPCLONE_NO_SCHEDULER_HOOK
-#include "../firmware/minespclone/minespclone_app.h"
+#include "../firmware/minespclone/src/minespclone_app.h"
 #undef MINESPCLONE_NO_SCHEDULER_HOOK
 #include <sys/stat.h>
 #include <string>

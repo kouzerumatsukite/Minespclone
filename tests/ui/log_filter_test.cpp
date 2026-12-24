@@ -1,5 +1,5 @@
 // Host test for log_filter.h: tag -> category, logging switch, category mask, error lines always pass.
-#include "../../firmware/minespclone/log_filter.h"
+#include "../../firmware/minespclone/src/core/log_filter.h"
 #include <cstdio>
 static int bad = 0;
 static void expect(bool c, const char* what) { if (!c) { printf("FAIL %s\n", what); ++bad; } }

@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
-#include "../../firmware/minespclone/menu_console.h"
+#include "../../firmware/minespclone/src/ui/menu_console.h"
 
 static const uint16_t NORMAL = 0xC618;
 static uint16_t rgb565(unsigned r, unsigned g, unsigned b) {

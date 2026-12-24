@@ -1,6 +1,6 @@
 #pragma once
-#include "text_copy.h"   // V63ey: literal copies without unaligned loads
-#include "platform_flash.h"
+#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/platform_flash.h"
 #include "route_table.h"
 #include "net_names.h"   // V63ci: AP name/password, mDNS host name
 #if defined(ESP32)

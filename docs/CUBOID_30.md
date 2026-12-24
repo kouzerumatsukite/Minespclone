@@ -25,9 +25,9 @@ The first box builds a wall. The second cuts a doorway, leaving 42 stone voxels.
 
 Bit Y in each quadrant mask is set if any voxel in that quadrant at height Y is occupied. Build the masks after applying all boxes, including air cuts. For the wall above, the two quadrants covering Z=0–3 each have mask `0x3F`. The other two are empty. The doorway leaves stone on both sides, so the combined mask stays `0x3F`.
 
-The [engine layout](../firmware/minespclone/types.h) uses 22 B for coarse summaries (`y2[16]`, `y4[4]`, `y_summary` and `l3`) plus 64 B for individual column masks in packed and extended records. This candidate keeps 5 B of summaries and derives `l3` from `y_summary != 0`.
+The [engine layout](../firmware/minespclone/src/core/types.h) uses 22 B for coarse summaries (`y2[16]`, `y4[4]`, `y_summary` and `l3`) plus 64 B for individual column masks in packed and extended records. This candidate keeps 5 B of summaries and derives `l3` from `y_summary != 0`.
 
-A clear bit lets a ray skip the entire layer or quadrant at that height. A set bit only means a possible hit. For finer queries, check the boxes in reverse order. If the [renderer lookup](../firmware/minespclone/world.h) needs an exact column mask, reconstruct it by applying matching boxes in paint order, setting bits for material and clearing bits for air. Measure the cost of reconstructing columns and losing 2×2 skipping before adopting this layout.
+A clear bit lets a ray skip the entire layer or quadrant at that height. A set bit only means a possible hit. For finer queries, check the boxes in reverse order. If the [renderer lookup](../firmware/minespclone/src/world/world.h) needs an exact column mask, reconstruct it by applying matching boxes in paint order, setting bits for material and clearing bits for air. Measure the cost of reconstructing columns and losing 2×2 skipping before adopting this layout.
 
 ## Alternative layouts with a three-byte header
 

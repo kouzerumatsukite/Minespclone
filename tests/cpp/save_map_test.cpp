@@ -1,7 +1,7 @@
 #include <cassert>
 #include <stdint.h>
 #include <stdio.h>
-#include "../../firmware/minespclone/save_map.h"
+#include "../../firmware/minespclone/src/world/save_map.h"
 
 int main() {
   {

@@ -6,9 +6,9 @@
 // store reports success, "edit n of store s acknowledged". Edits are a pure function of (store, n), so
 // after any reboot the expected contents are: edits 1..ACK present, edit ACK+1 old-or-whole, nothing else.
 #include "powercut_platform.h"
-#include "device_diagnostics.h"
-#include "../../firmware/minespclone/engine.h"
-#include "../../firmware/minespclone/firmware_version.h"
+#include "../../firmware/minespclone/src/app/device_diagnostics.h"
+#include "../../firmware/minespclone/src/core/engine.h"
+#include "../../firmware/minespclone/src/core/firmware_version.h"
 
 #include <stdarg.h>
 static int pcPrintf(const char* fmt,...){

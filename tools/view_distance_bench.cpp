@@ -2,7 +2,7 @@
 // Run in an isolated directory. The benchmark creates and replaces ./saves.
 #define MINESPCLONE_TEST_HOOKS 1
 #include "desktop/native_platform.h"
-#include "firmware/minespclone/engine.h"
+#include "firmware/minespclone/src/core/engine.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

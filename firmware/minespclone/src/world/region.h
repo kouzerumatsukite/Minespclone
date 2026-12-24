@@ -1,8 +1,8 @@
 #pragma once
-#include "text_copy.h"   // V63ey: literal copies without unaligned loads
-#include "platform_flash.h"
-#include "codec.h"
-#include "flash_guard.h"
+#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/platform_flash.h"
+#include "../core/codec.h"
+#include "../core/flash_guard.h"
 // Indexed immutable snapshots and append-only gameplay overlays.
 namespace regionstore {
 static unsigned key(int32_t x,int y,int32_t z){if(unsigned(y)>=16)return 64;return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+(unsigned(y)&3U);}

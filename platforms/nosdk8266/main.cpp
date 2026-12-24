@@ -5,7 +5,7 @@
 #define MINESPCLONE_DISPLAY 0
 #endif
 
-#include "../../firmware/minespclone/minespclone_app.h"
+#include "../../firmware/minespclone/src/minespclone_app.h"
 
 extern "C" void setup() {
   appSetup();

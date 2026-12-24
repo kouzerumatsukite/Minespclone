@@ -7,7 +7,7 @@ static uint64_t terrainHits=0;
 #define LAB_PLANE_TRACE_DEPTH(...) ((void)0)
 #define LAB_PLANE_TRACE_EVENT(kind,x,y,z,t,block,dist,g) do {if((kind)==3)++terrainHits;}while(0)
 #include "desktop/native_platform.h"
-#include "firmware/minespclone/engine.h"
+#include "firmware/minespclone/src/core/engine.h"
 #include <cassert>
 #include <algorithm>
 #include <chrono>

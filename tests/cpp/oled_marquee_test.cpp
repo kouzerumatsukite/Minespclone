@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
-#include "../../firmware/minespclone/device_oled_menu.h"
+#include "../../firmware/minespclone/src/oled/device_oled_menu.h"
 
 int main() {
   const OledMenuItem items[] = {{"SETTINGS", nullptr}};

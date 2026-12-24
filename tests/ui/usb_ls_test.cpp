@@ -1,9 +1,9 @@
-// V63gm: USB low-speed host protocol layer (firmware/minespclone/usb_ls.h): CRCs against published values,
+// V63gm: USB low-speed host protocol layer (firmware/minespclone/src/usb/usb_ls.h): CRCs against published values,
 // NRZI + bit stuffing round trips through a simulated wire (device clock off by up to 1.5 %, sampling jitter),
 // HID boot report mapping, and the whole enumeration / polling state machine against a simulated keyboard+mouse.
 // Run from tests/ui/run.sh, or:
 //   g++ -std=gnu++17 -O0 -I. tests/ui/usb_ls_test.cpp -o /tmp/usbls && /tmp/usbls
-#include "../../firmware/minespclone/usb_ls.h"
+#include "../../firmware/minespclone/src/usb/usb_ls.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>

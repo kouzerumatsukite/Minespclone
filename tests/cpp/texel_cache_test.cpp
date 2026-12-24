@@ -6,7 +6,7 @@
 //    Plane AoS): the warm frame must equal the cold one and both must equal the Off (flash-only) frame. Prints the
 //    hit rate per size (on 5 and 72 views) and a framebuffer hash per view for the default size.
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>

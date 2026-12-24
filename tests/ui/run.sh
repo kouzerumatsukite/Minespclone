@@ -8,6 +8,8 @@
 set -euo pipefail   # V63dk: pipefail, so a failing test piped into tail stops the run
 cd "$(dirname "$0")/../.."
 VERSION_H=$(python3 tools/paths.py)
+# Phase 3: firmware headers live in firmware/minespclone/src/<area>/ (fonts/ glyph tables excluded, as the old flat glob did).
+FW_SRC=$(find firmware/minespclone -name '*.h' -not -path '*/fonts/*' | sort; echo firmware/minespclone/minespclone.ino)
 # V63ck: docs/DEVELOPMENT.md must name the current firmware version in its header (it once said V63br for 20 versions).
 VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' "$VERSION_H")
 if ! head -6 docs/DEVELOPMENT.md | grep -q "\*\*$VER\*\*"; then
@@ -16,7 +18,7 @@ fi
 # V64j: changelog fragments (docs/changes/*.md) must parse; the version is assigned on merge (tools/release_bump.py)
 python3 tools/release_bump.py --check
 # V63du: device_files.h messages stay in flash (plain literals here cost DRAM on the ESP8266)
-if grep -n 'u\.fail("\|what = "\|s->printf("' firmware/minespclone/device_files.h; then
+if grep -n 'u\.fail("\|what = "\|s->printf("' firmware/minespclone/src/net/device_files.h; then
   echo "[UI] device_files.h: use platformFlashP / platformStreamPrintf for these literals"; exit 1
 fi
 # V63cd: 16-bit flash reads must be two pgm_read_byte calls; pgm_read_word faulted on the ESP8266 (V63aq boot loop,
@@ -27,17 +29,17 @@ fi
 # V63ey: a string literal can be merged into the tail of a longer one at an odd address, and GCC expands a copy of a
 # literal (snprintf without format arguments, strcpy, strcat, strncpy, memcpy) into 16/32-bit loads: Exception (9) in
 # V63ew's tuning HUD. Use textCopy / textAppend (text_copy.h) for literal copies.
-if grep -rnE '\bsnprintf\([^;]*, *"[^"%]*"\)|\b(strcpy|strcat|strncpy|memcpy)\([^;]*"[^"]+"' firmware/minespclone/*.h firmware/minespclone/*.ino 2>/dev/null \
+if grep -rnE '\bsnprintf\([^;]*, *"[^"%]*"\)|\b(strcpy|strcat|strncpy|memcpy)\([^;]*"[^"]+"' $FW_SRC 2>/dev/null \
    | grep -v "^[^:]*:[0-9]*: *//" | grep -v "text_copy.h" ; then
   echo "[TEXT] literal copied with snprintf/strcpy/strcat/strncpy/memcpy: use textCopy / textAppend"; exit 1
 fi
 # V63gb: the drawing code reads its text from RAM; a flash string (platformFlashP / PSTR) handed straight to it is a
 # byte read from flash on the ESP8266: Exception (3) in V63ga's Memory diag. Copy it first (platformFlashCopy, OLED_P).
 if grep -rnE '\b(titleBand|drawText[A-Za-z]*|blitString|menuFontText[A-Za-z]*|menuFontDrawTft|menuFontWidth|menuTftHeader|textWidth[A-Za-z]*)\([^;]*(platformFlashP|PSTR)\(' \
-     firmware/minespclone/*.h 2>/dev/null | grep -v "^[^:]*:[0-9]*: *//" | grep -v "OLED_P(" ; then
+     $FW_SRC 2>/dev/null | grep -v "^[^:]*:[0-9]*: *//" | grep -v "OLED_P(" ; then
   echo "[PGM] flash string passed to a RAM text function: copy it with platformFlashCopy first"; exit 1
 fi
-if grep -rnE '(const char\* *(const)? *[a-z_]+\[[0-9]*\] *= *\{ *platformFlashP)' firmware/minespclone/*.h 2>/dev/null; then
+if grep -rnE '(const char\* *(const)? *[a-z_]+\[[0-9]*\] *= *\{ *platformFlashP)' $FW_SRC 2>/dev/null; then
   echo "[PGM] table of flash strings used as RAM text: copy each with platformFlashCopy"; exit 1
 fi
 T="${TMPDIR:-/tmp}"

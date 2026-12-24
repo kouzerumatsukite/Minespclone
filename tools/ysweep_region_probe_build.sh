@@ -8,7 +8,7 @@ cp -a "$root/firmware" "$root/platforms" "$scratch/"
 mkdir -p "$scratch/tests/nosdk" "$scratch/tests/shared"
 cp "$root/tests/nosdk/ysweep_region_probe.h" "$scratch/tests/nosdk/"
 cp "$root/tests/shared/ysweep_region_fixture.h" "$scratch/tests/shared/"
-python3 - "$scratch/platforms/nosdk8266/main.cpp" "$scratch/firmware/minespclone/device_platform.h" <<'PY'
+python3 - "$scratch/platforms/nosdk8266/main.cpp" "$scratch/firmware/minespclone/src/app/device_platform.h" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s='#define MINESPCLONE_YSWEEP_REGION_PROOF 1\n'+p.read_text()

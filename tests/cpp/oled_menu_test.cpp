@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../firmware/minespclone/device_oled_menu.h"
+#include "../../firmware/minespclone/src/oled/device_oled_menu.h"
 
 static_assert(OLED_MENU_FB_SIZE == 1024, "SSD1306 128x64 framebuffer must be 1024 bytes");
 

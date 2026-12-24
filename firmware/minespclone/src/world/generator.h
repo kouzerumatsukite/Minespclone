@@ -2,8 +2,8 @@
 // V60c: terrain generation, included in the single engine translation unit.
 // Requires cfg, worldSeed, generatorVersion and abs(int) from the engine/adapter.
 // No world storage or renderer dependencies; voxel access is supplied by callbacks.
-#include "types.h"
-#include "noise.h"
+#include "../core/types.h"
+#include "../core/noise.h"
 
 static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7)||(v>=4&&p<8)||(v>=5&&p<9));}
 // V9: the menu/save controls remain in the familiar 32-block reference units.

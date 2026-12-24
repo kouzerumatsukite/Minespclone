@@ -5,7 +5,7 @@
 // Extracts the page script from device_files.h, so it always tests what the firmware serves.
 const vm=require('vm'),fs=require('fs'),path=require('path');
 const SAVES=process.argv[2]||path.join(__dirname,'fixtures'),WEB=process.argv[3];
-const hdr=fs.readFileSync(path.join(__dirname,'../../firmware/minespclone/device_files.h'),'utf8');
+const hdr=fs.readFileSync(path.join(__dirname,'../../firmware/minespclone/src/net/device_files.h'),'utf8');
 const html=/R"FILES\(([\s\S]*)\)FILES";/.exec(hdr)[1],script=/<script>([\s\S]*)<\/script>/.exec(html)[1];
 let failed=0;const check=(c,m)=>{if(!c){failed++;console.log('FAIL:',m)}};
 const stub=new Proxy(function(){},{get:(t,k)=>k==='style'?{}:k==='insertRow'?()=>({insertCell:()=>stub}):stub,set:()=>true,apply:()=>stub});

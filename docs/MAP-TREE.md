@@ -6,7 +6,7 @@ One line per function and global variable, grouped by the file that defines it, 
 
 - `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1836 function bodies, 25394 edges, 84 indirect and 41 template-dependent calls left unresolved, 271 `#if` ranges not taken.
 - `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 740 function bodies, 10432 edges, 70 indirect and 46 template-dependent calls left unresolved, 126 `#if` ranges not taken.
-- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26312 edges, 81 indirect and 44 template-dependent calls left unresolved, 275 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/device_oled_2bit_impl.h:424, firmware/minespclone/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
+- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26312 edges, 81 indirect and 44 template-dependent calls left unresolved, 275 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/src/oled/device_oled_2bit_impl.h:424, firmware/minespclone/src/oled/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
 
 Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
 
@@ -262,7 +262,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `renderHSweepCacheRate` :772 [lab] — **calls** rgba · **reads** metricHistogram, nativeRays · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, visitRGBCounts · **called by** labNativeDiagnostic
 - `labNativeDiagnostic` :795 [lab] — **calls** AtlasTable::ptr, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, labDiagnostic, labRender, memcpy, memset, metricFor, platformReadByte, renderFaceWireframe, renderHSweepCacheRate, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, rgba, sky888, skyColor, sqrtf, validPlaneWidth · **reads** cfg, diagnosticPixels, framebuffer, metricHistogram, metricPixels, metricSummary, nativeRays, visitRGBCounts · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeActive, wireCapture
 
-## `firmware/minespclone/about_sprites.h`
+## `firmware/minespclone/src/ui/about_sprites.h`
 
 - `aboutSprites::readByte` :255 [device,esp8266] — **calls** menuDatabaseReadChar · **called by** aboutSprites::color, aboutSprites::pixelIndex
 - `aboutSprites::marker` :258 [device,esp8266] — **calls** aboutSprites::Sprite::Sprite, aboutSprites::Sprite::operator=, memcpy_P · **takes address** aboutSprites::Sprite::operator= · **called by** menuLogRenderSavedFile, renderOledAboutWindow
@@ -270,7 +270,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `aboutSprites::color` :274 [device,esp8266] — **calls** aboutSprites::readByte · **called by** menuAboutSpriteTft
 - `aboutSprites::oledLit` :277 [device,esp8266] — **called by** renderOledAboutWindow
 
-## `firmware/minespclone/codec.h`
+## `firmware/minespclone/src/core/codec.h`
 
 - `voxelcodec::touch` :6 — **called by** voxelcodec::decode, voxelcodec::encode
 - `voxelcodec::get` :7 — **called by** labAnalyzeRaw, labChunk, voxelcodec::encode
@@ -284,7 +284,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `regionstore::validRecordHeader` :50 — **called by** regionstore::indexDirty, regionstore::readRecord, regionstore::segment::tail
 - `regionstore::encodeRecord` :51 — **calls** regionstore::checksum, regionstore::put32, voxelcodec::encode · **called by** regionstore::append
 
-## `firmware/minespclone/device_app.h` · 6 `#if` ranges not taken
+## `firmware/minespclone/src/app/device_app.h` · 6 `#if` ranges not taken
 
 - `splash_start_ms` :7 (global) [device,esp8266] — **read by** appLoop · **written by** appSetup
 - `appSetup` :25 [device,esp8266] — **calls** 35: MinespcloneDiag::beginBoot, MinespcloneDiag::setStage, MockEsp::getFreeHeap, MockLittleFS::begin, MockSerial::begin, NosdkESP::getFreeHeap, NosdkLittleFS::begin, NosdkSerial::begin, delay, displayDetect, displayHasOled, displayHasTft, displayOledOnly, displayReclaimOledPins, drawSplashScreen, initTexturesAndPalette, initWifiAndWebSocket, lgfx::LGFX_Device::fillScreen, lgfx::LGFX_Device::init, lgfx::LGFX_Device::setRotation, lgfx::LGFX_Device::setSwapBytes, lgfx::v1::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::init, lgfx::v1::LGFX_Device::setRotation, ... (query for all) · **reads** ESP, LittleFS, Serial, lcd, usb_host_enabled, ws_ctrl · **writes** app_state, fs_ready, output_on_oled, splash_start_ms, usb_host_enabled · **called by** setup
@@ -294,7 +294,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `handleCameraCommand` :121 [device,esp8266] — **calls** AsyncWebSocket::textAll, BenchCamera::BenchCamera, RayHit::operator=, String::String, cameraBitsFloat, cameraFloatBits, chunkColumnDirty, clearCameraInput, getRingColumn, releasePlaneLanes, resetPoolAndGrid, snprintf_P, update3DChunkStreaming · **reads** active_cols_xz, active_sub_y, active_world_d, active_world_h, active_world_w, app_state, bench_active, bench_hold, camera_command, camera_request, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed, ws_server · **writes** camera_command, camera_hold, lcd_interlace_phase, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **takes address** RayHit::operator= · **called by** appLoop
 - `appLoop` :173 [device,esp8266] — **calls** 57: AsyncWebSocket::cleanupClients, AsyncWebSocket::textAll, BenchRequest::BenchRequest, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::recordSplashHeapSnapshot, MinespcloneDiag::setContStackProbeActive, MinespcloneDiag::setStage, MinespcloneDiag::setStageQuiet, MinespcloneDiag::stageForAppState, MinespcloneDiag::trackAppState, MockEsp::getFreeContStack, MockEsp::getFreeHeap, MockEsp::resetFreeContStack, MockSerial::available, MockSerial::printf_P, MockSerial::read, NosdkESP::getFreeContStack, NosdkESP::getFreeHeap, NosdkESP::resetFreeContStack, NosdkSerial::available, NosdkSerial::read, Print::printf_P, broadcastTelemetry, ... (query for all) · **reads** 31: ESP, Serial, app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_request, bench_requested, bench_warmup, camera_hold, cfg, files_log_flush_req, menu_console_dirty, menu_dirty, menu_status_dirty, plane_width, renderer_mode, ... (query for all) · **writes** app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_requested, bench_warmup, camera_hold, files_log_flush_req, lcd_interlace_phase, menu_cursor, menu_dirty, menu_sync_req, requested_renderer, requested_stats_toggle, requested_sweep_width, sweep_diagnostics, ws_ctrl · **called by** loop
 
-## `firmware/minespclone/device_diagnostics.h`
+## `firmware/minespclone/src/app/device_diagnostics.h`
 
 - `MinespcloneDiag::contStackProbeScratch` :260 (global) [device,esp8266] — **read by** MinespcloneDiag::recordContStackProbe
 - `MinespcloneDiag::contStackProbeActive` :264 (global) [device,esp8266] — **read by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope · **written by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::~ContStackProbeScope, MinespcloneDiag::setContStackProbeActive
@@ -343,7 +343,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `MinespcloneDiag::beginBoot` :775 — **calls** 32: MinespcloneDiag::Breadcrumb::Breadcrumb, MinespcloneDiag::ContStackSnapshot::ContStackSnapshot, MinespcloneDiag::CrashRecord::CrashRecord, MinespcloneDiag::HeapSnapshot::HeapSnapshot, MinespcloneDiag::StorageOperationRecord::StorageOperationRecord, MinespcloneDiag::readAdminPostHeapSnapshot, MinespcloneDiag::readAdminPreHeapSnapshot, MinespcloneDiag::readBreadcrumb, MinespcloneDiag::readContStackSnapshot, MinespcloneDiag::readCrashRecord, MinespcloneDiag::readHeapSnapshot, MinespcloneDiag::readStorageOperationRecord, MinespcloneDiag::setStage, MinespcloneDiag::stageName, MinespcloneDiag::storageContextName, MinespcloneDiag::storageOperationName, MockEsp::getCpuFreqMHz, MockEsp::getFlashChipSpeed, MockEsp::getResetInfo, MockEsp::getResetReason, MockSerial::printf_P, MockSerial::println, NosdkESP::getCpuFreqMHz, NosdkESP::getFlashChipSpeed, ... (query for all) · **reads** ESP, MinespcloneDiag::boot_id, Serial · **writes** MinespcloneDiag::boot_id, MinespcloneDiag::current_stage · **called by** appSetup
 - `custom_crash_callback` :892 [device,esp8266] — **calls** MinespcloneDiag::CrashRecord::CrashRecord, MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryWrite, NosdkESP::rtcUserMemoryWrite · **reads** ESP, MinespcloneDiag::boot_id, MinespcloneDiag::current_stage
 
-## `firmware/minespclone/device_files.h` · 8 `#if` ranges not taken
+## `firmware/minespclone/src/net/device_files.h` · 8 `#if` ranges not taken
 
 - `files_active_log` :22 (global) [device,esp8266] — **read by** filesApiList, filesIsActiveLogUnder
 - `filesPathOk` :34 [device,esp8266] — **calls** String::length, String::operator[] · **takes address** String::operator[] · **called by** filesApiOp, filesGate, filesUploadBody
@@ -351,7 +351,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `filesNumParam` :54 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** filesApiBundle, filesApiDownload, filesApiList, filesApiRead, filesUploadBody
 - `filesGate` :67 [device,esp8266] — **calls** AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, MockEsp::getFreeHeap, NosdkESP::getFreeHeap, String::String, String::endsWith, String::length, String::operator=, String::remove, adminAuth, filesParam, filesPathOk, snprintf_P · **reads** ESP · **takes address** String::operator= · **called by** filesApiBundle, filesApiDownload, filesApiList, filesApiOp, filesApiRead, filesApiStat
 - `filesJsonName` :82 [device,esp8266] — **calls** AsyncResponseStream::print, Print::print · **called by** filesApiList
-- `filesApiList` :96 [device,esp8266] — **calls** 30: AsyncResponseStream::addHeader, AsyncResponseStream::print, AsyncResponseStream::printf_P, AsyncWebServerRequest::beginResponseStream, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, Dir::fileName, Dir::fileSize, Dir::isDirectory, Dir::next, FSInfo::FSInfo, MockEsp::getFreeHeap, MockLittleFS::exists, MockLittleFS::info, MockLittleFS::openDir, NosdkESP::getFreeHeap, NosdkLittleFS::exists, NosdkLittleFS::info, NosdkLittleFS::openDir, Print::print, Print::printf_P, String::String, String::c_str, ... (query for all) · **reads** ESP, LittleFS, files_active_log · **takes address** String::operator!=, filesApiList::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_files.h:128:15)::operator() · **indirect** via files_active_log
+- `filesApiList` :96 [device,esp8266] — **calls** 30: AsyncResponseStream::addHeader, AsyncResponseStream::print, AsyncResponseStream::printf_P, AsyncWebServerRequest::beginResponseStream, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, Dir::fileName, Dir::fileSize, Dir::isDirectory, Dir::next, FSInfo::FSInfo, MockEsp::getFreeHeap, MockLittleFS::exists, MockLittleFS::info, MockLittleFS::openDir, NosdkESP::getFreeHeap, NosdkLittleFS::exists, NosdkLittleFS::info, NosdkLittleFS::openDir, Print::print, Print::printf_P, String::String, String::c_str, ... (query for all) · **reads** ESP, LittleFS, files_active_log · **takes address** String::operator!=, filesApiList::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/device_files.h:128:15)::operator() · **indirect** via files_active_log
 - `filesApiStat` :156 [device,esp8266] — **calls** AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, File::close, File::isDirectory, File::operator bool, File::size, MockLittleFS::open, NosdkLittleFS::open, String::String, filesGate, snprintf_P · **reads** LittleFS
 - `filesApiRead` :171 [device,esp8266] — **calls** AsyncResponseStream::addHeader, AsyncResponseStream::write, AsyncWebServerRequest::beginResponseStream, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, File::close, File::isDirectory, File::operator bool, File::read, File::seek, File::size, MockLittleFS::open, NosdkLittleFS::open, String::String, String::operator const char *, filesGate, filesNumParam · **reads** LittleFS
 - `filesWorldRunning` :209 [device,esp8266] — **reads** app_state · **called by** filesApiList, filesApiOp, filesServiceOps, filesUploadBody
@@ -387,9 +387,9 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `filesUploadBody` :601 [device,esp8266] — **calls** 27: AsyncWebServerRequest::hasParam, File::operator bool, File::operator=, FilesUpload::FilesUpload, FilesUpload::fail, MockLittleFS::exists, MockLittleFS::open, NosdkLittleFS::exists, NosdkLittleFS::open, String::String, String::operator const char *, String::operator=, String::operator==, adminAuth, filesIsActiveLogUnder, filesIsDir, filesNumParam, filesParam, filesParent, filesPathOk, filesUploadBlock, filesUploadDrop, filesWorldRunning, flashguard::freeBytes, ... (query for all) · **reads** LittleFS, files_upload, files_upload_last_ms · **writes** files_upload, files_upload_last_ms · **takes address** File::operator=, FilesUpload::rd, String::operator=, String::operator== · **called by** MscRouter::handleBody
 - `filesApiUpload` :651 [device,esp8266] — **calls** AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, File::close, File::operator bool, FilesUpload::fail, MockLittleFS::exists, MockLittleFS::remove, MockLittleFS::rename, NosdkLittleFS::exists, NosdkLittleFS::remove, NosdkLittleFS::rename, String::String, String::c_str, String::operator const char *, adminAuth, filesReplyJson, flashguard::probe, platformLogImpl_P, snprintf_P · **reads** LittleFS, files_upload · **writes** files_upload
 - `filesApiDownload` :676 [device,esp8266] — **calls** 30: AsyncWebServerRequest::beginChunkedResponse, AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, File::close, File::isDirectory, File::operator bool, File::operator=, File::read, File::seek, File::size, FilesPx1Download::FilesPx1Download, FilesPx1Download::fill, MockEsp::getFreeHeap, MockLittleFS::open, NosdkESP::getFreeHeap, NosdkLittleFS::open, String::String, String::endsWith, String::operator const char *, String::operator!=, filesApiDownload::Tail::Tail, filesGate, ... (query for all) · **reads** ESP, LittleFS · **takes address** File::operator=, String::operator!=, std::shared_ptr::operator->
-- `fileRoutes` :974 [device,esp8266] — **calls** AsyncWebServerRequest::send_P, adminAuth, fileRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_files.h:986:3)::operator void (*)(AsyncWebServerRequest *), mscRoute · **takes address** filesApiBundle, filesApiDownload, filesApiList, filesApiLogFlush, filesApiOp, filesApiOpStatus, filesApiRead, filesApiStat, filesApiUpload · **called by** initWifiAndWebSocket
+- `fileRoutes` :974 [device,esp8266] — **calls** AsyncWebServerRequest::send_P, adminAuth, fileRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/device_files.h:986:3)::operator void (*)(AsyncWebServerRequest *), mscRoute · **takes address** filesApiBundle, filesApiDownload, filesApiList, filesApiLogFlush, filesApiOp, filesApiOpStatus, filesApiRead, filesApiStat, filesApiUpload · **called by** initWifiAndWebSocket
 
-## `firmware/minespclone/device_font.h`
+## `firmware/minespclone/src/ui/device_font.h`
 
 - `menu_font_tft_background` :5 (global) [device,esp8266] — **read by** menuFontPixelTft · **written by** menuFontBeginTft
 - `menuFontBlend565` :7 [device,esp8266] — **called by** menuFontPixelTft
@@ -401,7 +401,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `menuFontDrawTft` :64 [device,esp8266] — **calls** menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw · **called by** deviceUiDrawText, drawSplashScreen, menuAboutTitleTft, menuLogRenderSavedFile, menuTftHeader, renderMenuPageTft, wifiKeyboardTftText
 - `menuFontWidth` :74 [device,esp8266] — **calls** font_load, font_width · **called by** drawSplashScreen, memViewDrawBodyTft, menuRenderConsole, menuTftHeader, renderLogConvTft, renderMenuPageTft, saveUiDrawTextAndBar
 
-## `firmware/minespclone/device_log.h` · 6 `#if` ranges not taken
+## `firmware/minespclone/src/log/device_log.h` · 6 `#if` ranges not taken
 
 - `menu_log_record_enabled` :6 (global) [device,esp8266] — **read by** maLgRecord, maLgTable, maLgWindow, menuLogAppend, menuLogLoadRecordSetting, menuLogRemoveSessions, menuLogSetRecording, mvLgRecord, px1bench::start · **written by** menuEraseAndRestart, menuLogLoadRecordSetting, menuLogReleasePx1ForWorld, menuLogSetRecording, px1bench::finish, px1bench::start
 - `menu_log_ws_enabled` :7 (global) [device,esp8266] — **read by** maLgWs, mvLgWs, platformLogImpl_P · **written by** menuLogLoadRecordSetting, menuLogSetWs
@@ -443,7 +443,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `menuLogSessionId` :203 [device,esp8266] — **calls** String::c_str, String::endsWith, String::startsWith · **called by** handleMenuAction, logconv::scan, menuLogRefreshFiles, menuLogRemoveSessions, menuLogScanUsage, menuLogStartSession
 - `menuLogStartSession` :212 [device,esp8266] — **calls** 32: Dir::fileName, Dir::next, File::operator bool, File::operator=, MockLittleFS::open, MockLittleFS::openDir, MockSerial::printf_P, NosdkLittleFS::open, NosdkLittleFS::openDir, Print::printf_P, logAllowed, logLimitBytes, logPx1Choose, logPx1Off, logPx1TableName, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor, logPx1WriterBytesOf, menuLogCloseRecorder, menuLogEnsureDirectory, menuLogRecordFlush, menuLogRecordWrite, menuLogSessionId, ... (query for all) · **reads** LittleFS, MENU_LOG_DIR, Serial, log_limit_index, log_px1, log_px1_suppressed, menu_log_record_file, menu_log_record_path · **writes** log_px1, menu_log_record_path, menu_log_session_bytes · **takes address** File::operator= · **called by** maLgTable, maLgWindow, menuLogAppend, menuLogLoadRecordSetting, menuLogReleasePx1ForWorld, menuLogRemoveSessions, menuLogSetRecording, px1bench::finish
 - `menuLogReleasePx1ForWorld` :284 [device,esp8266] — **calls** logPx1WriterBytesOf, menuLogStartSession, platformLogImpl_P · **reads** log_px1, menu_log_record_path · **writes** log_px1_suppressed, menu_log_record_enabled
-- `menuLogScanUsage` :300 [device,esp8266] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::exists, MockLittleFS::openDir, NosdkLittleFS::exists, NosdkLittleFS::openDir, String::c_str, menuLogSessionId, snprintf_P · **reads** LittleFS, MENU_LOG_DIR, fs_ready, menu_log_record_path, menu_log_session_bytes · **takes address** menuLogScanUsage::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_log.h:305:16)::operator() · **called by** menuLogRefreshUsage, menuLogTrimTo
+- `menuLogScanUsage` :300 [device,esp8266] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::exists, MockLittleFS::openDir, NosdkLittleFS::exists, NosdkLittleFS::openDir, String::c_str, menuLogSessionId, snprintf_P · **reads** LittleFS, MENU_LOG_DIR, fs_ready, menu_log_record_path, menu_log_session_bytes · **takes address** menuLogScanUsage::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/log/device_log.h:305:16)::operator() · **called by** menuLogRefreshUsage, menuLogTrimTo
 - `menuLogTrimTo` :329 [device,esp8266] — **calls** LogUsage::LogUsage, MockLittleFS::remove, MockSerial::printf_P, NosdkLittleFS::remove, Print::printf_P, flashguard::probe, logAllowed, menuLogScanUsage · **reads** LittleFS, Serial · **writes** menu_log_other_bytes, menu_log_usage_bytes · **called by** maLgTrimConfirm, menuLogAppend, menuLogStartSession
 - `menuLogRefreshUsage` :346 [device,esp8266] — **calls** LogUsage::LogUsage, flashguard::probe, menuLogScanUsage · **writes** menu_log_other_bytes, menu_log_usage_bytes · **called by** logconv::finish, maLgLimit, maLgUsage, maLgWipeConfirm, menuEnterPage
 - `menuLogPersistRecordSetting` :352 [device,esp8266] — **calls** File::close, File::flush, File::operator bool, File::write, MockLittleFS::open, NosdkLittleFS::open, menuLogEnsureDirectory · **reads** LittleFS, MENU_LOG_SETTING_PATH · **called by** menuLogSetRecording
@@ -469,9 +469,9 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `LogReader::close` :656 [device,esp8266] — **calls** File::close, File::operator bool · **called by** LogReader::~LogReader, logconv::freeWork, logconv::openNext, logconv::service, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, px1bench::cleanup, px1bench::stepSource, px1bench::stepVerify
 - `LogReader::operator bool` :657 [device,esp8266] — **calls** File::operator bool · **called by** menuLogCountVisualRows, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
 - `LogReader::~LogReader` :658 [device,esp8266] — **calls** LogReader::close
-- `platformLogImpl_P` :664 [device,esp8266] — **calls** AsyncWebSocket::count, AsyncWebSocket::textAll, MenuConsole::print, MockSerial::print, Print::print, __builtin_va_end, __builtin_va_start, logAllowed, menuContainsIgnoreCase, menuLogAppend, micros, strcpy_P, vsnprintf_P · **reads** Serial, log_timing, menu_console, menu_log_ws_enabled, menu_show_log, ws_server · **writes** log_timing, menu_console_dirty, menu_dirty · **takes address** platformLogImpl_P::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_log.h:696:18)::operator() · **called by** 99: appSetup, applyWifiConfig, continueSavedWorld, dispatchSerialRemotePacket, evictFarthestSubChunk, evictForLoad, filesApiUpload, filesServiceOps, handleMenuAction, initNewWorld, loadSubChunkResultImpl, logconv::commit, logconv::finish, logconv::openNext, logconv::start, maEnBudget, maEnRetry, maEnSteps, maFlashFree, maLgEnabled, maLgRecord, maLgTable, maLgTrimCancel, maLgTrimConfirm, ... (query for all)
+- `platformLogImpl_P` :664 [device,esp8266] — **calls** AsyncWebSocket::count, AsyncWebSocket::textAll, MenuConsole::print, MockSerial::print, Print::print, __builtin_va_end, __builtin_va_start, logAllowed, menuContainsIgnoreCase, menuLogAppend, micros, strcpy_P, vsnprintf_P · **reads** Serial, log_timing, menu_console, menu_log_ws_enabled, menu_show_log, ws_server · **writes** log_timing, menu_console_dirty, menu_dirty · **takes address** platformLogImpl_P::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/log/device_log.h:696:18)::operator() · **called by** 99: appSetup, applyWifiConfig, continueSavedWorld, dispatchSerialRemotePacket, evictFarthestSubChunk, evictForLoad, filesApiUpload, filesServiceOps, handleMenuAction, initNewWorld, loadSubChunkResultImpl, logconv::commit, logconv::finish, logconv::openNext, logconv::start, maEnBudget, maEnRetry, maEnSteps, maFlashFree, maLgEnabled, maLgRecord, maLgTable, maLgTrimCancel, maLgTrimConfirm, ... (query for all)
 
-## `firmware/minespclone/device_log_convert.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/log/device_log_convert.h` · 1 `#if` ranges not taken
 
 - `logconv::st` :33 (global) [device,esp8266] — **read by** convAll, convFile, convOpNameP, convStackOled, convStackTft, logconv::commit, logconv::finish, logconv::openNext, logconv::outWrite, logconv::running, logconv::scan, logconv::service, logconv::srcPos, logconv::srcPx1, logconv::start, logconv::tmpPath, logconv::visible, renderLogConvOled, renderLogConvTft · **written by** logconv::commit, logconv::dismiss, logconv::finish, logconv::openNext, logconv::outWrite, logconv::service, logconv::start · **address taken by** logconv::start
 - `logconv::wk` :43 (global) [device,esp8266] — **read by** logconv::emitText, logconv::freeWork, logconv::hashText, logconv::openNext, logconv::outWrite, logconv::service, logconv::srcPos, logconv::start · **written by** logconv::freeWork, logconv::hashText, logconv::openNext, logconv::service, logconv::start
@@ -481,7 +481,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `logconv::path` :49 [device,esp8266] — **calls** snprintf_P · **called by** logconv::commit, logconv::isOpenSession, logconv::openNext
 - `logconv::tmpPath` :52 [device,esp8266] — **calls** platformFlashCopy · **reads** logconv::st · **called by** logconv::commit, logconv::openNext, logconv::service
 - `logconv::isOpenSession` :53 [device,esp8266] — **calls** logconv::path · **reads** menu_log_record_path · **called by** logconv::scan
-- `logconv::scan` :59 [device,esp8266] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::openDir, NosdkLittleFS::openDir, String::endsWith, logconv::isOpenSession, menuLogSessionId · **reads** LittleFS, MENU_LOG_DIR, logconv::st · **takes address** logconv::scan::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_log_convert.h:61:16)::operator() · **called by** logconv::openNext, logconv::start
+- `logconv::scan` :59 [device,esp8266] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::openDir, NosdkLittleFS::openDir, String::endsWith, logconv::isOpenSession, menuLogSessionId · **reads** LittleFS, MENU_LOG_DIR, logconv::st · **takes address** logconv::scan::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/log/device_log_convert.h:61:16)::operator() · **called by** logconv::openNext, logconv::start
 - `logconv::choosePx1` :89 [device,esp8266] — **calls** logPx1WriterBytesFor, platformFreeHeap · **called by** logconv::start
 - `logconv::freeWork` :103 [device,esp8266] — **calls** File::close, File::operator bool, LogReader::close · **reads** logconv::wk · **writes** logconv::wk · **called by** logconv::finish
 - `logconv::dropTmp` :110 [device,esp8266] — **calls** MockLittleFS::exists, MockLittleFS::remove, NosdkLittleFS::exists, NosdkLittleFS::remove, platformFlashCopy · **reads** LittleFS · **called by** logconv::finish, logconv::service, logconv::start
@@ -498,7 +498,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `logconv::service` :215 [device,esp8266] — **calls** File::close, File::read, LogReader::close, LogReader::open, LogReader::read, flashguard::freeBytes, logconv::commit, logconv::dropTmp, logconv::emitText, logconv::finish, logconv::openNext, logconv::outWrite, logconv::running, logconv::srcPos, logconv::tmpPath, platformMicros, px1::EncoderCore::encodeBlock · **reads** logconv::st, logconv::wk · **writes** logconv::st, logconv::wk · **called by** appLoop
 - `logconv::whyText` :256 [device,esp8266] — **calls** snprintf_P · **called by** renderLogConvOled, renderLogConvTft
 
-## `firmware/minespclone/device_mem_view.h`
+## `firmware/minespclone/src/ui/device_mem_view.h`
 
 - `MemRowList::next` :20 [device,esp8266] — **calls** platformFlashCopy · **called by** MemRowList::bar, MemRowList::text
 - `MemRowList::bar` :28 [device,esp8266] — **calls** MemRowList::next, snprintf_P · **called by** memViewBuild
@@ -533,7 +533,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `renderLogConvTft` :469 [device,esp8266] — **calls** convAll, convFile, convOpNameP, convPct, convStackTft, logconv::running, logconv::srcPx1, logconv::whyText, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, menuTftHeader, platformFlashCopy, rgb565, snprintf_P · **reads** logconv::st · **called by** renderMenuScreenTft
 - `renderLogConvOled` :520 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::textWidth, convAll, convFile, convOpNameP, convPct, convStackOled, deviceOledScreens::titleBand, logconv::running, logconv::whyText, platformFlashCopy, snprintf_P · **reads** logconv::st, oled_menu_canvas · **called by** renderOledSpecialScreen
 
-## `firmware/minespclone/device_oled_2bit.h`
+## `firmware/minespclone/src/oled/device_oled_2bit.h`
 
 - `oled2::gameplay` :15 (global) [device,esp8266] — **read by** maO2Gameplay, mvO2Gameplay, oled2::gameplayHeapReserve, oled2::settingsSave, renderOledWorld · **written by** maO2Gameplay, oled2::settingsLoad
 - `oled2::gameplay_failed` :16 (global) [device,esp8266] — **read by** mvO2Gameplay, renderOledWorld · **written by** maO2Gameplay, oled2::gameplayHeapReserve, renderOledWorld
@@ -545,7 +545,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::menuIndexOfRow` :57 [device,esp8266] — **calls** oled2::rowVisible · **reads** oled2::live, oled2::menu_page · **called by** menuO2SettingRow
 - `oled2::liveChanged` :66 [device,esp8266] — **takes address** oled2::live, oled2::saved · **called by** maO2Apply, menuLeavePage, mvO2Apply, mvO2SetBack
 
-## `firmware/minespclone/device_oled_2bit_impl.h` · 8 `#if` ranges not taken
+## `firmware/minespclone/src/oled/device_oled_2bit_impl.h` · 8 `#if` ranges not taken
 
 - `oled2::active` :49 (global) [device,esp8266] — **read by** oled2::demoExit, oled2::demoStart, oled2::gameplayHeapReserve, oled2::present, oled2::probeStart, oled2::service, oled2::sessionActive, oled2::sessionBegin, oled2::sessionEnd, oled2::sessionRunning, oled2::sessionStop · **written by** oled2::sessionStart, oled2::sessionStop
 - `oled2::demo` :49 (global) [device,esp8266] — **read by** oled2::demoActive, oled2::demoInput, oled2::demoStart, oled2::service · **written by** oled2::demoExit, oled2::sessionBegin, oled2::sessionEnd
@@ -705,7 +705,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::demoInput` :1354 [device,esp8266] — **calls** oled2::FlashText::FlashText, oled2::FlashText::c, oled2::Settings::operator=, oled2::copyP, oled2::demoApply, oled2::demoDrawAllSets, oled2::demoExit, oled2::drawPrompt, oled2::labLogRow, oled2::present, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowRepeats, oled2::rowStep, oled2::rowText, oled2::rowVisible, oled2::sessionStart, oled2::sessionStop, oled2::spiAvailable, platformLogImpl_P · **reads** oled2::demo, oled2::demo_before, oled2::demo_row, oled2::dialog, oled2::dialog_sel, oled2::live · **writes** oled2::demo_dirty, oled2::demo_row, oled2::dialog, oled2::dialog_sel · **takes address** oled2::Settings::operator= · **called by** handleMenuAction
 - `oled2::service` :1403 [device,esp8266] — **calls** millis, oled2::demoDrawInto, oled2::demoMoves, oled2::drawSet, oled2::present, oled2::probeService, oled2::transportAsync, oled2::updateRate · **reads** oled2::active, oled2::cur, oled2::demo, oled2::demo_dirty, oled2::demo_frame, oled2::demo_last_cycle, oled2::frame_rate, oled2::frames_drawn, oled2::live, oled2::nsets, oled2::stream · **writes** oled2::demo_dirty, oled2::demo_frame, oled2::demo_last_cycle, oled2::frames_drawn · **called by** appLoop
 
-## `firmware/minespclone/device_oled_menu.h` · 2 `#if` ranges not taken
+## `firmware/minespclone/src/oled/device_oled_menu.h` · 2 `#if` ranges not taken
 
 - `pixel` :41 [device,esp8266] — no calls or globals
 - `oledMenuFontCanvas` :43 (global) [device,esp8266] — **read by** oledMenuFontPixel · **written by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall
@@ -746,7 +746,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oledMarqueeTick` :421 [device,esp8266] — **called by** oledMenuAnimationTick
 - `oledMenuSplitDescription` :443 [device,esp8266] — **calls** OledMenuCanvas::textWidthSmall
 
-## `firmware/minespclone/device_oled_screens.h`
+## `firmware/minespclone/src/oled/device_oled_screens.h`
 
 - `deviceOledScreens::oled_txt` :14 (global) [device,esp8266] — **read by** deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderScan, deviceOledScreens::renderSplash
 - `deviceOledScreens::titleBand` :20 [device,esp8266] — **calls** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::hline, OledMenuCanvas::textWidth · **called by** deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, oled2::drawPrompt, oled2::probeStart, renderLogConvOled, renderOledMemDiag, renderOledWorld
@@ -776,7 +776,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `deviceOledScreens::splashBlock` :418 [device,esp8266] — **calls** deviceOledScreens::splashBlockScaled · **called by** deviceOledScreens::renderSplash
 - `deviceOledScreens::renderSplash` :419 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidth, OledMenuCanvas::textWidthSmall, deviceOledScreens::splashBlock, platformFlashCopy, snprintf_P · **reads** deviceOledScreens::oled_txt · **called by** drawSplashScreen
 
-## `firmware/minespclone/device_platform.h` · 30 `#if` ranges not taken
+## `firmware/minespclone/src/app/device_platform.h` · 30 `#if` ranges not taken
 
 - `platformHeapTraceP` :31 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::getMaxFreeBlockSize, MockSerial::printf_P, NosdkESP::getFreeHeap, NosdkESP::getMaxFreeBlockSize, Print::printf_P, logAllowed, platformFlashCopy · **reads** ESP, Serial · **called by** appSetup, applyWifiConfig, initWifiAndWebSocket, loadConfig, netPortalApply
 - `MinespcloneSSD1306Panel::framebuffer` :137 [device,esp8266] — **called by** LGFX_SSD1306::framebuffer
@@ -787,8 +787,8 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled` :187 (global) [device,esp8266] — **read by** oled2::i2cCommands, oled2::present, oled2::sessionStart, oled2::sessionStop, oledMenuAttachPanel, oledMenuReattach, platformBeginSsd1306Menu, platformOledDirectProbe, platformPresentOledMenu, platformSsd1306Clean · **address taken by** oledMenuAttachPanel
 - `oled_ready` :188 (global) [device,esp8266] — **read by** drawSplashScreen, oled2::sessionStart, platformBeginSsd1306Menu, platformPresentOledMenu, renderMenuScreen, wifiCaretBlinkTick · **written by** platformBeginSsd1306Menu
 - `display_probe_hook` :194 (global) [device,esp8266] — **read by** displayI2cProbe, displayI2cRecover
-- `displayI2cProbe` :195 [device,esp8266] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_platform.h:198:18)::operator(), displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_platform.h:199:14)::operator(), displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_platform.h:200:20)::operator() · **indirect** via display_probe_hook · **called by** displayFindOled, oled2::panelAcks
-- `displayI2cRecover` :220 [device,esp8266] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cRecover::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_platform.h:224:18)::operator(), displayI2cRecover::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_platform.h:225:14)::operator() · **called by** oled2::panelAcks, platformBeginSsd1306Menu
+- `displayI2cProbe` :195 [device,esp8266] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/app/device_platform.h:198:18)::operator(), displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/app/device_platform.h:199:14)::operator(), displayI2cProbe::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/app/device_platform.h:200:20)::operator() · **indirect** via display_probe_hook · **called by** displayFindOled, oled2::panelAcks
+- `displayI2cRecover` :220 [device,esp8266] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cRecover::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/app/device_platform.h:224:18)::operator(), displayI2cRecover::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/app/device_platform.h:225:14)::operator() · **called by** oled2::panelAcks, platformBeginSsd1306Menu
 - `displayFindOled` :236 [device,esp8266] — **calls** displayI2cProbe · **writes** display_oled_addr, display_oled_scl, display_oled_sda · **called by** displayDetect
 - `displayUsePins` :243 [device,esp8266] — **writes** display_oled_addr, display_oled_scl, display_oled_sda, display_wiring
 - `displayReclaimOledPins` :251 [device,esp8266] — **calls** displayHasOled, displayHasTft, pinMode · **reads** display_oled_scl, display_oled_sda · **called by** appSetup
@@ -842,11 +842,11 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `platformEndPixels` :742 [device,esp8266] — **calls** lgfx::LGFX_Device::endWrite, lgfx::v1::LGFX_Device::endWrite · **reads** lcd, output_on_oled · **called by** renderPixelsClose
 - `platformPixels` :743 [device,esp8266] — **calls** oledGameplayPixels, platformLcdPixels · **reads** output_on_oled · **called by** renderPixels
 
-## `firmware/minespclone/device_player.h`
+## `firmware/minespclone/src/ui/device_player.h`
 
-- `updatePlayer` :7 [device,esp8266] — **calls** MockSerial::available, MockSerial::read, NosdkSerial::available, NosdkSerial::read, activeSerialKeyMask, dispatchSerialRemotePacket, engineStepPhysics, millis, platformLogImpl_P, queueAdmin, stopWorldFromMenu, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, worldHandleConsoleCommand · **reads** Serial, camera_hold, demo_mode, player, ws_ctrl · **writes** player, ws_console_capture, ws_ctrl · **takes address** updatePlayer::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_player.h:93:26)::operator() · **called by** appLoop
+- `updatePlayer` :7 [device,esp8266] — **calls** MockSerial::available, MockSerial::read, NosdkSerial::available, NosdkSerial::read, activeSerialKeyMask, dispatchSerialRemotePacket, engineStepPhysics, millis, platformLogImpl_P, queueAdmin, stopWorldFromMenu, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, worldHandleConsoleCommand · **reads** Serial, camera_hold, demo_mode, player, ws_ctrl · **writes** player, ws_console_capture, ws_ctrl · **takes address** updatePlayer::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_player.h:93:26)::operator() · **called by** appLoop
 
-## `firmware/minespclone/device_px1_bench.h`
+## `firmware/minespclone/src/log/device_px1_bench.h`
 
 - `px1bench::PathBuf::operator const char *` :19 [device,esp8266] — **called by** px1bench::cleanup, px1bench::finish, px1bench::openRun, px1bench::reportRun, px1bench::resultLine, px1bench::start, px1bench::stepVerify
 - `px1bench::path` :20 [device,esp8266] — **calls** px1bench::PathBuf::PathBuf, snprintf_P · **called by** px1bench::cleanup, px1bench::finish, px1bench::openRun, px1bench::reportRun, px1bench::resultLine, px1bench::start, px1bench::stepVerify
@@ -873,11 +873,11 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `px1bench::stepVerify` :316 [device,esp8266] — **calls** File::close, File::operator=, File::read, LogReader::close, LogReader::open, LogReader::read, MockLittleFS::open, NosdkLittleFS::open, platformMicros, platformYield, px1bench::PathBuf::operator const char *, px1bench::path, px1bench::reportRun · **reads** LittleFS, px1bench::st, px1bench::wk · **writes** px1bench::st · **takes address** File::operator= · **called by** px1bench::service
 - `px1bench::service` :339 [device,esp8266] — **calls** platformMicros, px1bench::finish, px1bench::running, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::stop · **reads** app_state, px1bench::st, px1bench::wk · **called by** appLoop
 
-## `firmware/minespclone/device_scheduler_diagnostics.h`
+## `firmware/minespclone/src/app/device_scheduler_diagnostics.h`
 
 - `loop_end` :10 [device,esp8266] — **calls** MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStageQuiet, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, run_scheduled_functions, run_scheduled_recurrent_functions · **reads** ESP
 
-## `firmware/minespclone/device_session.h`
+## `firmware/minespclone/src/app/device_session.h`
 
 - `camera_request` :38 (global) [device,esp8266] — **read by** handleCameraCommand, onAsyncWsEvent
 - `camera_command` :39 (global) [device,esp8266] — **read by** handleCameraCommand · **written by** handleCameraCommand, onAsyncWsEvent
@@ -915,7 +915,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `startWorldFromMenu` :348 [device,esp8266] — **calls** continueSavedWorld, displayHasTft, flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, millis, newWorldGeneratorVersion, platformExists, platformLogImpl_P, readSavedWorldMeta, refreshSavedWorldFlag, regionstore::worldDir, saveEnterFlashFull, viewLogWorldAllocation, viewPrepareWorld · **reads** active_pool_slots, app_state, cfg, flashguard::state, fs_ready, lcd, saved_world_exists, subchunk_pool · **writes** app_state, cfg, generatorVersion, menu_sync_req, player, save_flash_full, ws_ctrl · **called by** maPlayContinue, serviceAdmin
 - `stopWorldFromMenu` :382 [device,esp8266] — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, continueSavedWorld, platformLogImpl_P, releaseWorldMemoryAfterSave, saveFullWorldStateToFlash · **reads** ESP, app_state, subchunk_pool · **writes** app_state, bench_active, bench_hold, bench_requested, camera_hold, menu_cursor, menu_dirty, menu_sync_req, ws_ctrl · **called by** dispatchSerialRemotePacket, serviceAdmin, updatePlayer
 
-## `firmware/minespclone/device_ui.h` · 3 `#if` ranges not taken
+## `firmware/minespclone/src/ui/device_ui.h` · 3 `#if` ranges not taken
 
 - `menu_console` :42 (global) [device,esp8266] — **read by** handleMenuAction, memViewBuild, menuRenderConsole, platformLogImpl_P, renderMenuScreenTft, renderOledLiveLog
 - `menu_console_dirty` :43 (global) [device,esp8266] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, platformLogImpl_P, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
@@ -1209,15 +1209,15 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `updateMenuInput` :2227 [device,esp8266] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, NosdkSerial::available, NosdkSerial::read, NosdkSerial::readStringUntil, NosdkWiFi::scanDelete, Stream::peek, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
 - `renderFrame` :2369 [device,esp8266] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
 
-## `firmware/minespclone/device_ui_keyboard_renderer.h`
+## `firmware/minespclone/src/ui/device_ui_keyboard_renderer.h`
 
 - `deviceUiKeyboard::color` :33 [device,esp8266] — no calls or globals
 - `deviceUiKeyboard::text` :49 [device,esp8266] — **indirect** via deviceUiKeyboard::Backend::drawText · **called by** deviceUiKeyboard::render
-- `deviceUiKeyboard::passwordText` :56 [device,esp8266] — **calls** deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/platforms/nosdk8266/../../firmware/minespclone/device_ui_keyboard_renderer.h:65:14)::(lambda at /home/runner/work/Minespclone/Minespclone/platforms/nosdk8266/../../firmware/minespclone/device_ui_keyboard_renderer.h:65:14), deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14)::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14), kb::find, kb::keyAt, kb::windowStart · **takes address** deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14)::operator() · **indirect** via deviceUiKeyboard::Backend::textWidth · **called by** deviceUiKeyboard::drawCaret, deviceUiKeyboard::render
+- `deviceUiKeyboard::passwordText` :56 [device,esp8266] — **calls** deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/platforms/nosdk8266/../../firmware/minespclone/src/ui/device_ui_keyboard_renderer.h:65:14)::(lambda at /home/runner/work/Minespclone/Minespclone/platforms/nosdk8266/../../firmware/minespclone/src/ui/device_ui_keyboard_renderer.h:65:14), deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_ui_keyboard_renderer.h:65:14)::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_ui_keyboard_renderer.h:65:14), kb::find, kb::keyAt, kb::windowStart · **takes address** deviceUiKeyboard::passwordText::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_ui_keyboard_renderer.h:65:14)::operator() · **indirect** via deviceUiKeyboard::Backend::textWidth · **called by** deviceUiKeyboard::drawCaret, deviceUiKeyboard::render
 - `deviceUiKeyboard::drawCaret` :74 [device,esp8266] — **calls** deviceUiKeyboard::passwordText · **indirect** via deviceUiKeyboard::Backend::fillRect · **called by** deviceUiKeyboard::render, wifiCaretBlinkTick
 - `deviceUiKeyboard::render` :79 [device,esp8266] — **calls** deviceUiKeyboard::drawCaret, deviceUiKeyboard::passwordText, deviceUiKeyboard::text, kb::charOf, kb::drawIcon, kb::hasIcon, kb::keyAt, kb::page, kb::present, kb::shiftIcon · **indirect** via deviceUiKeyboard::Backend::clear, deviceUiKeyboard::Backend::drawHLine, deviceUiKeyboard::Backend::drawRect, deviceUiKeyboard::Backend::fillRect, deviceUiKeyboard::Backend::textWidth · **called by** renderWifiManagerTft
 
-## `firmware/minespclone/device_ui_oled.h` · 2 `#if` ranges not taken
+## `firmware/minespclone/src/ui/device_ui_oled.h` · 2 `#if` ranges not taken
 
 - `oled_menu_canvas` :9 (global) [device,esp8266] — **read by** drawSplashScreen, ensureOledMenuCanvas, oled2::drawPrompt, oled2::hudPages, oled2::probeStart, oled2::sessionStart, oledGameplayPixelsImpl, oledMenuAttachPanel, oledMenuPresent, oledMenuReattach, renderLogConvOled, renderOledAboutWindow, renderOledLiveLog, renderOledMemDiag, renderOledMenuPage, renderOledSavedLog, renderOledWifiPage, renderOledWorld
 - `menuPlainDescription` :15 [device,esp8266] — **calls** menuTftDescriptionChar · **called by** renderOledMenuPage
@@ -1249,7 +1249,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oledGameTimingReport` :401 [device,esp8266] — **calls** LogTiming::operator=, MockEsp::getCpuFreqMHz, MockEsp::getFlashChipSpeed, MockSerial::printf_P, NosdkESP::getCpuFreqMHz, NosdkESP::getFlashChipSpeed, OledGameTiming::operator=, Print::printf_P, RenderProf::operator=, logAllowed · **reads** ESP, Serial, log_timing, oled_game_timing, render_prof · **takes address** LogTiming::operator=, OledGameTiming::operator=, RenderProf::operator= · **called by** appLoop
 - `renderOledWorld` :428 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, OledMenuCanvas::clear, OledMenuCanvas::drawTextClippedSmall, deviceOledScreens::gameCropTop, deviceOledScreens::gameCrosshair, deviceOledScreens::gameHud, deviceOledScreens::titleBand, deviceRenderViewport, ensureOledMenuCanvas, getBlockName, millis, oled2::clearAllPlanes, oled2::drawPlanes, oled2::sessionActive, oled2::sessionBegin, oled2::settingsLoad, oledMenuPresent, platformMicros, poolFreeCount, saveFlashFull, snprintf_P · **reads** ESP, active_pool_slots, cfg, oled2::gameplay, oled2::gameplay_failed, oled2::saved, oled_game_clear_pending, oled_game_timing, oled_menu_canvas, player, render_row_lo, ws_ctrl · **writes** oled2::gameplay_failed, oled_game_clear_pending, oled_game_timing, render_row_hi, render_row_lo · **called by** renderFrame
 
-## `firmware/minespclone/device_ui_tft.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/ui/device_ui_tft.h` · 1 `#if` ranges not taken
 
 - `save_ui_active_map_side` :5 (global) [device,esp8266] — **read by** platformSaveUiPaintRect · **written by** platformSaveUiBegin, platformSaveUiReset
 - `deviceUiDrawText` :8 [device,esp8266] — **calls** menuFontDrawTft · **called by** deviceUiDrawTextfP, drawSplashScreen, renderWifiManagerTft, saveUiDrawTextAndBar
@@ -1262,7 +1262,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `platformSaveUiProgress` :76 [device,esp8266] — **calls** displayHasTft, saveUiDrawTextAndBar, saveUiGeometry · **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveProgressDraw, saveProgressRefresh
 - `platformSaveUiClearMap` :83 [device,esp8266] — **calls** displayHasTft, lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, saveUiGeometry · **reads** lcd · **called by** saveProgressRefresh
 - `platformSaveUiPaintRect` :91 [device,esp8266] — **calls** displayHasTft, lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, saveUiColor, saveUiGeometry · **reads** lcd, save_ui_active_map_side · **called by** saveProgressPaintChunkColumn
-- `tftGrassBlock` :108 [device,esp8266] — **calls** lgfx::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::drawPixel, rgb565 · **reads** lcd · **takes address** tftGrassBlock::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_ui_tft.h:109:16)::operator(), tftGrassBlock::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_ui_tft.h:110:13)::operator() · **called by** drawSplashScreen, menuAboutLogoTft
+- `tftGrassBlock` :108 [device,esp8266] — **calls** lgfx::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::drawPixel, rgb565 · **reads** lcd · **takes address** tftGrassBlock::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_ui_tft.h:109:16)::operator(), tftGrassBlock::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_ui_tft.h:110:13)::operator() · **called by** drawSplashScreen, menuAboutLogoTft
 - `menuAboutLogoTft` :135 [device,esp8266] — **calls** tftGrassBlock · **called by** menuLogRenderSavedFile
 - `menuAboutTitleTft` :137 [device,esp8266] — **calls** font_load, font_width, menuFontDrawTft · **takes address** font_kouzuNx8 · **called by** menuLogRenderSavedFile
 - `menuAboutSpriteTft` :144 [device,esp8266] — **calls** aboutSprites::color, aboutSprites::pixelIndex, lgfx::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::drawPixel · **reads** lcd · **called by** menuLogRenderSavedFile
@@ -1288,7 +1288,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `renderServerStatsDisplay` :700 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceUiDrawTextfP, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillScreen, millis, poolFreeCount, rgb565 · **reads** ESP, active_pool_slots, active_world_d, active_world_h, active_world_w, cfg, lcd, player, stream_offset_x, stream_offset_z, ws_ctrl · **called by** renderFrame
 - `renderLcdWorld` :724 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceRenderViewport, deviceUiDrawTextfP, lgfx::LGFX_Device::drawFastHLine, lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::drawFastHLine, lgfx::v1::LGFX_Device::fillRect, poolFreeCount, saveFlashFull · **reads** ESP, active_pool_slots, lcd, player, stream_offset_x, stream_offset_z, ws_ctrl · **called by** renderFrame
 
-## `firmware/minespclone/display_mode.h`
+## `firmware/minespclone/src/render/display_mode.h`
 
 - `display_mode` :27 (global) — **read by** displayHasOled, displayHasTft, displayModeName, displayOled2BitCapable, displayOledI2sCapable, displayOledOnly · **written by** displayDetect
 - `display_oled_addr` :28 (global) — **read by** displayDetect, oled2::buildStreams, oled2::panelAcks, oled2::sendSetup, platformBeginSsd1306Menu · **written by** displayFindOled, displayUsePins
@@ -1304,12 +1304,12 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `displayOledI2sCapable` :43 — **reads** display_mode, display_wiring · **called by** displayDetect, oled2::i2sWiring
 - `displayWiringName` :44 — no calls or globals
 
-## `firmware/minespclone/engine_config.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/core/engine_config.h` · 1 `#if` ranges not taken
 
 - `getBlockName` :4 — **called by** broadcastTelemetry, renderOledWorld
 - `setDefaultConfig` :25 — **calls** applyWorldPreset, strncpy · **reads** cfg · **writes** cfg, generatorVersion, worldSeed · **called by** labInit, loadConfig, main
 
-## `firmware/minespclone/engine_state.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/core/engine_state.h` · 1 `#if` ranges not taken
 
 - `cfg` :3 (global) — **read by** 120: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, finishTallMetaRecovery, fog888, generateCacti, generateSubchunk, generatorScale, generatorWaterLevel, generatorWorldHeight, handleCameraCommand, initNewWorld, inspectSavedWorldMeta, labActivePreset, labChunk, labDiagnostic, ... (query for all) · **written by** 31: applyMapPreset, applyWorldPreset, continueSavedWorld, initNewWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labScene, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwHeight, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuEnterPage, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, ... (query for all)
 - `browserPoolSlots` :5 (global) [lab] — **read by** labLimitInfo, labLimits, resetPoolAndGrid · **written by** labLimits
@@ -1346,7 +1346,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `lcd_interlace_phase` :75 (global) — **read by** engineRenderViewport, labPlaneTraceSlice, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVerticalSweep · **written by** appLoop, engineRenderViewport, handleCameraCommand, labPlaneTraceSlice, labRender, maDpOutput, maRnPacket, maRnRenderer
 - `player` :87 (global) — **read by** 31: broadcastTelemetry, continueSavedWorld, engineRenderViewport, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labChunkInspect, labLimits, labPlayerMode, labSetPlayerMode, labStepAnalog, labSweepTraceSlice, labTraceRay, localNormalMapColor, oled2::gameWorldBegin, oled2::gameWorldEnd, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resFrameEnd, resReset, saveFullWorldStateToFlashImpl, saveQueueEdgeColumn, ... (query for all) · **written by** clearCameraInput, continueSavedWorld, dispatchSerialRemotePacket, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labLimits, labSetPlayerMode, labStepAnalog, maExDemoMode, maNwStart, oled2::gameBody, oled2::gameWorldBegin, onAsyncWsEvent, startWorldFromMenu, updatePlayer, worldHandleConsoleCommand · **address taken by** engineStepPhysics
 
-## `firmware/minespclone/flash_guard.h`
+## `firmware/minespclone/src/core/flash_guard.h`
 
 - `flashguard::state` :36 (global) — **read by** flashguard::freeBytes, flashguard::noteWritten, flashguard::probe, logLimitMaxIndex, maFlashFree, memViewBuild, menuLogLoadRecordSetting, mvFlashFree, saveEnterFlashFull, startWorldFromMenu · **written by** flashguard::noteWritten, flashguard::probe
 - `flashguard::testUsage` :38 (global) — **read by** flashguard::readUsage
@@ -1357,7 +1357,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `flashguard::logsAllowed` :75 — **calls** flashguard::freeBytes · **called by** menuLogAppend
 - `flashguard::savesAllowed` :76 — **calls** flashguard::freeBytes · **called by** saveFlashGate, saveOneDirtySubChunk, startWorldFromMenu
 
-## `firmware/minespclone/fonts.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/ui/fonts.h` · 1 `#if` ranges not taken
 
 - `font_current` :39 (global) [device,esp8266] — **read by** font_load · **address taken by** OledMenuCanvas::blitGlyph, font_draw, font_width
 - `font_bytesize` :40 (global) [device,esp8266] — **read by** OledMenuCanvas::canBlit, font_draw · **written by** font_load
@@ -1385,15 +1385,15 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `font_string_motion` :281 [device,esp8266] — **calls** font_draw, isPointerInFlash · **indirect** via font_motionargs::t_func_c, font_motionargs::t_func_d, font_motionargs::t_func_x, font_motionargs::t_func_y
 - `font_width` :295 [device,esp8266] — **calls** fontReadWord, isPointerInFlash · **takes address** font_current · **called by** OledMenuCanvas::textWidth, OledMenuCanvas::textWidthBig, OledMenuCanvas::textWidthSmall, drawSplashScreen, menuAboutTitleTft, menuFontWidth, menuRenderDescription, menuTftHeader, menuTftNextWordWidth, wifiKeyboardTftTextWidth
 
-## `firmware/minespclone/fonts/font_kouzuNx6.h`
+## `firmware/minespclone/src/ui/fonts/font_kouzuNx6.h`
 
 - `font_kouzuNx6` :517 (global) [device,esp8266] — **address taken by** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, OledMenuCanvas::textWidthSmall
 
-## `firmware/minespclone/fonts/font_kouzuNx8.h`
+## `firmware/minespclone/src/ui/fonts/font_kouzuNx8.h`
 
 - `font_kouzuNx8` :724 (global) [device,esp8266] — **address taken by** OledMenuCanvas::drawTextBig, OledMenuCanvas::textWidthBig, drawSplashScreen, menuAboutTitleTft, menuTftHeader, wifiKeyboardTftText, wifiKeyboardTftTextWidth
 
-## `firmware/minespclone/generator.h`
+## `firmware/minespclone/src/world/generator.h`
 
 - `validPresetVersion` :8 — **called by** inspectSavedWorldMeta, labChunk, labScene
 - `generatorScale` :11 — **reads** cfg, generatorVersion · **called by** carveRegionalRiver, climateAt, generateSubchunk, generatorCactusLimit, generatorTreeLimit, generatorWaterLevel, terrainHeight
@@ -1429,7 +1429,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `generateSubchunk` :277 — **calls** climateAt, fieldSeed, generatorScale, generatorTreeLimit, generatorWaterLevel, hash2d, noiseCell, platformYield, shoreType, terrainCave, terrainHeight, terrainLavaChamber, terrainLavaMaterial · **reads** cfg, generatorVersion · **indirect** via generateSubchunk::get, generateSubchunk::put, terrainLavaChamber ( base_wx , base_wz , lo , hi ) · **template calls** 6 unresolved · **called by** labChunk, loadSubChunkResultImpl
 - `applyWorldPreset` :320 — **calls** validWorldHeight · **reads** cfg · **writes** cfg · **called by** applyMapPreset, labScene, maNwPreset, serviceAdmin, setDefaultConfig
 
-## `firmware/minespclone/keyboard_layout.h` · 2 `#if` ranges not taken
+## `firmware/minespclone/src/ui/keyboard_layout.h` · 2 `#if` ranges not taken
 
 - `kb::C` :26 [device,esp8266] — **called by** kb::findChar
 - `kb::readU16` :65 [device,esp8266] — **called by** kb::drawIcon
@@ -1448,7 +1448,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `kb::windowStart` :180 [device,esp8266] — **indirect** via kb::windowStart::width · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText
 - `kb::shiftIcon` :189 [device,esp8266] — **indirect** via kb::shiftIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
 
-## `firmware/minespclone/log_filter.h`
+## `firmware/minespclone/src/core/log_filter.h`
 
 - `log_enabled` :24 (global) — **read by** logAllowed, maLgEnabled, menuLogSaveOptions, mvLgEnabled · **written by** maLgEnabled, menuLogLoadOptions
 - `log_category_mask` :25 (global) — **read by** logAllowed, menuLogSaveOptions, menuLogToggleCategory, mvLcChunk, mvLcDebug, mvLcFps, mvLcOled, mvLcOther, mvLcPool, mvLcSlot · **written by** menuLogLoadOptions, menuLogToggleCategory
@@ -1458,7 +1458,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `logIsAlarm` :77 — **calls** logLower, logReadChar · **called by** logAllowed
 - `logAllowed` :99 — **calls** logCategoryOf, logIsAlarm · **reads** log_category_mask, log_enabled · **called by** MinespcloneDiag::beginBoot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::storeStage, appLoop, displayDetect, menuEraseAndRestart, menuLogAppend, menuLogCloseRecorder, menuLogStartSession, menuLogTrimTo, menuRenderDiagFinish, oledGameTimingReport, platformHeapTraceP, platformLogImpl_P, px1bench::reportRun, px1bench::start, resReport, worldPoolDiagReport, worldStallNote, worldStallReport
 
-## `firmware/minespclone/menu_console.h`
+## `firmware/minespclone/src/ui/menu_console.h`
 
 - `MenuConsole::MenuConsole` :17 [device,esp8266] — no calls or globals
 - `MenuConsole::heapBytes` :24 [device,esp8266] — **called by** memViewBuild
@@ -1487,7 +1487,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `MenuConsole::applySgr` :226 [device,esp8266] — **calls** MenuConsole::basicColor, MenuConsole::indexedColor, MenuConsole::isAlertIndex, MenuConsole::webSafeIndex · **called by** MenuConsole::parseSgr
 - `MenuConsole::parseSgr` :244 [device,esp8266] — **calls** MenuConsole::applySgr · **called by** MenuConsole::print
 
-## `firmware/minespclone/menu_database.h` · 4 `#if` ranges not taken
+## `firmware/minespclone/src/ui/menu_database.h` · 4 `#if` ranges not taken
 
 - `menuDatabaseRead` :232 [device,esp8266] — **calls** memcpy_P · **called by** menuDescriptorForId, menuTftDescriptionForId
 - `menuDatabaseReadChar` :243 [device,esp8266] — **called by** LogReader::fetch, aboutSprites::readByte, menuNameForId, menuTftDescriptionChar
@@ -1495,18 +1495,18 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `menuParamPage` :264 [device,esp8266] — **called by** menuLeavePage, menuRunDescriptorAction
 - `menuDatabaseIdValid` :266 [device,esp8266] — no calls or globals
 
-## `firmware/minespclone/menu_pages.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/ui/menu_pages.h` · 1 `#if` ranges not taken
 
 - `menuPageDefFor` :91 [device,esp8266] — **calls** displayOledOnly, memcpy_P · **called by** menuItemCountForState, menuTftItemIdForIndex
 - `menuPageItemAt` :116 [device,esp8266] — **calls** menuDatabaseReadU16 · **called by** menuTftItemIdForIndex
 
-## `firmware/minespclone/menu_tft_descriptions.h`
+## `firmware/minespclone/src/ui/menu_tft_descriptions.h`
 
 - `menuTftDescriptionForId` :348 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuAssignTftDescriptions
 - `menuDescriptorForId` :358 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuLeavePage, menuNameForId, menuRunDescriptorAction
 - `menuNameForId` :366 [device,esp8266] — **calls** menuDatabaseReadChar, menuDescriptorForId · **called by** menuLabelForRow
 
-## `firmware/minespclone/noise.h`
+## `firmware/minespclone/src/core/noise.h`
 
 - `deriveSeed` :6 — **called by** fieldSeed, maNwSeed
 - `hash2dMix` :11 — **called by** hash2d
@@ -1514,10 +1514,10 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `noiseCell` :20 — **called by** generateCacti, generateSubchunk, generateTrees, labVolumeField, noise2, noise3, resComputeColumnSummary, terrainLavaChamber
 - `noiseLerp` :21 — **called by** carveRegionalRiver, noise2, noise3, terrainHeight
 - `noiseFade` :22 — **called by** carveRegionalRiver, coastInfluence, noise2, noise3, riverAvailability, terrainHeight
-- `noise2` :23 — **calls** hash2d, noiseCell, noiseFade, noiseLerp · **takes address** noise2::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/noise.h:26:10)::operator() · **called by** beachSuitability, carveRegionalRiver, continentalness, desertSuitability, generateCacti, labMapField, moisture, noise3, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
+- `noise2` :23 — **calls** hash2d, noiseCell, noiseFade, noiseLerp · **takes address** noise2::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/core/noise.h:26:10)::operator() · **called by** beachSuitability, carveRegionalRiver, continentalness, desertSuitability, generateCacti, labMapField, moisture, noise3, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
 - `noise3` :29 — **calls** noise2, noiseCell, noiseFade, noiseLerp · **called by** labVolumeField, terrainCave
 
-## `firmware/minespclone/oled_2bit_core.h`
+## `firmware/minespclone/src/oled/oled_2bit_core.h`
 
 - `oled2::copyP` :44 [device,esp8266] — **called by** oled2::FlashText::FlashText, oled2::appendP, oled2::demoInput, oled2::drawPrompt, oled2::planeTimeText, oled2::rowText, oled2::transportName, oled2::transportTag
 - `oled2::appendP` :51 [device,esp8266] — **calls** oled2::copyP · **called by** oled2::rowText
@@ -1545,7 +1545,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::u4` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
 - `oled2::u5` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
 - `oled2::u6` :135 (global) [device,esp8266] — **read by** oled2::expandByte · **written by** oled2::tablesInit
-- `oled2::tablesInit` :137 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::reset · **writes** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **takes address** oled2::tablesInit::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/oled_2bit_core.h:139:15)::operator() · **called by** oled2::sessionStart
+- `oled2::tablesInit` :137 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::reset · **writes** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **takes address** oled2::tablesInit::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/oled/oled_2bit_core.h:139:15)::operator() · **called by** oled2::sessionStart
 - `oled2::expandByte` :149 [device,esp8266] — **reads** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **called by** oled2::PlaneStream::next
 - `oled2::buildCommands` :154 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams, oled2::sendSetup
 - `oled2::buildHead` :167 [device,esp8266] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
@@ -1647,9 +1647,9 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::rowText` :1037 [device,esp8266] — **calls** 27: oled2::adjSigned, oled2::appendP, oled2::baseStartLine, oled2::copyP, oled2::hzShort, oled2::i2cClockHz, oled2::muxHighCmd, oled2::muxHighMin, oled2::muxHighMixed, oled2::muxHighOf, oled2::muxLowUsed, oled2::planeOffset, oled2::planeStartLine, oled2::planeTimeOwn, oled2::planeTimeText, oled2::refreshEstimateHz, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::showMaskFor, oled2::spiClockHz, oled2::startLineWaitUs, oled2::transportAsync, oled2::transportForFamily, ... (query for all) · **called by** menuBuildItems, menuO2SettingRow, oled2::demoDrawInto, oled2::demoInput, oled2::labLogRow
 - `oled2::rowRepeats` :1156 [device,esp8266] — **calls** oled2::rowPage, oled2::rowPageItem · **called by** menuCursorRepeats, oled2::demoInput
 - `oled2::contrastStep` :1161 [device,esp8266] — **called by** oled2::rowAdjust
-- `oled2::rowAdjust` :1162 [device,esp8266] — **calls** oled2::Settings::operator=, oled2::contrastStep, oled2::i2cClockHz, oled2::i2cClockTop, oled2::muxHoldStep, oled2::planeTimeStep, oled2::planeTimeStepOf, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::settingsDefault, oled2::showMaskFor, oled2::spiClockIndexFor, oled2::transportAsync, oled2::transportForFamily, oled2::transportSpi · **reads** oled2::fast_family · **takes address** oled2::Settings::operator=, oled2::rowAdjust::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/oled_2bit_core.h:1164:15)::operator() · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::rowAdjust` :1162 [device,esp8266] — **calls** oled2::Settings::operator=, oled2::contrastStep, oled2::i2cClockHz, oled2::i2cClockTop, oled2::muxHoldStep, oled2::planeTimeStep, oled2::planeTimeStepOf, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::settingsDefault, oled2::showMaskFor, oled2::spiClockIndexFor, oled2::transportAsync, oled2::transportForFamily, oled2::transportSpi · **reads** oled2::fast_family · **takes address** oled2::Settings::operator=, oled2::rowAdjust::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/oled/oled_2bit_core.h:1164:15)::operator() · **called by** menuO2SettingRow, oled2::demoInput
 
-## `firmware/minespclone/oled_2bit_i2s.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/oled/oled_2bit_i2s.h` · 1 `#if` ranges not taken
 
 - `oled2::i2s::SlotMap::setDefault` :50 [device,esp8266] — **called by** oled2::i2sOpen
 - `oled2::i2s::halfCode` :53 [device,esp8266] — **called by** oled2::i2s::Transcoder::emit
@@ -1669,16 +1669,16 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::i2s::dividersFor` :166 [device,esp8266] — **calls** oled2::i2s::Dividers::Dividers · **called by** oled2::i2sOpen
 - `oled2::i2s::idleFramesFor` :179 [device,esp8266] — **called by** oled2::i2sOpen
 
-## `firmware/minespclone/physics.h`
+## `firmware/minespclone/src/world/physics.h`
 
-- `engineStepPhysics` :3 — **calls** cloudDriftStep, cosf, floorf, hypotf, shiftWorldRing, sinf, sqrtf, tanf, traceCrosshairRay, update3DChunkStreamingTick, worldGetVoxel, worldSetVoxel, worldShiftLineHi, worldShiftLineLo · **reads** active_world_d, active_world_w, player, stream_budget_index, stream_steps_per_tick, vertical_sweep · **writes** player · **takes address** engineStepPhysics::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/physics.h:23:19)::operator(), player · **called by** labStepAnalog, updatePlayer
+- `engineStepPhysics` :3 — **calls** cloudDriftStep, cosf, floorf, hypotf, shiftWorldRing, sinf, sqrtf, tanf, traceCrosshairRay, update3DChunkStreamingTick, worldGetVoxel, worldSetVoxel, worldShiftLineHi, worldShiftLineLo · **reads** active_world_d, active_world_w, player, stream_budget_index, stream_steps_per_tick, vertical_sweep · **writes** player · **takes address** engineStepPhysics::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/world/physics.h:23:19)::operator(), player · **called by** labStepAnalog, updatePlayer
 
-## `firmware/minespclone/platform_flash.h`
+## `firmware/minespclone/src/core/platform_flash.h`
 
 - `platformStrcmpP` :34 — **calls** strcmp, strcmp_P · **called by** MscRouteTable::find
 - `platformFlashCopy` :36 — **calls** strncpy, strncpy_P · **called by** 67: FilesUpload::fail, MemRowList::next, MinespcloneDiag::stageName, MinespcloneDiag::storageContextName, MinespcloneDiag::storageOperationName, deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, drawSplashScreen, filesServiceOps, logconv::dropTmp, logconv::tmpPath, memViewBuild, memViewDrawMenuTft, memViewPrintPage, memViewTitle, menuBuildItems, menuLogRenderSavedFile, menuLogStartSession, menuRenderDiagFinish, menuResFeatureVal, menuTitleForState, mlEraseConfirm, ... (query for all)
 
-## `firmware/minespclone/px1.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/log/px1.h` · 1 `#if` ranges not taken
 
 - `px1::windowLog2` :51 [device,esp8266] — **called by** px1::fileHeader
 - `px1::fileHeader` :53 [device,esp8266] — **calls** px1::windowLog2 · **called by** logconv::openNext, menuLogStartSession, px1bench::openRun
@@ -1708,7 +1708,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `px1::EncoderCore::setFor` :203 [device,esp8266] — **called by** px1::EncoderCore::findMatch, px1::EncoderCore::insertUpTo
 - `px1::EncoderCore::insertUpTo` :207 [device,esp8266] — **calls** px1::EncoderCore::setFor · **called by** px1::EncoderCore::encodeBlock
 - `px1::EncoderCore::lenAt` :217 [device,esp8266] — **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::findMatch
-- `px1::EncoderCore::scanWords` :224 [device,esp8266] — **calls** __builtin_assume_aligned · **takes address** px1::EncoderCore::scanWords::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/px1.h:231:18)::operator() · **called by** px1::EncoderCore::findMatch
+- `px1::EncoderCore::scanWords` :224 [device,esp8266] — **calls** __builtin_assume_aligned · **takes address** px1::EncoderCore::scanWords::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/log/px1.h:231:18)::operator() · **called by** px1::EncoderCore::findMatch
 - `px1::EncoderCore::findMatch` :255 [device,esp8266] — **calls** px1::EncoderCore::lenAt, px1::EncoderCore::scanWords, px1::EncoderCore::setFor · **called by** px1::EncoderCore::encodeBlock
 - `px1::EncoderCore::shortOk` :280 [device,esp8266] — **calls** px1::Layout::shortMaxDist, px1::Layout::shortMaxLen · **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::lzCost
 - `px1::EncoderCore::longCost` :282 [device,esp8266] — **calls** px1::countBits, px1::vlqGroups · **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::lzCost
@@ -1730,7 +1730,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `px1::Decoder::startOp` :475 [device,esp8266] — **calls** px1::Decoder::bits, px1::Decoder::readCount, px1::Decoder::readVlq, px1::Decoder::startLz, px1::PairList::d, px1::PairList::l · **called by** px1::Decoder::get
 - `px1::Decoder::get` :509 [device,esp8266] — **calls** px1::Decoder::bits, px1::Decoder::emit, px1::Decoder::nextBlock, px1::Decoder::startOp · **called by** LogReader::fetch, filesUploadBlock
 
-## `firmware/minespclone/region.h`
+## `firmware/minespclone/src/world/region.h`
 
 - `regionstore::key` :8 — **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave
 - `regionstore::regionCoord` :9 — **called by** regionstore::path, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
@@ -1795,7 +1795,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `regionstore::compactOneRegion` :433 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, platformYield, regionstore::compact, snprintf, snprintf_P · **reads** ESP · **indirect** via regionstore::compactOneRegion::progress · **called by** regionstore::compactWorld
 - `regionstore::compactWorld` :447 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, free, malloc, platformFreeHeap, platformVisitRegionFiles, regionstore::compactOneRegion, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, regionstore::parseRegionPath, regionstore::sortDirtyRegionRefs · **reads** ESP, regionstore::lastCompactDeferred · **takes address** regionstore::collectDirtyRegionVisitor · **indirect** via regionstore::compactWorld::shouldStop · **called by** saveFullWorldStateToFlashImpl
 
-## `firmware/minespclone/region_segment.h`
+## `firmware/minespclone/src/world/region_segment.h`
 
 - `regionstore::segment::crc` :8 — **called by** regionstore::segment::checkpoint, regionstore::segment::writeCheckpoint
 - `regionstore::segment::magicPrefix` :13 — **calls** memcmp · **called by** regionstore::indexDirty, regionstore::segment::checkpoint
@@ -1812,7 +1812,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `regionstore::segment::prepareAppend` :147 [device,esp8266] — **calls** platformFileWrite, regionstore::RegionScratchLock::RegionScratchLock, regionstore::segment::makePayload, regionstore::segment::writeCheckpoint · **reads** regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **called by** regionstore::append
 - `regionstore::segment::prepareAppend` :147 [lab] — **calls** memset, platformFileWrite, regionstore::RegionScratchLock::RegionScratchLock, regionstore::segment::makePayload, regionstore::segment::writeCheckpoint · **reads** regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **called by** regionstore::append
 
-## `firmware/minespclone/render_output.h`
+## `firmware/minespclone/src/render/render_output.h`
 
 - `outputModeFromV1` :41 — **called by** loadConfig
 - `render_style` :43 (global) — **read by** applyOutputMode, cloudsActive, deviceRenderViewport, edgeDiffers, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderSky, renderStripsSpecialized, renderStyleHit, sweepColumn, sweepShadePal, traceRaySpecialized · **written by** applyOutputMode, edgeBegin
@@ -1848,7 +1848,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `edgePixel` :217 — **calls** edgeDiffers · **reads** edge_have_prev, edge_key, style_hit_dist, style_hit_key · **writes** edge_dist, edge_key · **called by** renderStripsSpecialized
 - `edgeSkyRow` :226 — **writes** edge_dist, edge_have_prev, edge_key · **called by** renderStripsSpecialized
 
-## `firmware/minespclone/renderer.h` · 27 `#if` ranges not taken
+## `firmware/minespclone/src/render/renderer.h` · 27 `#if` ranges not taken
 
 - `render_prof` :9 (global) [device,esp8266] — **read by** oledGameTimingReport, oledGameplayPixels, renderVerticalSweep, sweepColumn · **written by** oledGameplayPixels, renderVerticalSweep, sweepColumn
 - `AtlasByteRow::operator[]` :21 — no calls or globals
@@ -2008,7 +2008,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `renderPlaneSweepAoS` :2161 — **calls** 45: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkNonempty, chunkSlot, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacityAoS, plane_lanesAoS, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **template calls** 33 unresolved · **called by** engineRenderViewport
 - `engineRenderViewport` :2523 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, cosf, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, sinf, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, player, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
 
-## `firmware/minespclone/renderer_hsweep.h`
+## `firmware/minespclone/src/render/renderer_hsweep.h`
 
 - `hsweepAdvance` :10 — **called by** renderHorizontalSweep
 - `hsweepRunCount` :20 — **called by** renderHorizontalSweep
@@ -2030,9 +2030,9 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `hsTileIndex` :163 — **called by** hsReuseEdge
 - `hsEdgeIdentity` :167 — **calls** chunkBinaryTag, chunkInline, chunkNonempty, chunkSlot, resColumnUnknown · **reads** active_sub_y · **called by** hsReuseEdge
 - `hsReuseEdge` :176 — **calls** chunkSlot, chunkYMask, getRingColumn, hsBuildTile, hsEdgeIdentity, hsTileIndex, resTouchSlot · **reads** hsCanonicalSeen, hsEdgeTiles, hsEdgeVictim, hsTouchedSlots · **writes** hsCanonicalSeen, hsEdgeVictim, hsHistoryUsed, hsTouchedSlots · **called by** renderHorizontalSweep
-- `renderHorizontalSweep` :219 — **calls** 28: HSTile::HSTile, __builtin_clz, __builtin_ctz, __builtin_popcount, abs, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, glassFaceHidden, hsBuildTile, hsColMask, hsReuseEdge, hsRowMask, hsweepAdvance, hsweepRunCount, labCount, labNativeHit, platformYield, renderPixels, renderPixelsClose, renderRowStart, renderSky, resAddHoles, ... (query for all) · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, hsHostCacheMode, hsRowTiles, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, plane_lane_capacityAoS, plane_lanesAoS, prof, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, sweep_diagnostics, sweep_stats, unknown_fog · **writes** bench_render_failed, prof, strip_buf, sweep_stats · **takes address** renderHorizontalSweep::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/renderer_hsweep.h:234:14)::operator() · **called by** engineRenderViewport
+- `renderHorizontalSweep` :219 — **calls** 28: HSTile::HSTile, __builtin_clz, __builtin_ctz, __builtin_popcount, abs, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, glassFaceHidden, hsBuildTile, hsColMask, hsReuseEdge, hsRowMask, hsweepAdvance, hsweepRunCount, labCount, labNativeHit, platformYield, renderPixels, renderPixelsClose, renderRowStart, renderSky, resAddHoles, ... (query for all) · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, hsHostCacheMode, hsRowTiles, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, plane_lane_capacityAoS, plane_lanesAoS, prof, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, sweep_diagnostics, sweep_stats, unknown_fog · **writes** bench_render_failed, prof, strip_buf, sweep_stats · **takes address** renderHorizontalSweep::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/render/renderer_hsweep.h:234:14)::operator() · **called by** engineRenderViewport
 
-## `firmware/minespclone/residency.h` · 4 `#if` ranges not taken
+## `firmware/minespclone/src/world/residency.h` · 4 `#if` ranges not taken
 
 - `res_metrics` :41 (global) — **read by** memViewBuild, resAddHoles, resFrameEnd, resNoteHole, resNoteShift, resReport, resReset, resShiftEdgeMissing, resStreamTickEnd · **written by** resAddHoles, resFrameBegin, resNoteHole, resReset
 - `res_touched` :43 (global) — **read by** memViewBuild, resFrameBegin, resFrameEnd, resReset, resTouchSlot, resTouchedCount · **written by** resTouchSlot
@@ -2104,14 +2104,14 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `resSummaryShift` :489 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
 - `resPredictEmpty` :503 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
 
-## `firmware/minespclone/route_table.h`
+## `firmware/minespclone/src/net/route_table.h`
 
 - `MscRouteTable::add` :26 [device,esp8266] — **called by** mscRoute
 - `MscRouteTable::find` :33 [device,esp8266] — **calls** platformStrcmpP · **called by** MscRouter::canHandle, MscRouter::handleRequest
 - `msc_routes` :46 (global) [device,esp8266] — **read by** MscRouter::canHandle, MscRouter::handleRequest, mscRoute
 - `mscRoute` :47 [device,esp8266] — **calls** MscRouteTable::add · **reads** msc_routes · **called by** adminRoutes, fileRoutes, initWifiAndWebSocket
 
-## `firmware/minespclone/save_map.h`
+## `firmware/minespclone/src/world/save_map.h`
 
 - `saveMapCeilDiv` :25 [lab] — **called by** saveMapLayout
 - `saveMapCeilDiv` :25 [device,esp8266] — **called by** saveMapLayout
@@ -2123,7 +2123,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `saveMapChunkColumnRect` :97 — **called by** saveMapPaintChunkColumn, saveProgressPaintChunkColumn
 - `saveMapPaintChunkColumn` :117 — **calls** saveMapChunkColumnRect, saveMapSet · **indirect** via saveMapChunkColumnRect ( m , gx , gz )
 
-## `firmware/minespclone/server.h` · 4 `#if` ranges not taken
+## `firmware/minespclone/src/net/server.h` · 4 `#if` ranges not taken
 
 - `DEFAULT_STA_SSID` :21 (global) [device,esp8266] — unused here
 - `DEFAULT_STA_PASS` :22 (global) [device,esp8266] — unused here
@@ -2153,17 +2153,17 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `adminAuth` :704 [device,esp8266] — **calls** AsyncWebServerRequest::authenticate, AsyncWebServerRequest::requestAuthentication · **called by** adminRoutes, fileRoutes, filesApiLogFlush, filesApiOpStatus, filesApiUpload, filesGate, filesUploadBody, initWifiAndWebSocket
 - `adminNumber` :706 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
 - `adminSeed` :707 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
-- `adminRoutes` :711 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasHeader, AsyncWebServerRequest::hasParam, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, Param::value, String::String, String::c_str, String::length, String::operator==, adminAuth, adminNumber, adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/server.h:712:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/server.h:713:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/server.h:724:2)::operator void (*)(AsyncWebServerRequest *), adminSeed, mscRoute, queueAdmin · **reads** adminStatus · **takes address** String::operator== · **called by** initWifiAndWebSocket
+- `adminRoutes` :711 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasHeader, AsyncWebServerRequest::hasParam, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, Param::value, String::String, String::c_str, String::length, String::operator==, adminAuth, adminNumber, adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/server.h:712:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/server.h:713:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/server.h:724:2)::operator void (*)(AsyncWebServerRequest *), adminSeed, mscRoute, queueAdmin · **reads** adminStatus · **takes address** String::operator== · **called by** initWifiAndWebSocket
 - `MscRouter::canHandle` :729 [device,esp8266] — **calls** AsyncWebServerRequest::method, AsyncWebServerRequest::url, MscRouteTable::find, String::c_str, netPortalForeignHost · **reads** msc_routes
 - `MscRouter::handleRequest` :732 [device,esp8266] — **calls** AsyncWebServerRequest::method, AsyncWebServerRequest::send, AsyncWebServerRequest::url, MscRouteTable::find, String::c_str, netPortalForeignHost, netPortalLanding · **reads** msc_routes · **indirect** via MscRouter::handleRequest::fn
 - `MscRouter::isRequestHandlerTrivial` :737 [device,esp8266] — no calls or globals
 - `MscRouter::handleBody` :739 [device,esp8266] — **calls** AsyncWebServerRequest::url, String::c_str, filesUploadBody
 - `msc_router` :743 (global) [device,esp8266] — **address taken by** initWifiAndWebSocket
 - `onAsyncWsEvent` :745 [device,esp8266] — **calls** AsyncWebSocket::count, AsyncWebSocketClient::text, BenchCamera::operator=, BenchRequest::operator=, String::String, deviceBenchWidthAllowed, deviceRendererAllowed, millis, queueAdmin, validPlaneWidth · **reads** bench_hold, bench_request, camera_hold, camera_request, requested_stats_toggle, ws_ctrl · **writes** bench_cancel, bench_requested, camera_command, menu_dirty, player, requested_renderer, requested_stats_toggle, requested_sweep_width, ws_ctrl · **takes address** BenchCamera::operator=, BenchRequest::operator=
-- `initWifiAndWebSocket` :858 [device,esp8266] — **calls** AsyncWebServer::addHandler, AsyncWebServer::begin, AsyncWebServerRequest::send_P, AsyncWebSocket::onEvent, AsyncWebSocket::setAuthentication, MinespcloneDiag::setStage, adminAuth, adminRoutes, applyWifiConfig, fileRoutes, initWifiAndWebSocket::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/server.h:872:3)::operator void (*)(AsyncWebServerRequest *), initWifiAndWebSocket::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/server.h:877:3)::operator void (*)(AsyncWebServerRequest *), mscRoute, platformHeapTraceP · **reads** http_server, ws_server · **takes address** msc_router, onAsyncWsEvent, ws_server · **called by** appSetup
+- `initWifiAndWebSocket` :858 [device,esp8266] — **calls** AsyncWebServer::addHandler, AsyncWebServer::begin, AsyncWebServerRequest::send_P, AsyncWebSocket::onEvent, AsyncWebSocket::setAuthentication, MinespcloneDiag::setStage, adminAuth, adminRoutes, applyWifiConfig, fileRoutes, initWifiAndWebSocket::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/server.h:872:3)::operator void (*)(AsyncWebServerRequest *), initWifiAndWebSocket::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/net/server.h:877:3)::operator void (*)(AsyncWebServerRequest *), mscRoute, platformHeapTraceP · **reads** http_server, ws_server · **takes address** msc_router, onAsyncWsEvent, ws_server · **called by** appSetup
 - `broadcastTelemetry` :889 [device,esp8266] — **calls** AsyncWebSocket::availableForWriteAll, AsyncWebSocket::textAll, MockEsp::getFreeHeap, NosdkESP::getFreeHeap, getBlockName, millis, poolFreeCount, regionstore::cacheBytes, snprintf_P · **reads** ESP, active_pool_slots, plane_width, player, regionstore::cacheStats, renderer_mode, stream_offset_x, stream_offset_z, sweep_diagnostics, sweep_stats, ws_ctrl, ws_server · **called by** appLoop
 
-## `firmware/minespclone/storage.h` · 3 `#if` ranges not taken
+## `firmware/minespclone/src/world/storage.h` · 3 `#if` ranges not taken
 
 - `getMetaFilePath` :17 — **calls** snprintf, snprintf_P · **called by** finishTallMetaRecovery, readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, writeSavedWorldMetaAtomic
 - `refreshSavedWorldFlag` :21 — **calls** getMetaFilePath, platformExists · **reads** cfg, fs_ready · **writes** saved_world_exists · **called by** appSetup, maNwHeight, maPlaySlot, menuEnterPage, menuLogSelectionHint, startWorldFromMenu
@@ -2209,7 +2209,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `finishTallMetaRecovery` :831 — **calls** getMetaFilePath, inspectSavedWorldMeta, platformExists, platformRename, readSavedWorldMetaCandidate, snprintf, snprintf_P · **reads** cfg · **called by** continueSavedWorld
 - `readStoredSubchunk` :844 — **calls** regionstore::key, regionstore::path, regionstore::scanDetailed · **reads** active_sub_y, cfg, stream_offset_x, stream_offset_z · **called by** loadSubChunkResultImpl
 
-## `firmware/minespclone/surface_pool.h`
+## `firmware/minespclone/src/world/surface_pool.h`
 
 - `SurfacePoolChoice::SurfacePoolChoice` :7 — **called by** chunkChooseHalf, chunkReplaceRecord, chunkTakeRecord, surfacePoolChoose
 - `surfacePoolCount` :10 — **called by** surfacePoolVoxel, worldPrintChunksStatus
@@ -2219,12 +2219,12 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `surfacePoolChoose` :51 — **calls** SurfacePoolChoice::SurfacePoolChoice, SurfacePoolChoice::operator=, rawVoxelAt · **takes address** SurfacePoolChoice::operator= · **called by** chunkChooseHalf
 - `surfacePoolStore` :78 — **calls** __builtin_clz, memset, rawVoxelAt, surfacePoolDefault · **called by** chunkWriteBinary
 
-## `firmware/minespclone/text_copy.h`
+## `firmware/minespclone/src/core/text_copy.h`
 
 - `textCopy` :9 — **called by** MinespcloneDiag::beginBoot, applyWifiConfig, regionstore::nearestDirtyVisitor, textAppend
 - `textAppend` :17 — **calls** textCopy · **called by** deviceOledScreens::renderScan
 
-## `firmware/minespclone/types.h` · 4 `#if` ranges not taken
+## `firmware/minespclone/src/core/types.h` · 4 `#if` ranges not taken
 
 - `decodeDeviceConfig` :47 — **called by** loadConfig
 - `encodeDeviceConfig` :56 — **calls** DeviceConfigV1::DeviceConfigV1 · **called by** loadConfig, saveConfig
@@ -2246,7 +2246,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `chunkSetSubChunkResidency` :251 — **calls** chunkBank, chunkLocal · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
 - `chunkSubChunkIsResident` :259 — **calls** chunkSubChunkResidency · **called by** worldPreloadSpawnArea, worldSetVoxel, worldSubChunkIsKnown
 
-## `firmware/minespclone/usb_host.h` · 1 `#if` ranges not taken
+## `firmware/minespclone/src/usb/usb_host.h` · 1 `#if` ranges not taken
 
 - `usbhost::mem` :39 (global) [device,esp8266] — **read by** memViewBuild, usbhost::begin, usbhost::capture, usbhost::end, usbhost::logEvent, usbhost::service, usbhost::state, usbhost::takeMouse, usbhost::takePresses, usbhost::tick · **written by** usbhost::begin, usbhost::end, usbhost::takeMouse, usbhost::takePresses
 - `usbhost::active` :40 (global) [device,esp8266] — **read by** usbhost::begin, usbhost::end, usbhost::keys, usbhost::service, usbhost::state · **written by** usbhost::begin, usbhost::end
@@ -2277,7 +2277,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `usbhost::takeMouse` :227 [device,esp8266] — **reads** usbhost::mem · **writes** usbhost::mem · **called by** updateMenuInput, updatePlayer
 - `usbhost::state` :232 [device,esp8266] — **calls** usbls::Host::kindMask, usbls::Host::running · **reads** usbhost::active, usbhost::mem · **called by** mvExUsbHost
 
-## `firmware/minespclone/usb_ls.h`
+## `firmware/minespclone/src/usb/usb_ls.h`
 
 - `usbls::crc5` :29 [device,esp8266] — **called by** usbls::txToken
 - `usbls::crc16` :39 [device,esp8266] — **called by** usbls::decode, usbls::txData
@@ -2318,7 +2318,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `usbls::Host::advanceProto` :401 [device,esp8266] — **calls** usbls::Host::ctrlBegin, usbls::Host::nextProtoIface · **called by** usbls::Host::onResult
 - `usbls::Host::kindMask` :409 [device,esp8266] — **called by** usbhost::logEvent, usbhost::state
 
-## `firmware/minespclone/view_distance.h`
+## `firmware/minespclone/src/core/view_distance.h`
 
 - `viewPresetName` :29 — **called by** menuViewHint, viewLogWorldAllocation
 - `viewNamedValues` :39 — **called by** viewDeviceResolution, viewFreshSelection, viewResolve
@@ -2327,7 +2327,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `viewSelect` :71 — **calls** ViewValues::operator= · **takes address** ViewValues::operator= · **called by** maView
 - `viewNextSteps` :79 — **called by** maRnSteps
 
-## `firmware/minespclone/world.h` · 35 `#if` ranges not taken
+## `firmware/minespclone/src/world/world.h` · 35 `#if` ranges not taken
 
 - `active_pool_slots` :29 (global) — **read by** 32: broadcastTelemetry, chunkReleaseRecord, evictFarthestSubChunk, evictForLoad, labChunkInspect, labLimitInfo, labLimits, memViewBuild, oled2::gameWorldBegin, poolHalfFree, poolHalfRelease, poolHalfTake, poolRelease, poolReleaseSub, poolResetFree, poolSplitSlots, poolTake, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resetPoolAndGrid, startWorldFromMenu, streamOrderPrepare, unloadSubChunk, ... (query for all) · **written by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed, worldRegrowPoolForSpawn
 - `active_cols_xz` :30 (global) — **read by** 42: PlaneScopedCarry::chunkIndex, chunkFailByte, chunkVictimExpire, continueSavedWorld, evictFarthestSubChunk, evictForLoad, getRingColumn, handleCameraCommand, labChunkInspect, labChunkVoxels, labLimitInfo, labLimits, memViewBuild, rebuildRenderYBounds, resCell, resFirstUnknownAt, resNoteEvicted, resNoteFirstUnknown, resShiftEdgeMissing, resSummary, resSummaryCount, resSummaryKeyAt, resSummaryShift, resSummaryStep, ... (query for all) · **written by** resetPoolAndGrid

@@ -32,7 +32,7 @@
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #endif
 #define MINESPCLONE_FONT_ASSETS_MINIMAL 1
-#include "fonts.h"
+#include "../ui/fonts.h"
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif

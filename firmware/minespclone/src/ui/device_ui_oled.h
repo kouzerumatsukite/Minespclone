@@ -508,4 +508,4 @@ static void renderOledWorld(float fps) {
   prev_total_us = platformMicros() - frame_start_us;
 }
 
-#include "device_oled_2bit_impl.h"   // V63dz: 2-bit sessions (needs the canvas and oledMenuReattach above)
+#include "../oled/device_oled_2bit_impl.h"   // V63dz: 2-bit sessions (needs the canvas and oledMenuReattach above)

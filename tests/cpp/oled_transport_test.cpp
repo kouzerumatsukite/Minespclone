@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../firmware/minespclone/device_oled_menu.h"
+#include "../../firmware/minespclone/src/oled/device_oled_menu.h"
 
 int main() {
   uint8_t panelFramebuffer[OLED_MENU_FB_SIZE] = {};

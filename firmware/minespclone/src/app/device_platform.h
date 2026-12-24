@@ -2,7 +2,7 @@
 // Arduino display and filesystem platform adapter.
 // V63bs: the display is chosen at boot (display_mode.h). MINESPCLONE_SSD1306_MENU now only says whether SSD1306
 // support is compiled in (default 1); MINESPCLONE_DISPLAY / the old MENU_ONLY flag can force a mode.
-#include "display_mode.h"
+#include "../render/display_mode.h"
 #ifndef MINESPCLONE_SSD1306_MENU
 #define MINESPCLONE_SSD1306_MENU 1
 #endif
@@ -339,7 +339,7 @@ static inline int platformOledDirectProbe() {
 }
 
 // V63el: clean controller state on every init; the command list lives in ssd1306_clean.h (shared with oled2).
-#include "ssd1306_clean.h"
+#include "../oled/ssd1306_clean.h"
 static inline void platformSsd1306Clean() {
   uint8_t c[sizeof(SSD1306_CLEAN_CMDS)];
   memcpy_P(c, SSD1306_CLEAN_CMDS, sizeof c);

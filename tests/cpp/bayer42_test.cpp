@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstdint>
 static inline uint8_t platformReadByte(const uint8_t* p) { return *p; }   // device_platform.h's, host side
-#include "../../firmware/minespclone/device_oled_screens.h"
+#include "../../firmware/minespclone/src/oled/device_oled_screens.h"
 
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { ++fails; std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); } } while (0)

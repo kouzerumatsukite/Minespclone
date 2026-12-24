@@ -94,7 +94,7 @@ class PagesBundleTest(unittest.TestCase):
                 bundles.VERSION_H: '#define MINESPCLONE_VERSION "V64be"\n',
                 "web/renderlab.html": "hello",
                 "web/sim_main.cpp": "sim",
-                "firmware/minespclone/engine.h": "shared",
+                "firmware/minespclone/src/core/engine.h": "shared",
                 "platforms/nosdk32/source.c": "native",
             }
             for name, value in fixture.items():
@@ -120,6 +120,6 @@ class PagesBundleTest(unittest.TestCase):
             (repo / "web/sim_main.cpp").write_text("changed simulator")
             sim = keys()
             self.assertEqual({k for k in variant if variant[k] != sim[k]}, {"sim-wasm", "sim-nosdk-wasm"})
-            (repo / "firmware/minespclone/engine.h").write_text("changed shared engine")
+            (repo / "firmware/minespclone/src/core/engine.h").write_text("changed shared engine")
             changed = keys()
             self.assertTrue(all(changed[k] != sim[k] for k in sim))

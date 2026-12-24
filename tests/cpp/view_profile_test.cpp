@@ -1,4 +1,4 @@
-#include "../../firmware/minespclone/view_distance.h"
+#include "../../firmware/minespclone/src/core/view_distance.h"
 #include <cassert>
 #include <cstdio>
 

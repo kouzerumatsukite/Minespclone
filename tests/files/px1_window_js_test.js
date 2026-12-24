@@ -2,7 +2,7 @@
 // tests/cpp/px1_codec_test.cpp; V63do: both op layouts), and refuses an unsupported window and a version 2 stream.
 //   node tests/files/px1_window_js_test.js px1 txt
 const fs = require('fs'), vm = require('vm'), path = require('path');
-const hdr = fs.readFileSync(path.join(__dirname, '../../firmware/minespclone/device_files.h'), 'utf8');
+const hdr = fs.readFileSync(path.join(__dirname, '../../firmware/minespclone/src/net/device_files.h'), 'utf8');
 const html = /R"FILES\(([\s\S]*)\)FILES";/.exec(hdr)[1], script = /<script>([\s\S]*)<\/script>/.exec(html)[1];
 const a = script.indexOf('const PX1_MAGIC'), b = script.indexOf('function px1Encode');
 const ctx = {}; vm.createContext(ctx); vm.runInContext(script.slice(a, b) + ';this.D=px1Decode;this.C=PX1Dec', ctx);

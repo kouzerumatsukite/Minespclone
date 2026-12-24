@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** Phases 0, 1 and 2 merged (V64az, V64ba, V64bi). Phase 3 is next. The layout inventory below describes the original V64am plan.
+**Status:** Phases 0, 1 and 2 merged (V64az, V64ba, V64bi). Phase 3 is in review. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -248,7 +248,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | 0 Safety net | Merged in V64az. | [#75](https://github.com/kouzerumatsukite/Minespclone/pull/75) |
 | 1 One entry header | Merged in V64ba. Desktop keeps its own loop driver. | [#76](https://github.com/kouzerumatsukite/Minespclone/pull/76) |
 | 2 Repo root and committed output | Merged in V64bi. Assets kept as owner photos. Windows executables come from the `minespclone-desktop-windows` Actions artifact. | [#87](https://github.com/kouzerumatsukite/Minespclone/pull/87) |
-| 3 Firmware folders | not started | |
+| 3 Firmware folders | In review: pure move, nosdk8266 sections identical to the base build. `surface_pool.h` is in `world/`; `view_distance.h` and `iram_tiers.h` in `core/`; `iram_tier*.ld` stay in `firmware/minespclone/`. | this PR |
 | 4 Header splits | not started | |
 | 5 Globals | not started | |
 | 6 Version-tag comments | not started | |

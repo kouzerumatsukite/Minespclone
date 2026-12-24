@@ -4,7 +4,7 @@
 #define MINESPCLONE_VERSION "VTEST"
 #define ARDUINO_ARCH_ESP8266 1
 #include "mock/Arduino.h"
-#include "../../firmware/minespclone/minespclone_app.h"
+#include "../../firmware/minespclone/src/minespclone_app.h"
 
 // ---------------------------------------------------------------------------------------------
 // Characterization test for the TFT menu: records what the CURRENT hard-coded menu code does, so a

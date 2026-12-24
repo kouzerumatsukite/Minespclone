@@ -1,4 +1,4 @@
-// V64ab: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/oled_2bit_i2s.h).
+// V64ab: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/src/oled/oled_2bit_i2s.h).
 // The phase stream (oled_2bit_core.h) is transcoded into 32-bit I2S words and the words are played out the way the
 // pins show them (V64ah: espemu's hwtest11 I2S model and a logic capture of a real board agree): each word sends bits
 // 31..16 while WS is high, then bits 15..0 while WS is low, most significant bit first, with WS leading the data by
@@ -10,8 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "../../firmware/minespclone/oled_2bit_core.h"
-#include "../../firmware/minespclone/oled_2bit_i2s.h"
+#include "../../firmware/minespclone/src/oled/oled_2bit_core.h"
+#include "../../firmware/minespclone/src/oled/oled_2bit_i2s.h"
 using namespace std;
 using namespace oled2; using oled2::i2s::SlotMap;
 static int fails = 0;

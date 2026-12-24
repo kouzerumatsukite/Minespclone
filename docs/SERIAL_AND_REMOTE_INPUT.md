@@ -1,6 +1,6 @@
 # Serial & Remote Control Input Protocol
 
-Minespclone accepts live control over **UART0 Serial (`115200` baud, 8N1)**, **Wi-Fi WebSocket (`/ws`)**, and **USB Low-Speed HID Host** (`firmware/minespclone/usb_ls.h`). The standalone browser controller in `web/remote.html` speaks both WebSocket and Web Serial using the same control model.
+Minespclone accepts live control over **UART0 Serial (`115200` baud, 8N1)**, **Wi-Fi WebSocket (`/ws`)**, and **USB Low-Speed HID Host** (`firmware/minespclone/src/usb/usb_ls.h`). The standalone browser controller in `web/remote.html` speaks both WebSocket and Web Serial using the same control model.
 
 ---
 
@@ -25,14 +25,14 @@ Minespclone accepts live control over **UART0 Serial (`115200` baud, 8N1)**, **W
 
 Open any serial terminal (Arduino Serial Monitor, PuTTY, `screen`, `minicom`, or `web/flasher.html` / `web/remote.html`) at **`115200` baud**.
 
-### Menus (`firmware/minespclone/device_ui.h`)
+### Menus (`firmware/minespclone/src/ui/device_ui.h`)
 - **Navigate up / down:** `w` / `s`, `i` / `k`, or ANSI arrow keys `↑` (`\x1b[A` / `\x1bOA`) / `↓` (`\x1b[B` / `\x1bOB`).
 - **Adjust left / right:** `a` / `d`, `j` / `l`, or ANSI arrow keys `←` (`\x1b[D` / `\x1bOD`) / `→` (`\x1b[C` / `\x1bOC`).
 - **Select / confirm:** `Space`, `Enter` (`\r` or `\n`), or `e`.
 - **Return to Main Menu:** `m`.
 - **Wi-Fi credentials (line commands):** Send `SSID=<network>` or `PASS=<password>` followed by newline to save STA credentials to EEPROM and re-apply Wi-Fi config.
 
-### Gameplay (`firmware/minespclone/device_player.h`)
+### Gameplay (`firmware/minespclone/src/ui/device_player.h`)
 - **Move:** `w` (forward), `s` (back), `a` (strafe left), `d` (strafe right).
 - **Camera yaw / pitch:**
   - `j` / `←` (`\x1b[D` / `\x1bOD`): yaw `-0.14 rad`

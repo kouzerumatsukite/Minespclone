@@ -1,7 +1,7 @@
 #pragma once
 // V63gm: a simulated low-speed USB device for the host tests (usb_ls_test.cpp, usb_menu_test.cpp): answers each
 // transaction the way a boot keyboard (+ mouse) would, with optional NAKs, drops, a lost ACK and STALLs.
-#include "../../firmware/minespclone/usb_ls.h"
+#include "../../firmware/minespclone/src/usb/usb_ls.h"
 #include <vector>
 using namespace usbls;
 

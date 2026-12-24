@@ -6,7 +6,7 @@ static int browserPoolSlots = 40;
 #endif
 static uint32_t worldSeed=0;
 static uint8_t generatorVersion=CURRENT_GENERATOR;
-#include "generator.h"
+#include "../world/generator.h"
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
 static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane SoA, 3 Plane AoS, 4 H-Sweep
 static volatile int8_t requested_renderer = -1;

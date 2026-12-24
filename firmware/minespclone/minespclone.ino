@@ -3,7 +3,7 @@
 // after the [FPS] line and on "set chunks status". Costs ~100 B RAM and a few Serial lines; leave it
 // commented for normal builds. See docs/version_history/V63p_Streaming_Scale_And_Diagnostics.md
 // #define MINESPCLONE_STREAM_STATS
-#include "minespclone_app.h"
+#include "src/minespclone_app.h"
 
 void setup() { appSetup(); }
 void loop() { appLoop(); }

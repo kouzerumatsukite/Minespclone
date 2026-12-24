@@ -1,5 +1,5 @@
 #pragma once
-// FROZEN (V63do): firmware/minespclone/px1.h as it was at format version 2 (V63dn), kept so lab generators
+// FROZEN (V63do): firmware/minespclone/src/log/px1.h as it was at format version 2 (V63dn), kept so lab generators
 // (px1_4n_gen.py) stay reproducible. Not used by the firmware.
 // PX1 compression for flash session logs and /files transfers. V63cr: format version 2, "PX1-K" (owner's opcode
 // layout, docs/PX1_SPEC.md). Version 1 streams are refused (no legacy data to read).

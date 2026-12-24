@@ -7,7 +7,7 @@
 //   g++ -std=c++17 -O1 -fstack-usage tests/cpp/heap_probe_test.cpp -o heap_probe_test -lm
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cstdio>
 #include <cstdlib>
 #include <new>

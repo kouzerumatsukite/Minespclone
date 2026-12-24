@@ -1,6 +1,6 @@
 // Host A/B/C benchmark & visual verification for sky clouds: Off vs Fast vs Fancy.
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>

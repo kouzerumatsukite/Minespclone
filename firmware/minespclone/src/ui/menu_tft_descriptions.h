@@ -1,7 +1,7 @@
 #pragma once
 
 // Flash-resident static descriptions for the TFT menu.
-#include "net_names.h"   // V63ci: AP name, host name and address in the Wi-Fi descriptions
+#include "../net/net_names.h"   // V63ci: AP name, host name and address in the Wi-Fi descriptions
 #include "menu_database.h"
 
 #define MENU_TFT_DESC(symbol, text) static const char symbol[] PROGMEM = text

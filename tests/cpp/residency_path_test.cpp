@@ -9,7 +9,7 @@
 // Run from a scratch directory (it creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <filesystem>
 #include <cstring>
 

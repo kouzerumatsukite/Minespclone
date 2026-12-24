@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 NOSDK_DIR="$ROOT_DIR/platforms/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NOSDK_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-160}"
-IRAM_TIER="${IRAM_TIER:-3}"   # V64ap: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2, 3 = all
+IRAM_TIER="${IRAM_TIER:-3}"   # V64ap: IRAM tiers (firmware/minespclone/src/core/iram_tiers.h): 1 = IRAM_ATTR only, 2, 3 = all
 
 CC="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
 CXX="${XTENSA_CXX:-xtensa-lx106-elf-g++}"

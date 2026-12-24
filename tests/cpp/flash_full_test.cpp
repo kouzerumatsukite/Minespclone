@@ -4,7 +4,7 @@
 // LittleFS usage is simulated: total = g_cap, used = bytes under ./saves (0 = usage unknown, guard off).
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <random>
 static int g_failures = 0;
 #define CHECK(c) do { if (!(c)) { ++g_failures; std::fprintf(stderr, "[T]   CHECK FAILED line %d: %s\n", __LINE__, #c); } } while (0)

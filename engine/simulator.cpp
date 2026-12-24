@@ -7,8 +7,8 @@
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
 #define TRAVERSAL_PROFILE 1
-#include "../firmware/minespclone/types.h" // browser ray budget for trace storage
-#include "../firmware/minespclone/device_diagnostics.h" // no-op browser diagnostics contract
+#include "../firmware/minespclone/src/core/types.h" // browser ray budget for trace storage
+#include "../firmware/minespclone/src/app/device_diagnostics.h" // no-op browser diagnostics contract
 extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
 uint32_t hostMicros();
@@ -210,7 +210,7 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 #define LAB_PLANE_TRACE_ROW(...) planeTraceRow(__VA_ARGS__)
 #define LAB_PLANE_TRACE_EVENT(...) planeTraceEvent(__VA_ARGS__)
 #define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
-#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/src/core/engine.h"
 
 // Per column: grid, summary, failure byte, the first-unknown bitmap and cone (V64cf: the three evicted-lately
 // bitmaps moved to the load guard block below). The allocator may need both windows at once.

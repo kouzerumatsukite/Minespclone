@@ -1,5 +1,5 @@
 #include "native_platform.h"
-#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/src/core/engine.h"
 
 // All storage opens must be raw bytes, including append and read/write repair.
 static bool binaryRoundTrip() {

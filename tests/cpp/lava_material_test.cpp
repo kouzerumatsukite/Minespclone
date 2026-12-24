@@ -1,6 +1,6 @@
 // ID 11 is still a four-bit voxel: old placed cloud blocks become lava.
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

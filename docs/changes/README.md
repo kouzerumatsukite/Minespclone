@@ -26,7 +26,7 @@ no longer forces the others to be renumbered.
    Optional header line `version: V64a` sets the ID instead of the next one (use it only to start a
    new series; the IDs after it continue from there: V64b, V64c, ...).
 
-2. Do **not** edit `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, the top of
+2. Do **not** edit `MINESPCLONE_VERSION` in `firmware/minespclone/src/core/firmware_version.h`, the top of
    `docs/CHANGELOG.md`, or the `Last updated` / `Version` lines of `docs/DEVELOPMENT.md`.
    The rest of `DEVELOPMENT.md` (tables, open issues) is still edited in the PR as before.
 

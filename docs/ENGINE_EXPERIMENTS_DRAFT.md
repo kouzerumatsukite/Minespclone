@@ -72,7 +72,7 @@ Start with an 8×8×8 subchunk containing air and one other material. Store one 
 | Subtotal | 88 |
 | Remaining within 120 B | 32 |
 
-The remaining 32 B must cover any in-record tags, alignment and extra fields. Charge any side tables separately. Check the actual layouts in [types.h](../firmware/minespclone/types.h) and the allocation paths in [world.h](../firmware/minespclone/world.h).
+The remaining 32 B must cover any in-record tags, alignment and extra fields. Charge any side tables separately. Check the actual layouts in [types.h](../firmware/minespclone/src/core/types.h) and the allocation paths in [world.h](../firmware/minespclone/src/world/world.h).
 
 **Addressing is the main open question.** Today `ChunkColumn::slot_idx` identifies a full slot. The allocator uses `poolHalfTake` for overflow attached to a full record. Two independent residents need a half selector, a format discriminator and independent lifetime tracking. An ESP8266 with 252 physical slots can have 504 half positions, beyond an 8-bit index. Compare a packed side bitmap against widening every index. One extra byte for each of four indices per column costs 4,356 B at 33×33, even for unloaded cells. Include that cost when comparing the two designs.
 
@@ -162,7 +162,7 @@ In [policySample](../tests/cpp/subchunk_kinds_survey.cpp), classify XZ bounds **
 
 For a shift of one column toward +X, the old east edge moves from local X = N − 1 to N − 2. Its +X face now borders the incoming column. Under Air, a still-unloaded incoming neighbour can expose that face immediately. Under Fog, recheck when the neighbour becomes visible. Loading air or glass can expose a previously hidden material even without a player edit.
 
-- Track records by world coordinates across shifts. Recheck the retained strip that lost boundary protection on each moved axis. Handle both signs and deduplicate the corner on a diagonal shift. Follow each completed axis in [shiftWorldRingImpl](../firmware/minespclone/world.h), including a partial shift if saving the next outgoing strip fails.
+- Track records by world coordinates across shifts. Recheck the retained strip that lost boundary protection on each moved axis. Handle both signs and deduplicate the corner on a diagonal shift. Follow each completed axis in [shiftWorldRingImpl](../firmware/minespclone/src/world/world.h), including a partial shift if saving the next outgoing strip fails.
 - Keep the binary record only while the existing policy permits it and its palette covers every newly visible ID. A new ID can require reconstruction even if the resulting palette still fits two IDs. Count the rebuild and any immediate demotion.
 - For a later renderer prototype, restore from authoritative terrain plus saved edits before exposing an invalid face. If restoration fails, keep that cell unavailable and retry. Preserve the old data until replacement succeeds. A one-column shift touches O(N) boundary columns per axis. Record reconstruction cost separately.
 
@@ -287,7 +287,7 @@ Trace a pixel from the camera. When it hits a voxel, try walking right along the
 
 ### Reuse empty-space proofs across the scanline
 
-[Render Lab's Plane cache](../firmware/minespclone/renderer.h) already records empty cubes and checks proof revisions. Try borrowing that evidence for adjacent pixels. Use the projected voxel footprint to bound the candidate span. For each neighbor, intersect its own ray with the candidate and verify that current empty cubes cover the entire ray segment up to the entry face. A gap, stale proof, unknown cell, transparent crossing or ambiguous boundary tie sends that pixel through normal tracing.
+[Render Lab's Plane cache](../firmware/minespclone/src/render/renderer.h) already records empty cubes and checks proof revisions. Try borrowing that evidence for adjacent pixels. Use the projected voxel footprint to bound the candidate span. For each neighbor, intersect its own ray with the candidate and verify that current empty cubes cover the entire ray segment up to the entry face. A gap, stale proof, unknown cell, transparent crossing or ambiguous boundary tie sends that pixel through normal tracing.
 
 Recompute the face, UVs, depth and fog for each accepted pixel. Preserve traversal budgets and first-unknown demand reporting. Compare against independent HDDA rays with the same scene and camera. Record the fraction of rays accepted, proof lookup cost and p95 frame time. A wall should expose the best case. Foliage, glass and a narrow foreground post should expose both overhead and incorrect reuse.
 
@@ -299,7 +299,7 @@ Use the results of experiment 3 to decide when changing representation helps the
 
 The proposal is to preallocate the voxel pool at world initialization and let the number of resident subchunks vary with their contents. Streaming, editing and eviction all draw from that allocation. Window metadata, allocator bookkeeping and scratch memory need separate RAM budgets.
 
-The current [pool layout](../firmware/minespclone/types.h) uses 240-byte slots and 120-byte overflow halves. Use the half as the accounting unit (`POOL_UNIT_BYTES = 120`). The proposed binary record would make a half independently addressable as described in experiment 3.
+The current [pool layout](../firmware/minespclone/src/core/types.h) uses 240-byte slots and 120-byte overflow halves. Use the half as the accounting unit (`POOL_UNIT_BYTES = 120`). The proposed binary record would make a half independently addressable as described in experiment 3.
 
 | Representation | Units | Pool bytes | Eligibility |
 | --- | ---: | ---: | --- |
@@ -370,7 +370,7 @@ Before integration, add tag storage to window allocation and ring handling, audi
 
 ### Allocation and edits
 
-Keep the [existing allocator](../firmware/minespclone/world.h) organized as aligned pairs. Binary records and overflow can share a pair. Prefer filling a partly occupied pair first. A packed base needs a whole pair, and its overflow may live elsewhere. Two free halves in different pairs cannot satisfy a packed request. Track free units, free whole pairs and failed allocations due to fragmentation separately.
+Keep the [existing allocator](../firmware/minespclone/src/world/world.h) organized as aligned pairs. Binary records and overflow can share a pair. Prefer filling a partly occupied pair first. A packed base needs a whole pair, and its overflow may live elsewhere. Two free halves in different pairs cannot satisfy a packed request. Track free units, free whole pairs and failed allocations due to fragmentation separately.
 
 - **Third block ID.** A binary resident grows from one to two units. If its sibling is occupied, acquire a free pair, encode the edited data and verify it before publishing the new reference. Release the original half only after success. Peak demand can exceed the final net increase of one unit.
 - **Fifth block ID.** Acquire a third unit for overflow before changing the packed record. If space runs out, preserve the previous voxels, neighboring half, dirty state and slot references. Defer the edit or report failure.
@@ -380,7 +380,7 @@ Exercise promotion with a shared pair, scattered free halves, a full pool and re
 
 ### 120-byte allocator host prototype
 
-The first allocator experiment uses the existing paired pool in [world.h](../firmware/minespclone/world.h). The host-only [prototype](../tests/cpp/pool120_prototype.h) and [test](../tests/cpp/pool120_test.cpp) allocate independently owned binary halves alongside packed and extended records. Firmware and save formats are unchanged. The binary codec stores 64 B of vertical material bits, 22 B of summaries and 2 B of palette in a 120 B half. The remaining 32 B are padding. Known air uses no pool space.
+The first allocator experiment uses the existing paired pool in [world.h](../firmware/minespclone/src/world/world.h). The host-only [prototype](../tests/cpp/pool120_prototype.h) and [test](../tests/cpp/pool120_test.cpp) allocate independently owned binary halves alongside packed and extended records. Firmware and save formats are unchanged. The binary codec stores 64 B of vertical material bits, 22 B of summaries and 2 B of palette in a 120 B half. The remaining 32 B are padding. Known air uses no pool space.
 
 The test writes and reads a saved source and an adjacent tunnel through the region store. The tunnel exposes a third material omitted from the closed-edge visual surrogate. The caller supplies the restored source, including saved edits. Replacement verifies the result before releasing the previous owner and retains the dirty flag. The test models a pending fog bit on the affected face until restoration succeeds. This is a host model, with no renderer integration.
 
@@ -417,7 +417,7 @@ The host ownership and relocation checks are complete. See [pool ownership and r
 
 #### 1. Prove ownership and accounting on the host
 
-Use the paired allocator in [world.h](../firmware/minespclone/world.h). A pool of S existing slots contains S aligned pairs, 2S units and 240S bytes. The byte allocation stays fixed as records come and go. Keep the four-pair edit reserve inside that budget. At 40 pairs, ordinary streaming may occupy at most 72 of 80 units, and fragmentation can reduce that limit further.
+Use the paired allocator in [world.h](../firmware/minespclone/src/world/world.h). A pool of S existing slots contains S aligned pairs, 2S units and 240S bytes. The byte allocation stays fixed as records come and go. Keep the four-pair edit reserve inside that budget. At 40 pairs, ordinary streaming may occupy at most 72 of 80 units, and fragmentation can reduce that limit further.
 
 - **First regression.** Allocate two binary siblings. Remove the last block of one through `pool120::replace`. Its current binary fast path accepts an all-air palette and keeps the half. Require known air, zero owned units, one newly free half, an intact sibling and a dirty removal that survives save/reload. Repeat with the other sibling and require the whole pair back. Preserve the distinction between unknown and known air.
 - **Reference contract.** For a nonzero half handle `h`, use `unit = h - 1`, `pair = unit >> 1` and `side = unit & 1`. Zero means no half. Keep whole-slot indices and their `INVALID_SLOT` sentinel separate. A split pair can hold two independent binary records, two overflow halves or one of each. Each live half has exactly one owner. A packed or extended base exclusively owns its whole pair.
@@ -537,7 +537,7 @@ Two 60 B records must have independent lifetimes to realise that saving. Within 
 
 Try storing `(m << 4) | h` in the existing `slot_idx[sy]` field when the entry owns no pool storage. Stone (ID 2) at height 5 gives `0x25`, which is also a valid slot index (37). Derive masks and summaries on demand. Use the existing known-air state for height zero. Never pass an inline value to a pool accessor or release it as a slot.
 
-The [current types](../firmware/minespclone/types.h) use all four two-bit residency values for unloaded, loading, resident empty and resident data. Dirty bits track persistence independently. On ESP8266 the 8-bit index supports 252 slots and reserves 255 as invalid. Only three other codes remain at maximum capacity. **The byte fits the contents, but the reader still needs to distinguish them from an index.** Compare these options without reducing the requested pool capacity.
+The [current types](../firmware/minespclone/src/core/types.h) use all four two-bit residency values for unloaded, loading, resident empty and resident data. Dirty bits track persistence independently. On ESP8266 the 8-bit index supports 252 slots and reserves 255 as invalid. Only three other codes remain at maximum capacity. **The byte fits the contents, but the reader still needs to distinguish them from an index.** Compare these options without reducing the requested pool capacity.
 
 - With a fixed active pool of S slots, test contiguous codes `S + (m - 1) * 8 + (h - 1)` for 15 materials and eight nonzero heights. All 120 codes fit below 255 only for S ≤ 135. Uniform solids alone need 15 codes and fit for S ≤ 240. Re-encode or invalidate references before resizing. Recheck the range for wider indices and any new allocator selectors.
 - With a separate tag bitmap, charge one bit per window entry even for unknown cells. A 63×4×63 window has 15,876 entries. One contiguous bitmap costs 1,985 B before alignment, versus 15,876 B (15.5 KiB) for a byte per entry. At 120 B saved per inline record, it takes 17 simultaneous records to cover the bitmap alone. Compare against 60 B as well if column sharing works.
@@ -554,7 +554,7 @@ The [current types](../firmware/minespclone/types.h) use all four two-bit reside
 
 **Design only.** One window reference describes one 8×8×8 subchunk. It either locates pool storage or contains an entire uniform cutoff. Keep residency and dirty state independent. These references live in RAM. Save exact world contents through the existing codec.
 
-Let S be the allocated capacity in **240 B pairs**, independent of occupancy. The [current types](../firmware/minespclone/types.h) choose index width at compile time. This proposal surveys compact indices for S < 256 and uses wide references for 256 ≤ S ≤ 8,192. Plan the window and pool together because reference width affects available pool bytes. Keep the layout fixed during streaming. Rebuild or translate references before switching widths on resize. Above 8,192 pairs choose a wider encoding or explicitly reject this layout. Never truncate a PSRAM index.
+Let S be the allocated capacity in **240 B pairs**, independent of occupancy. The [current types](../firmware/minespclone/src/core/types.h) choose index width at compile time. This proposal surveys compact indices for S < 256 and uses wide references for 256 ≤ S ≤ 8,192. Plan the window and pool together because reference width affects available pool bytes. Keep the layout fixed during streaming. Rebuild or translate references before switching widths on resize. Above 8,192 pairs choose a wider encoding or explicitly reject this layout. Never truncate a PSRAM index.
 
 #### Wide layout and ownership
 

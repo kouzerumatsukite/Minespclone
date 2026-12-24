@@ -4,7 +4,7 @@
 //   g++ -std=gnu++17 -O1 tests/cpp/packed_subchunk_test.cpp -o packed_subchunk_test -lm && ./packed_subchunk_test
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
-#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/src/core/engine.h"
 #include <filesystem>
 
 static int g_fail = 0;
