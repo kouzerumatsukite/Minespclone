@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 22:56:19 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `efd9b5cd9f09` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 22:57:48 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `b8f976204238` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -59,13 +59,13 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/world/storage.h` | 44672 | 853 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/src/world/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/src/world/physics.h` | 7241 | 155 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/src/render/renderer.h` | 4492 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
-| `firmware/minespclone/src/render/atlas.h` | 11711 | 208 | Texture atlas tables, palette LUT, texel cache (split from renderer.h). |
-| `firmware/minespclone/src/render/sky.h` | 14242 | 197 | Sky colour and clouds (split from renderer.h). |
-| `firmware/minespclone/src/render/palette.h` | 3802 | 68 | Strip buffer, RGB565 palette, initTexturesAndPalette (split from renderer.h). |
-| `firmware/minespclone/src/render/hdda.h` | 23024 | 525 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
-| `firmware/minespclone/src/render/vertical_sweep.h` | 27109 | 510 | Vertical sweep renderer (split from renderer.h). |
-| `firmware/minespclone/src/render/plane_sweep.h` | 50929 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
+| `firmware/minespclone/src/render/renderer.h` | 4464 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
+| `firmware/minespclone/src/render/atlas.h` | 11682 | 208 | Texture atlas tables, palette LUT, texel cache (split from renderer.h). |
+| `firmware/minespclone/src/render/sky.h` | 14219 | 197 | Sky colour and clouds (split from renderer.h). |
+| `firmware/minespclone/src/render/palette.h` | 3774 | 68 | Strip buffer, RGB565 palette, initTexturesAndPalette (split from renderer.h). |
+| `firmware/minespclone/src/render/hdda.h` | 22989 | 525 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
+| `firmware/minespclone/src/render/vertical_sweep.h` | 27054 | 510 | Vertical sweep renderer (split from renderer.h). |
+| `firmware/minespclone/src/render/plane_sweep.h` | 50875 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
 | `firmware/minespclone/src/app/device_platform.h` | 34097 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/src/app/device_session.h` | 23084 | 408 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/src/app/device_app.h` | 23319 | 491 | appSetup / appLoop and camera command handling. |
