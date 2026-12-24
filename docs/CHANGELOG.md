@@ -1,3 +1,8 @@
+# V64en — Refactor v2 Phase 4: split oled_2bit_core.h
+**Timestamp:** 2026-12-24 14:02 WITA (UTC+08:00)
+Pure move. oled_2bit_core.h keeps its includes and macros and pulls in phase_encoder.h, plane_stream.h, grey_settings.h and grey_rows.h in order.
+Details: [V64en_refactor-v2-phase4-oled-2bit-core.md](version_history/V64en_refactor-v2-phase4-oled-2bit-core.md)
+
 # V64em — Refactor v2 Phase 3, firmware moved into src folders
 **Timestamp:** 2026-12-24 13:21 WITA (UTC+08:00)
 Pure move of the 76 firmware headers into firmware/minespclone/src/<area>/ (core, world, render, oled, ui, log, net, usb, app); only include paths and scripts changed. nosdk8266 loadable sections are identical to the base build.
