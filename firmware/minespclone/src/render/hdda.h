@@ -40,6 +40,12 @@ static inline int IRAM_TIER2 hddaEmptySize(const SubChunk &sc, int x, int y, int
 }
 
 static inline int hddaChunkEmptySize(const ChunkColumn &col,int sy,int x,int y,int z) {
+  if(chunkFlashRef(col,sy)) {   // flash-resident record: the generic accessors read it through the flash window
+    if(!chunkYMask(col,sy))return 8;
+    if(!(chunkCoarse(col,sy,4,x,z)&(0x0FU<<(y&4))))return 4;
+    if(!(chunkCoarse(col,sy,2,x,z)&(0x03U<<(y&6))))return 2;
+    return (chunkVertical(col,sy,x,z)&(1U<<y))?0:1;
+  }
   if(chunkInline(col,sy)) {
     const uint8_t mask=inlineSlabMask((uint8_t)chunkSlot(col,sy));
     LAB_COUNT(2);LAB_COUNT(4);if(!(mask&(0x0FU<<(y&4))))return 4;

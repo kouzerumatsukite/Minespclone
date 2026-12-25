@@ -211,6 +211,22 @@ static void worldHandleConsoleCommand(char *line) {
     else {platformLog("[CMD] ERR expected off, 0, 3 or full\n");return;}
     platformLog("[CMD] OK surface cap=%d (new loads/edits; existing records remain valid)\n",(int)world_surface_cap);return;
   }
+#if MINESPCLONE_FLASH_CACHE
+  if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"flash")) {
+    if(worldCommandTokenEq(t3,"snap")) flashMirrorSnapshot();
+    else if(worldCommandTokenEq(t3,"off")) { flashMirrorOff(); platformLog("[FCACHE] off, reading RAM\n"); }
+    else if(worldCommandTokenEq(t3,"status")) flashMirrorStatus();
+    else if(worldCommandTokenEq(t3,"test")) flashCacheSelfTest();
+    else if(worldCommandTokenEq(t3,"tier")) { if(flashTierBegin()) platformLog("[FCACHE] tier ready, %u entries at 0x%X\n",(unsigned)FLASH_TIER_ENTRIES,(unsigned)g_ft.base); }
+    else if(worldCommandTokenEq(t3,"free")) { const unsigned n=flashTierMoveAll(); platformLog("[FCACHE] moved %u chunks to flash\n",n); flashTierStatus(); }
+    else if(worldCommandTokenEq(t3,"auto")) { g_ft.autoMove=true; platformLog("[FCACHE] auto move on\n"); }
+    else if(worldCommandTokenEq(t3,"manual")) { g_ft.autoMove=false; platformLog("[FCACHE] auto move off\n"); }
+    else if(worldCommandTokenEq(t3,"back")) { const unsigned n=flashTierPromoteAll(); platformLog("[FCACHE] promoted %u chunks back to RAM\n",n); flashTierStatus(); }
+    else if(worldCommandTokenEq(t3,"tstat")) flashTierStatus();
+    else platformLog("[CMD] ERR expected snap, off, status, test, tier, free, auto, manual, back or tstat\n");
+    return;
+  }
+#endif
   if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"inline")) {
     if(worldCommandTokenEq(t3,"true")) world_inline_pool_enabled=true;
     else if(worldCommandTokenEq(t3,"false")) world_inline_pool_enabled=false;
