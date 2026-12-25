@@ -223,7 +223,8 @@ static void worldHandleConsoleCommand(char *line) {
     else if(worldCommandTokenEq(t3,"manual")) { g_ft.autoMove=false; platformLog("[FCACHE] auto move off\n"); }
     else if(worldCommandTokenEq(t3,"back")) { const unsigned n=flashTierPromoteAll(); platformLog("[FCACHE] promoted %u chunks back to RAM\n",n); flashTierStatus(); }
     else if(worldCommandTokenEq(t3,"tstat")) flashTierStatus();
-    else platformLog("[CMD] ERR expected snap, off, status, test, tier, free, auto, manual, back or tstat\n");
+    else if(worldCommandTokenEq(t3,"check")) flashTierCheck();
+    else platformLog("[CMD] ERR expected snap, off, status, test, tier, free, auto, manual, back, tstat or check\n");
     return;
   }
 #endif

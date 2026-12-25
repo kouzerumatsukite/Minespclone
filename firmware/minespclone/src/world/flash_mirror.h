@@ -123,8 +123,17 @@ struct FlashTier {
   uint8_t wp;                                                   // next entry to program (FIFO)
   uint32_t live[FLASH_TIER_ENTRIES / 32];
   ChunkColumn *ownCol[FLASH_TIER_ENTRIES]; uint8_t ownSy[FLASH_TIER_ENTRIES];
-  uint32_t moved, freed, recycled, unloaded, erases, eraseUs, programFail, reads, windowStart, windowErases, verified, mismatch;
+  uint32_t moved, freed, recycled, unloaded, erases, eraseUs, programFail, reads, windowStart, windowErases, verified, mismatch, promoted, forwarded;
 };
+#ifndef MINESPCLONE_FLASH_TIER_RECYCLE
+#define MINESPCLONE_FLASH_TIER_RECYCLE 1   // 1: save still-live entries before a sector is erased; 0: unload them (first prototype)
+#endif
+#ifndef MINESPCLONE_FLASH_TIER_PROMOTE_FREE_HALVES
+#define MINESPCLONE_FLASH_TIER_PROMOTE_FREE_HALVES 24   // promote to RAM only while this many pool halves stay free
+#endif
+#ifndef MINESPCLONE_FLASH_TIER_FORWARD_MAX
+#define MINESPCLONE_FLASH_TIER_FORWARD_MAX 8   // entries held in RAM across an erase (128 B each), then rewritten into the new sector
+#endif
 static FlashTier g_ft = {};
 static inline bool chunkFlashRef(const ChunkColumn &c, int sy) { return chunkBinaryTag(c, sy) == 3 && (chunkSlot(c, sy) & 0x80U); }
 static inline const uint32_t *flashTierRec(uint8_t ref) {
