@@ -11,7 +11,7 @@ static std::vector<Tick> run(unsigned h,bool batch,uint32_t budget,int steps=4,b
   assert(r55LiveStart(h,batch));stream_order_view=view;std::vector<Tick> out;
   for(int i=0;i<20;++i){
     update3DChunkStreaming(steps,"r55-live",budget);
-    out.push_back({r55LiveHash(),poolFreeCount(),world_fail_count});
+    out.push_back({r55LiveHash(),poolFreeCount(),g_world_retry.fail_count});
   }
   return out;
 }
@@ -38,7 +38,7 @@ int main(){
    // The same path with tiny heap and with active read fault hook skips batching.
    assert(r55LiveStart(h,true));testHeap=EMERGENCY_FREE_HEAP_BYTES+500;update3DChunkStreaming(4,"low",0);assert(r55_live_stats.attempts==0);testHeap=1000000;
    assert(r55LiveStart(h,true));g_test_read_hook=+[](int32_t,int,int32_t)->int{return regionstore::SCAN_IO_ERROR;};
-   update3DChunkStreaming(4,"fault",0);assert(r55_live_stats.attempts==0&&world_fail_count>0);g_test_read_hook=nullptr;
+   update3DChunkStreaming(4,"fault",0);assert(r55_live_stats.attempts==0&&g_world_retry.fail_count>0);g_test_read_hook=nullptr;
    // Emulate transient failures at each read/open/seek boundary of a pair.
    assert(r55LiveStart(h,true));r55probe={};{
      R55LivePair p;assert(p.prepare(2,h==32?1:5,2,2,h==32?2:6,2));

@@ -70,7 +70,7 @@ int main() {
   CHECK(!pending_verify.active);
   // 6. (V63bd) Append fails on a corrupt region log: stage is recorded, saves back off and fail fast, edits stay dirty.
   freshWorld();
-  save_backoff_active = false; save_fail_count = 0;
+  g_save.backoff_active = false; g_save.fail_count = 0;
   CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_PLANKS, false));
   findDirty(cx, cz, sy); CHECK(cx >= 0);
   {
@@ -85,14 +85,14 @@ int main() {
   }
   CHECK(!saveColumnIfDirty(cx, cz));
   CHECK(regionstore::lastAppendFail == 3);           // corrupt-log
-  CHECK(save_backoff_active && save_fail_count == 1);
+  CHECK(g_save.backoff_active && g_save.fail_count == 1);
   CHECK(!saveColumnIfDirty(cx, cz));                 // fails fast inside the backoff window, no new attempt
-  CHECK(save_fail_count == 1);
+  CHECK(g_save.fail_count == 1);
   CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);   // edit kept in RAM
-  save_backoff_until_ms = millis() - 1;              // window over: a real attempt again
+  g_save.backoff_until_ms = millis() - 1;              // window over: a real attempt again
   CHECK(!saveColumnIfDirty(cx, cz));
-  CHECK(save_fail_count == 2);
-  save_backoff_active = false;
+  CHECK(g_save.fail_count == 2);
+  g_save.backoff_active = false;
   std::fprintf(stderr, "[T] deferred verify tests: %s (%d failed checks)\n", g_failures ? "FAIL" : "PASS", g_failures);
   return g_failures ? 1 : 0;
 }

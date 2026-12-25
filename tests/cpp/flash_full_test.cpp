@@ -26,7 +26,7 @@ static void freshWorld() {
   g_cap = 0; flashguard::probe();
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache(); pending_verify = PendingVerify{};
-  save_flash_full = false; save_backoff_active = false; save_fail_count = 0;
+  g_save.flash_full = false; g_save.backoff_active = false; g_save.fail_count = 0;
   setDefaultConfig(); cfg.max_pool_slots = 0;
   initTexturesAndPalette(); fs_ready = true;
   CHECK(initNewWorld());
@@ -58,7 +58,7 @@ int main() {
   // 2. Space comes back: the next probe (after the interval) clears the mode and the save goes through.
   setFree(1024 * 1024);
   CHECK(!saveColumnIfDirty(cx, cz));                  // still inside the probe interval: no flash access
-  save_flash_full_probe_ms = millis() - 1;
+  g_save.flash_full_probe_ms = millis() - 1;
   CHECK(saveColumnIfDirty(cx, cz));
   CHECK(!saveFlashFull());
   CHECK(getRingColumn(cx, cz).dirty == 0);
@@ -69,7 +69,7 @@ int main() {
   CHECK(saveFullWorldStateToFlash(false));            // first save creates overlays and meta
   CHECK(worldSetVoxel(4 * 8 + 3, 8 + 3, 4 * 8 + 3, BLOCK_PLANKS, false));
   setFree(40 * 1024);
-  save_flash_full = true;
+  g_save.flash_full = true;
   CHECK(saveFullWorldStateToFlash(true));
   CHECK(!saveFlashFull());
   CHECK(saved_world_exists);

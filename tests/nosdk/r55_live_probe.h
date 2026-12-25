@@ -38,7 +38,7 @@ static bool r55LiveProbe(){
          uint32_t hash=r55LiveHash();int slots=poolFreeCount();
          if(!phase){hashes[tick]=hash;frees[tick]=slots;}
          else R55L_REQUIRE(hashes[tick]==hash&&frees[tick]==slots);
-         R55L_REQUIRE(!world_fail_count);
+         R55L_REQUIRE(!g_world_retry.fail_count);
          platformSerialPrintf("[R55L] h=%u rep=%u enabled=%u tick=%u stream_us=%lu frame_us=%lu heap=%lu min=%lu after=%lu pool=%d attempts=%lu used=%lu hash=%lu\n",h,rep,enabled,tick,(unsigned long)stream,(unsigned long)frame,(unsigned long)free,(unsigned long)liveHeapMin,(unsigned long)platformFreeHeap(),slots,(unsigned long)(r55_live_stats.attempts-attempted),(unsigned long)(r55_live_stats.used-used),(unsigned long)hash);
        }
        R55L_REQUIRE(!enabled||r55_live_stats.used>0);

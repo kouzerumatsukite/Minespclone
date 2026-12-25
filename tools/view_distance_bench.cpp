@@ -34,7 +34,7 @@ static bool runCase(int cols, int steps, bool view) {
   player.yaw = 0; player.pitch = -0.12f; player.freefly = true; player.noclip = true;
   std::vector<double> times;
   unsigned holes = 0, peak_holes = 0, unknown_peak = 0;
-  const uint32_t loads0 = pool_diag_loads, evict0 = pool_diag_evictions;
+  const uint32_t loads0 = g_pool_diag.loads, evict0 = g_pool_diag.evictions;
   unsigned shifts = 0;
   uint64_t hash = 0;
   for (int frame = 0; frame < 240; ++frame) {
@@ -83,7 +83,7 @@ static bool runCase(int cols, int steps, bool view) {
       (unsigned)(sizeof(world_cols) + sizeof(world_fail) + sizeof(res_col_sum) + sizeof(res_first_unknown) + sizeof(res_evicted)),
 #endif
       (unsigned)(allocated_pool_capacity * sizeof(SubChunk)), holes, peak_holes, unknown_peak,
-      (unsigned)(pool_diag_loads - loads0), (unsigned)(pool_diag_evictions - evict0),
+      (unsigned)(g_pool_diag.loads - loads0), (unsigned)(g_pool_diag.evictions - evict0),
       shifts, (unsigned long)res_metrics.turn_fill_last_ms,
       times[times.size()/2], times[(times.size()-1)*95/100], times.back(), (unsigned long long)hash);
   g_test_now_hook = nullptr;

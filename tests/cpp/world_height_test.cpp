@@ -164,7 +164,7 @@ static void checkPoolPressure(int h) {
   failAt=0;mutation=0;assert(!saveColumnIfDirty(3,3));
   assert(!unloadSubChunk(3,sy,3));
   assert(chunkDirty(dirty,sy)&&worldGetVoxel(24,y,24)==BLOCK_GLASS);
-  failAt=-1;save_backoff_active=false;
+  failAt=-1;g_save.backoff_active=false;
   poolRelease(held.back());held.pop_back();
   assert(worldSetVoxel(x,y,z,BLOCK_PLANKS));assert(poolFreeCount()==0);
   assert(saveColumnIfDirty(3,3));assert(saveColumnIfDirty(cx,cz));

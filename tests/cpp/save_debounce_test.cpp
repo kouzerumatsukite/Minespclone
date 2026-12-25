@@ -7,8 +7,8 @@
 static uint32_t nowMs;
 static uint32_t fakeNow(){return nowMs;}
 static void fresh(uint32_t t=0,bool enabled=true) {
-  files.clear(); regionstore::invalidateCache(); pending_verify={}; save_backoff_active=false;
-  save_flash_full=false; failAt=-1; dirty_save_last_ms=0; dirty_save_cursor=0;
+  files.clear(); regionstore::invalidateCache(); pending_verify={}; g_save.backoff_active=false;
+  g_save.flash_full=false; failAt=-1; dirty_save_last_ms=0; dirty_save_cursor=0;
   setDefaultConfig(); cfg.cols_xz=5; cfg.world_h=32; cfg.max_pool_slots=40;
   stream_offset_x=stream_offset_z=0; ring_origin_cx=ring_origin_cz=0;
   fs_ready=true; nowMs=t; g_test_now_hook=fakeNow; dirty_save_debounce_enabled=enabled;
@@ -80,7 +80,7 @@ int main(){
   fresh();
   edit(0,0,0,BLOCK_GLASS,10); failAt=0;mutation=0;
   assert(!unloadSubChunk(0,0,0)&&dirty_batch.count==1&&worldGetVoxel(0,0,0)==BLOCK_GLASS);
-  failAt=-1;save_backoff_active=false;
+  failAt=-1;g_save.backoff_active=false;
   assert(unloadSubChunk(0,0,0)&&!dirty_batch.count);
   assert(loadSingleSubChunk(0,0,0)&&worldGetVoxel(0,0,0)==BLOCK_GLASS);
   edit(0,0,0,BLOCK_PLANKS,20);assert(saveFullWorldStateToFlash());assert(!dirty_batch.count);

@@ -371,7 +371,7 @@ static bool startWorldFromMenu(){
  if(!subchunk_pool || active_pool_slots<16)return false;
  viewLogWorldAllocation();
  // Fresh flash reading for the save floor / FLASH FULL warning.
- save_flash_full=false;
+ g_save.flash_full=false;
  if(flashguard::probe()){
   platformLog("[FLASH] world start: free %lu of %lu B (save floor %lu B)\n",(unsigned long)flashguard::freeBytes(),
               (unsigned long)flashguard::state.total,(unsigned long)MINESPCLONE_FLASH_SAVE_FLOOR);

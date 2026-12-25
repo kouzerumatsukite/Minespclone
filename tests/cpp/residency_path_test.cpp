@@ -54,7 +54,7 @@ struct PhaseStats {
   uint32_t loads0 = 0, evict0 = 0, reloads0 = 0, filled0 = 0, unfilled0 = 0;
   void begin() {
     *this = PhaseStats{};
-    loads0 = pool_diag_loads; evict0 = pool_diag_evictions; reloads0 = pool_diag_recent_reloads;
+    loads0 = g_pool_diag.loads; evict0 = g_pool_diag.evictions; reloads0 = g_pool_diag.recent_reloads;
     filled0 = res_metrics.shift_filled; unfilled0 = res_metrics.shift_unfilled;
   }
   void frame() {
@@ -85,8 +85,8 @@ static const char* featureTag() {
 }
 
 static void report(int pool, const char* phase, const PhaseStats& st) {
-  const uint32_t loads = pool_diag_loads - st.loads0, ev = pool_diag_evictions - st.evict0;
-  const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
+  const uint32_t loads = g_pool_diag.loads - st.loads0, ev = g_pool_diag.evictions - st.evict0;
+  const uint32_t reloads = g_pool_diag.recent_reloads - st.reloads0;
   const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
   std::fprintf(stderr,
     "[RESPATH] pool=%d%s%s %-6s slots=%d frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
@@ -495,16 +495,16 @@ static void bigWindowPlay() {
     if (!newWorldCols(100, 15)) { CHECK(false); return; }
     cfg.max_ray_steps = 120;
     player.freefly = true; player.noclip = true;
-    const uint32_t l0 = pool_diag_loads, e0 = pool_diag_evictions;
+    const uint32_t l0 = g_pool_diag.loads, e0 = g_pool_diag.evictions;
     PhaseStats st; st.begin();
     auto run = [&](int n, float fwd, float dyaw) { for (int i = 0; i < n; ++i) { player.yaw += dyaw; frame(st, fwd, true, false); } };
     run(40, 0, 0); run(150, 1, 0); run(60, 0, 0.05f); run(100, 1, 0.01f);
     run(4, 0, 3.14159265f / 4); run(60, 0, 0); run(150, 1, -0.008f); run(80, 0, -0.06f);
     const unsigned avg10 = (unsigned)((st.holes * 10 + st.frames / 2) / st.frames);
     static uint32_t ev_off = 0;
-    const uint32_t ev = pool_diag_evictions - e0;
+    const uint32_t ev = g_pool_diag.evictions - e0;
     std::fprintf(stderr, "[RESPATH] big window 15 cols 100 slots steps 120, prefetch pause + swap guard %s: loads=%u evictions=%u holes/frame avg=%u.%u\n",
-                 pass ? "on " : "off", (unsigned)(pool_diag_loads - l0), (unsigned)ev, avg10 / 10, avg10 % 10);
+                 pass ? "on " : "off", (unsigned)(g_pool_diag.loads - l0), (unsigned)ev, avg10 / 10, avg10 % 10);
     if (!pass) ev_off = ev; else CHECK(ev < ev_off);
   }
   res_features = RES_F_ALL; cfg.max_ray_steps = steps0;
@@ -560,7 +560,7 @@ static void nearRing() {
       player.yaw = 0.0f; frame(st, 0.0f, true, false);
       miss[v] = nearMissing(3);
       const uint16_t turns0 = res_metrics.turns;
-      const uint32_t e0 = pool_diag_evictions;
+      const uint32_t e0 = g_pool_diag.evictions;
       st.begin();
       unsigned nearHoles = 0; uint64_t holes10 = 0;
       for (int i = 0; i < 4; ++i) { player.yaw += 3.14159265f / 4; frame(st, 0.0f, true, false); nearHoles += nearFirstUnknown(3); holes10 += res_metrics.last_holes; }
@@ -574,7 +574,7 @@ static void nearRing() {
                    variants[v].name, pool, active_pool_slots,
                    (res_features & RES_F_NEAR) ? resNearRadius(active_pool_slots, active_cols_xz) : 0, miss[v], nearHoles,
                    (unsigned long)holes10, (unsigned long)(st.holes / st.frames), (unsigned long)res_metrics.turn_fill_last_ms,
-                   (unsigned)(pool_diag_evictions - e0));
+                   (unsigned)(g_pool_diag.evictions - e0));
     }
     CHECK(miss[3] < miss[0]);
   }

@@ -132,7 +132,7 @@ static void streamBenchmark() {
     renderer_mode=0; vertical_sweep=false;
     for(int z=0;z<active_cols_xz;++z) for(int x=0;x<active_cols_xz;++x)
       for(int y=0;y<MAX_SUB_Y;++y) chunkSetSubChunkResidency(getRingColumn(x,z),y,SUBCHUNK_UNLOADED);
-    pool_diag_loads=pool_diag_evictions=0;
+    g_pool_diag.loads=g_pool_diag.evictions=0;
     unsigned holes=0;
     double worst=0,total=0;
     for(int frame=0;frame<36;++frame) {
@@ -146,7 +146,7 @@ static void streamBenchmark() {
       holes+=res_metrics.last_holes;
       if(frame==19 || frame==27 || frame==35)
         std::fprintf(stderr,"[STREAMBENCH] view=%d frame=%d loads=%u evictions=%u holes=%u avg_ms=%.3f worst_ms=%.3f\n",
-          view,frame,(unsigned)pool_diag_loads,(unsigned)pool_diag_evictions,holes,total/(frame+1),worst);
+          view,frame,(unsigned)g_pool_diag.loads,(unsigned)g_pool_diag.evictions,holes,total/(frame+1),worst);
     }
   }
 }
