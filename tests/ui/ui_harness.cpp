@@ -44,15 +44,15 @@ static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s)
 
 static EngineConfig g_cfg0; static ViewSelection g_view0; static uint8_t g_mode0, g_plane0, g_order0, g_features0; static uint32_t g_seed0;
 static void resetWorld() {
-  cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
+  cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; g_log.limit_index = LOG_LIMIT_DEFAULT; g_log.limit_pending = 0xFF;
   view_selection = g_view0; stream_order_view = g_order0; res_features = g_features0;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   menu_show_mem_diag = false;   // V63ga
   logconv::cancel(); logconv::st = logconv::State{}; log_pick_mode = false;   // V63gf
   usbhost::end(); usb_host_enabled = false;   // V63gm: the Experimental row turns the host on
   menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
-  log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
-  log_px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh
+  g_log.px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
+  g_log.px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh
   if (px1bench::running()) px1bench::cleanup(false);   // V63dk
   px1bench::st = px1bench::State{};
   g_mock_millis = 5000; g_mock_free_heap = 20000;
@@ -277,7 +277,7 @@ int main(int argc, char** argv) {
       for (auto& a : acts) {
         resetWorld(); saved_world_exists = false; app_state = st.s; menu_cursor = (int8_t)c;
         if (st.s == STATE_MENU_LOG_FILES) menuLogRefreshFiles();
-        if (st.s == STATE_MENU_LOG_SETTINGS) menu_log_record_enabled = false;
+        if (st.s == STATE_MENU_LOG_SETTINGS) g_log.record_enabled = false;
         // These start a world (heavy engine work on host); they are recorded as skipped.
         if (a.sel && ((st.s == STATE_MENU_PLAY && c == 2) || (st.s == STATE_MENU_NEW_WORLD && menuTftItemIdForIndex(c) == MENU_ITEM_NEW_WORLD_START))) { P("[%s cursor %d %s] SKIPPED (starts a world)\n", st.name, c, a.name); continue; }
         if (st.s == STATE_MENU_LOG_WIPE_CONFIRM && c == 1 && a.sel) { /* wipes mock /logs; recreate afterwards */ }

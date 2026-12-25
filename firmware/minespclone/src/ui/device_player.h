@@ -35,9 +35,9 @@ static void updatePlayer(float dt) {
     memcpy(queued_command, (const void*)ws_ctrl.command_line, sizeof(queued_command));
     queued_command[sizeof(queued_command)-1]='\0';
     ws_ctrl.command_pending=false;
-    ws_console_capture=true;
+    g_net.ws_console_capture=true;
     worldHandleConsoleCommand(queued_command);
-    ws_console_capture=false;
+    g_net.ws_console_capture=false;
   }
   static bool space_was_down=false;
   static uint32_t last_space_press_ms=0;

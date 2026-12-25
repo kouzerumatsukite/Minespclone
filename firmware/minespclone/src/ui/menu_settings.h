@@ -281,10 +281,10 @@ MENU_ACT(maWfMode0) { if (in.select) menuWifiModePick(0); }
 MENU_ACT(maWfMode1) { if (in.select) menuWifiModePick(1); }
 MENU_ACT(maWfMode2) { if (in.select) menuWifiModePick(2); }
 // Captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
-MENU_VAL(mvWfPortal) { return net_portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
+MENU_VAL(mvWfPortal) { return g_net.portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maWfPortal) {
   (void)in;
-  net_portal_enabled = !net_portal_enabled;
+  g_net.portal_enabled = !g_net.portal_enabled;
   saveConfig();
   netPortalApply();
   menuRedraw();
@@ -300,25 +300,25 @@ MENU_ACT(maLgShow) {
 }
 // Log to Flash: OFF, Instant, 1s .. 60s (flush interval while recording). Position 0 = OFF, k = LOG_FLUSH_SECONDS[k-1].
 MENU_VAL(mvLgRecord) {
-  if (!menu_log_record_enabled) return MENU_STR("OFF");
-  const unsigned sec = LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5];
+  if (!g_log.record_enabled) return MENU_STR("OFF");
+  const unsigned sec = LOG_FLUSH_SECONDS[g_log.flush_index < LOG_FLUSH_COUNT ? g_log.flush_index : 5];
   return sec ? MENU_FMT("%us", sec) : MENU_STR("Instant");
 }
 MENU_ACT(maLgRecord) {
   const int positions = LOG_FLUSH_COUNT + 1;
-  const int cur = menu_log_record_enabled ? (int)log_flush_index + 1 : 0;
+  const int cur = g_log.record_enabled ? (int)g_log.flush_index + 1 : 0;
   const int next = (cur + (in.delta < 0 ? positions - 1 : 1)) % positions;
   const bool enabled = next != 0;
-  if (enabled) log_flush_index = (uint8_t)(next - 1);
+  if (enabled) g_log.flush_index = (uint8_t)(next - 1);
   const bool saved = menuLogSaveOptions();
-  if (enabled != menu_log_record_enabled) {
+  if (enabled != g_log.record_enabled) {
     const bool ok = menuLogSetRecording(enabled);
     if (ok && enabled) platformLog("[LOG] File recording enabled\n");
     else if (ok) platformLog("[LOG] File recording disabled\n");
     else if (enabled) platformLog("[LOG] ERROR | Could not enable file recording\n");
     else platformLog("[LOG] ERROR | Could not disable file recording\n");
   }
-  const unsigned sec = (unsigned)LOG_FLUSH_SECONDS[log_flush_index];   // 0 = Instant
+  const unsigned sec = (unsigned)LOG_FLUSH_SECONDS[g_log.flush_index];   // 0 = Instant
   if (enabled && !sec && saved) platformLog("[LOG] Flash flush instant (every line)\n");
   else if (enabled && !sec) platformLog("[LOG] Flash flush instant (every line) (not saved)\n");
   else if (enabled && saved) platformLog("[LOG] Flash flush every %u s\n", sec);
@@ -352,9 +352,9 @@ LOGCAT_ROW(Oled, LOGCAT_OLED)
 LOGCAT_ROW(Debug, LOGCAT_DEBUG)
 LOGCAT_ROW(Other, LOGCAT_OTHER)
 #undef LOGCAT_ROW
-MENU_VAL(mvLgWs) { return menu_log_ws_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
+MENU_VAL(mvLgWs) { return g_log.ws_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maLgWs) {
-  const bool enabled = !menu_log_ws_enabled;
+  const bool enabled = !g_log.ws_enabled;
   const bool saved = menuLogSetWs(enabled);
   if (enabled) platformLog("[LOG] WebSocket logging enabled%s\n", saved ? "" : " (not saved)");
   else platformLog("[LOG] WebSocket logging disabled%s\n", saved ? "" : " (not saved)");
@@ -384,9 +384,9 @@ MENU_ACT(maLgWipeConfirm) {
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 // Log Storage page. Sizes on this page are all in KB (one unit for the three rows).
-MENU_VAL(mvLgLimit) { return MENU_FMT("%u KB", (unsigned)LOG_LIMIT_KB[logLimitEffective(log_limit_index)]); }
+MENU_VAL(mvLgLimit) { return MENU_FMT("%u KB", (unsigned)LOG_LIMIT_KB[logLimitEffective(g_log.limit_index)]); }
 static void menuLogApplyLimit(uint8_t index) {
-  log_limit_index = index;
+  g_log.limit_index = index;
   const bool saved = menuLogSaveOptions();
   platformLog("[LOG] Log limit %lu B%s\n", (unsigned long)logLimitBytes(index), saved ? "" : " (not saved)");
 }
@@ -398,10 +398,10 @@ MENU_VAL(mvLgWindow) {
 }
 MENU_ACT(maLgWindow) {
   const uint8_t steps = LOG_PX1_WINDOW_COUNT + 2U, cur = logPx1WindowSetting();   // 256..2048, Auto, Off
-  log_px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
+  g_log.px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
   { char v[16]; platformLog("[LOG] PX1 window %s\n", mvLgWindow(v, sizeof v)); }
-  if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();   // also retries PX1 after a .txt fallback
+  if (g_log.record_enabled && !g_log.px1_suppressed) menuLogStartSession();   // also retries PX1 after a .txt fallback
   menuRedraw();
 }
 // PX1 match-finder table, same handling as the window.
@@ -411,27 +411,27 @@ MENU_VAL(mvLgTable) {
 }
 MENU_ACT(maLgTable) {
   const uint8_t steps = LOG_PX1_TABLE_COUNT + 1U, cur = logPx1TableSetting();
-  log_px1_table_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
+  g_log.px1_table_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
   { char v[16]; platformLog("[LOG] PX1 table %s\n", mvLgTable(v, sizeof v)); }
-  if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();
+  if (g_log.record_enabled && !g_log.px1_suppressed) menuLogStartSession();
   menuRedraw();
 }
 MENU_ACT(maLgLimit) {
   const uint8_t steps = (uint8_t)(logLimitMaxIndex() + 1U);   // only limits that fit this flash
-  const uint8_t cur = logLimitEffective(log_limit_index);
+  const uint8_t cur = logLimitEffective(g_log.limit_index);
   const uint8_t next = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogRefreshUsage();
-  if (menu_log_usage_bytes > logLimitBytes(next)) {
+  if (g_log.usage_bytes > logLimitBytes(next)) {
     // Lower than what is stored: ask before deleting anything.
-    log_limit_pending = next;
+    g_log.limit_pending = next;
     menuEnterPage(MENU_PAGE_LOG_TRIM_CONFIRM);
     return;
   }
   menuLogApplyLimit(next);
   menuRedraw();
 }
-MENU_VAL(mvLgUsage) { return MENU_FMT("%lu KB", (unsigned long)((menu_log_usage_bytes + 1023UL) / 1024UL)); }
+MENU_VAL(mvLgUsage) { return MENU_FMT("%lu KB", (unsigned long)((g_log.usage_bytes + 1023UL) / 1024UL)); }
 MENU_ACT(maLgUsage) { if (!in.select) return; menuLogRefreshUsage(); menuRedraw(); }
 MENU_VAL(mvFlashFree) {
   if (!flashguard::state.known) return "?";
@@ -446,22 +446,22 @@ MENU_ACT(maFlashFree) {
 }
 MENU_ACT(maLgTrimCancel) {
   if (!in.select) return;
-  log_limit_pending = 0xFF;
+  g_log.limit_pending = 0xFF;
   platformLog("[LOG] Log limit unchanged; old logs kept\n");
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 MENU_ACT(maLgTrimConfirm) {
   if (!in.select) return;
-  if (log_limit_pending < LOG_LIMIT_COUNT) {
-    menuLogApplyLimit(log_limit_pending);
+  if (g_log.limit_pending < LOG_LIMIT_COUNT) {
+    menuLogApplyLimit(g_log.limit_pending);
     unsigned removed = 0;
-    const uint32_t freed = menuLogTrimTo(logLimitBytes(log_limit_index), &removed);
+    const uint32_t freed = menuLogTrimTo(logLimitBytes(g_log.limit_index), &removed);
     platformLog("[LOG] Deleted %u old session log(s), freed %lu B; logs now use %lu B\n", removed,
-                (unsigned long)freed, (unsigned long)menu_log_usage_bytes);
-    if (menu_log_usage_bytes > logLimitBytes(log_limit_index))
+                (unsigned long)freed, (unsigned long)g_log.usage_bytes);
+    if (g_log.usage_bytes > logLimitBytes(g_log.limit_index))
       platformLog("[LOG] The open session alone is over the limit; it rolls over to a new file as it grows\n");
   }
-  log_limit_pending = 0xFF;
+  g_log.limit_pending = 0xFF;
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 
@@ -476,7 +476,7 @@ static void menuEraseAndRestart(uint8_t level) {
   if (level == 3) platformLog("[UI] Factory reset: settings and the whole file system, then restart\n");
   else if (level == 2) platformLog("[UI] Reset settings and delete session logs, then restart\n");
   else platformLog("[UI] Reset settings, then restart\n");
-  menu_log_record_enabled = false;
+  g_log.record_enabled = false;
   menuLogCloseRecorder();                                  // flushes and closes the open session first
   for (size_t i = 0; i < CONFIG_EEPROM_BYTES; ++i) EEPROM.write((int)i, 0xFF);   // no magic -> defaults on boot
   EEPROM.commit();

@@ -32,7 +32,7 @@ int main() {
   LittleFS.begin(); fs_ready = true; setDefaultConfig();
   g_mock_free_heap = 40000;
   // A recording session with some text: the benchmark closes it, uses it as input and starts a new one after.
-  menu_log_record_enabled = true; log_px1_window_index = 2; log_px1_table_index = 3;
+  g_log.record_enabled = true; g_log.px1_window_index = 2; g_log.px1_table_index = 3;
   CHECK(menuLogStartSession());
   std::string logged;
   for (int i = 0; i < 400; ++i) { char l[80]; snprintf(l, sizeof l, "[chunk] generated %d,%d,%d region %d in %d us\n", i % 9, i % 4, i % 7, i % 3, i * 37 % 9000); menuLogAppend(l); logged += l; }
@@ -44,7 +44,7 @@ int main() {
   { char b[16]; CHECK(std::string(mvExPx1Bench(b, sizeof b)) == "Run"); }
   // 2. Select starts it: logging paused, the session closed.
   handleMenuAction(0, 0, true);
-  CHECK(px1bench::running() && !menu_log_record_enabled && !log_px1);
+  CHECK(px1bench::running() && !g_log.record_enabled && !log_px1);
   { char b[16]; CHECK(std::string(mvExPx1Bench(b, sizeof b)) == "Text"); }
   CHECK(std::string(menuPx1BenchHint()).find("Collecting log text") != std::string::npos);
   px1bench::service();
@@ -63,7 +63,7 @@ int main() {
   CHECK(count(res, " ok\n") == 20 && res.find("MISMATCH") == std::string::npos);
   CHECK(res.find("2048 scan   : ") != std::string::npos && res.find(" 256 256 B  : ") != std::string::npos);
   CHECK(!has(px1bench::path(px1bench::P_SRC)) && !has(px1bench::path(px1bench::P_OUT)) && !has(px1bench::path(px1bench::P_RAW)));
-  CHECK(menu_log_record_enabled && log_px1 && firstSession != menu_log_record_path);
+  CHECK(g_log.record_enabled && log_px1 && firstSession != menu_log_record_path);
   // The results also went into the new session through platformLog.
   CHECK(menuLogStartSession());
   { LogReader r; std::string prev = "/logs/session_000002.px1"; CHECK(r.open(prev.c_str())); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
@@ -86,7 +86,7 @@ int main() {
   px1bench::service();   // source
   // 5. Leaving the page stops it and cleans up; logging resumes.
   app_state = STATE_MENU_OTHERS; px1bench::service();
-  CHECK(px1bench::st.phase == px1bench::STOPPED && menu_log_record_enabled && log_px1);
+  CHECK(px1bench::st.phase == px1bench::STOPPED && g_log.record_enabled && log_px1);
   CHECK(!has(px1bench::path(px1bench::P_SRC)) && !has(px1bench::path(px1bench::P_OUT)));
   app_state = STATE_MENU_EXPERIMENTAL;
   CHECK(std::string(menuPx1BenchHint()).find("Stopped:") != std::string::npos);
@@ -94,9 +94,9 @@ int main() {
   handleMenuAction(0, 0, true); CHECK(px1bench::running());
   handleMenuAction(0, 0, true); CHECK(px1bench::st.phase == px1bench::STOPPED);
   // 7. With logging off it runs and leaves logging off.
-  menu_log_record_enabled = false; menuLogCloseRecorder();
+  g_log.record_enabled = false; menuLogCloseRecorder();
   handleMenuAction(0, 0, true); runToEnd();
-  CHECK(px1bench::st.phase == px1bench::DONE && !menu_log_record_enabled && !log_px1);
+  CHECK(px1bench::st.phase == px1bench::DONE && !g_log.record_enabled && !log_px1);
   std::printf("[PX1-BENCH] %s (%d failed checks)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;
 }

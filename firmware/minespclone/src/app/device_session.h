@@ -236,7 +236,7 @@ static void loadConfig() {
   if (EEPROM.read(sizeof(DeviceConfigV1)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(DeviceConfigV1)+16);
   {  // Portal + DNS switch, high nibble 0xC0 marks it as written; default on
     const uint8_t pb = EEPROM.read(sizeof(DeviceConfigV1)+18);
-    net_portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
+    g_net.portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
   }
   {  // USB host switch, high nibble 0xD0 marks it as written; default off
     const uint8_t ub = EEPROM.read(sizeof(DeviceConfigV1)+19);
@@ -327,7 +327,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+11,output_mode_saved_oled == 0xFF ? (uint8_t)1 : output_mode_saved_oled);   // 4x4 Bayer
   EEPROM.write(sizeof(DeviceConfigV1)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
   EEPROM.write(sizeof(DeviceConfigV1)+17,0x5F);
-  EEPROM.write(sizeof(DeviceConfigV1)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
+  EEPROM.write(sizeof(DeviceConfigV1)+18,(uint8_t)(0xC0 | (g_net.portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));
   EEPROM.write(sizeof(DeviceConfigV1)+21,(uint8_t)(0x90 | (unknown_fog & 1)));
