@@ -79,7 +79,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - Build: `./platforms/nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).
    - Keep compiled objects named `*.c.o` / `*.cpp.o` so `eagle.app.v6.common.ld.h` routes flash code to `.irom0.text` instead of overflowing IRAM.
    - `nonos_boot.c` caps heap at `0x3FFFC000` (`dram0_0_seg` end) and wraps `spi_flash_read` (`-Wl,--wrap=spi_flash_read`) to supply default `phy_init_data` on blank flash.
-   - Wrap to a flashable `.bin` using Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq <FLASH_MHZ> --flash_size 4M`; the NONOS SDK sets the flash clock from this header field after boot, so a `40` header runs a `FLASH_MHZ=80` build at 40 MHz).
+   - The script writes the flashable `build/minespclone_nonos.bin` (flash at `0x0`) with Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq <FLASH_MHZ> --flash_size 4M`; set `ESP8266_CORE_DIR` if the core is not two folders above the SDK. Do not use `esptool elf2image` here: `.irom0.text` starts at flash `0x1010`, so its two files overlap; the NONOS SDK sets the flash clock from this header field after boot, so a `40` header runs a `FLASH_MHZ=80` build at 40 MHz).
 
 3. **`nosdk8266` (bare-metal, no Wi-Fi, ~11 s clean build)**
    - Build: `MAIN_MHZ=160 ./platforms/nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).

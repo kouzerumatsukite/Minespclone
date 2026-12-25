@@ -184,9 +184,20 @@ printf "  DRAM  (free heap):   %6d B (%.2f KiB)  [ETS/ROM+stack: %d B above 0x3F
 printf "  IROM  (.irom0.text): %6d / 1044464 B (%.1f KiB)\n" "$IROM_USED" "$(awk "BEGIN{printf \"%.1f\", $IROM_USED/1024}")"
 echo "  ELF: $OUT_DIR/minespclone_nonos.elf"
 
-if command -v esptool.py >/dev/null 2>&1; then
-  echo "[nonos8266] Generating flash images via esptool.py..."
-  esptool.py --chip esp8266 elf2image --flash_mode dio --flash_size 4MB \
-    -o "$OUT_DIR/minespclone_nonos-" "$OUT_DIR/minespclone_nonos.elf"
-  echo "  Flash with: esptool.py --chip esp8266 write_flash 0x00000 $OUT_DIR/minespclone_nonos-0x00000.bin 0x10000 $OUT_DIR/minespclone_nonos-0x10000.bin"
+# Flash image: eboot + app in one .bin at 0x0, the same way CI builds it (.github/workflows/static.yml).
+# The linker script puts .irom0.text at flash 0x1010, right behind eboot, so esptool's elf2image cannot be used:
+# its RAM-segment file at 0x0 runs past 0x1010 and overlaps the IROM file.
+ESP8266_CORE_DIR="${ESP8266_CORE_DIR:-$(cd "$NONOS_SDK_DIR/../.." && pwd)}"
+ELF2BIN="$ESP8266_CORE_DIR/tools/elf2bin.py"
+EBOOT="$ESP8266_CORE_DIR/bootloaders/eboot/eboot.elf"
+CC_PATH="$(command -v "$CC" || true)"
+if [ -f "$ELF2BIN" ] && [ -f "$EBOOT" ] && [ -n "$CC_PATH" ]; then
+  echo "[nonos8266] Generating flash image via elf2bin.py (eboot + app, flash ${FLASH_MHZ:-80} MHz)..."
+  rm -f "$OUT_DIR"/minespclone_nonos-0x*.bin
+  python3 "$ELF2BIN" --eboot "$EBOOT" --app "$OUT_DIR/minespclone_nonos.elf" \
+    --flash_mode dio --flash_freq "${FLASH_MHZ:-80}" --flash_size 4M \
+    --path "$(dirname "$CC_PATH")" --out "$OUT_DIR/minespclone_nonos.bin"
+  echo "  Flash with: esptool --chip esp8266 write-flash 0x00000 $OUT_DIR/minespclone_nonos.bin"
+else
+  echo "[nonos8266] Skipping flash image: elf2bin.py or eboot.elf not found under $ESP8266_CORE_DIR (set ESP8266_CORE_DIR)."
 fi
