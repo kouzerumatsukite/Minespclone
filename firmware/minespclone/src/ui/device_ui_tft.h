@@ -418,14 +418,14 @@ static deviceUiKeyboard::Backend wifiKeyboardTftBackend = {
 static void renderWifiManagerTft() {
   const uint16_t bg = rgb565(10, 15, 28);
   const uint16_t head = rgb565(20, 35, 60);
-  if (wifi_ui_page != 2) {
+  if (g_wifi_session.ui_page != 2) {
     lcd.fillScreen(bg);
     lcd.fillRect(0, 0, SCREEN_W, 16, head);
-    if (wifi_ui_page == 1) deviceUiDrawTextf(4, 4, TFT_CYAN, head, "SCAN WI-FI");
+    if (g_wifi_session.ui_page == 1) deviceUiDrawTextf(4, 4, TFT_CYAN, head, "SCAN WI-FI");
     else deviceUiDrawTextf(4, 4, TFT_CYAN, head, "WI-FI CONNECT");
   }
 
-  if (wifi_ui_page == 1) {
+  if (g_wifi_session.ui_page == 1) {
     if (g_wifi_ui.scan_state == 1) {
       deviceUiDrawTextf(8, 40, TFT_YELLOW, bg, "Scanning nearby networks...");
       deviceUiDrawTextf(8, 54, TFT_LIGHTGREY, bg, "Please wait");
@@ -456,15 +456,15 @@ static void renderWifiManagerTft() {
       }
     }
     if (g_wifi_ui.scan_state != 1) deviceUiDrawTextf(4, 116, TFT_CYAN, bg, "UP/DN  SELECT");
-  } else if (wifi_ui_page == 2) {
+  } else if (g_wifi_session.ui_page == 2) {
     deviceUiKeyboard::State keyboardState = {
       g_wifi_ui.keyboard_upper != 0,
       g_wifi_ui.keyboard_numbers != 0,
       g_wifi_ui.keyboard_symbols != 0,
       g_wifi_ui.password_visible != 0,
       g_wifi_ui.keyboard_key,
-      wifi_candidate_ssid,
-      wifi_password_input,
+      g_wifi_session.candidate_ssid,
+      g_wifi_session.password_input,
       g_wifi_ui.keyboard_lock,
       g_wifi_ui.password_cursor,
       wifiCaretOn(millis()),
@@ -472,18 +472,18 @@ static void renderWifiManagerTft() {
     };
     g_wifi_ui.caret_shown = (int8_t)keyboardState.caretOn;
     deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
-  } else if (wifi_ui_page == 3) {
-    const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
-    if (wifi_manager_connect_state == 1) deviceUiDrawTextf(8, 38, statusFg, bg, "Connecting...");
-    else if (wifi_manager_connect_state == 2) deviceUiDrawTextf(8, 38, statusFg, bg, "Connected!");
+  } else if (g_wifi_session.ui_page == 3) {
+    const uint16_t statusFg = g_wifi_session.manager_connect_state == 1 ? TFT_YELLOW : g_wifi_session.manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
+    if (g_wifi_session.manager_connect_state == 1) deviceUiDrawTextf(8, 38, statusFg, bg, "Connecting...");
+    else if (g_wifi_session.manager_connect_state == 2) deviceUiDrawTextf(8, 38, statusFg, bg, "Connected!");
     else deviceUiDrawTextf(8, 38, statusFg, bg, "Connection failed");
-    deviceUiDrawTextf(8, 54, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
-    if (wifi_manager_connect_state == 1) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Waiting for DHCP...");
-    else if (wifi_manager_connect_state == 2) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Credentials saved");
+    deviceUiDrawTextf(8, 54, TFT_WHITE, bg, "%.20s", g_wifi_session.candidate_ssid);
+    if (g_wifi_session.manager_connect_state == 1) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Waiting for DHCP...");
+    else if (g_wifi_session.manager_connect_state == 2) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Credentials saved");
     else deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Saved settings unchanged");
     deviceUiDrawTextf(8, 112, TFT_LIGHTGREY, bg, "SELECT: RETURN");
   }
-  if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
+  if (g_wifi_session.ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
 
 // Title bar of every TFT menu screen (title left, page text right).
@@ -619,7 +619,7 @@ static void renderMenuScreenTft() {
     menu_dirty = false; renderLogConvTft(); return;
   }
   if (g_menu.show_mem_diag) { renderMemDiagTft(); return; }
-  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
+  if (app_state == STATE_MENU_WIFI && g_wifi_session.ui_page != 0) {
     // These pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
     // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
     // and with Debug Trace a loop: each render logged a trace line that caused the next render).

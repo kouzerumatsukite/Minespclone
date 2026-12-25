@@ -122,7 +122,7 @@ int main() {
     player.x=20.5f;player.z=20.5f;player.y=8;player.yaw=.6f;player.pitch=-.6f;
     cfg.max_ray_steps=128;cfg.interlaced_lcd=false;rebuildRenderYBounds();owners();
     for(int rm=0;rm<5;++rm){renderer_mode=rm;vertical_sweep=rm==1;plane_width=16;if(rm>=2)assert(preparePlaneLanes(16));
-      bench_render_failed=false;engineRenderViewport();assert(!bench_render_failed);uint32_t h=2166136261u;for(auto px:native_framebuffer)h=(h^px)*16777619u;
+      g_bench.render_failed=false;engineRenderViewport();assert(!g_bench.render_failed);uint32_t h=2166136261u;for(auto px:native_framebuffer)h=(h^px)*16777619u;
       if(mode<0)hashes[rm]=h;else assert(hashes[rm]==h);}
   }
   puts("[SURFACE LIVE] oracle, boundaries, all voxels/summaries, sibling, reserve, save failure, promotion and renderer parity OK");

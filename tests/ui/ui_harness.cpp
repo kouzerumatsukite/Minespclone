@@ -46,7 +46,7 @@ static EngineConfig g_cfg0; static ViewSelection g_view0; static uint8_t g_mode0
 static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; g_log.limit_index = LOG_LIMIT_DEFAULT; g_log.limit_pending = 0xFF;
   view_selection = g_view0; stream_order_view = g_order0; res_features = g_features0;
-  g_menu.show_log = false; g_menu.show_file_log = false; wifi_ui_page = 0; g_menu.history_scroll = 0;
+  g_menu.show_log = false; g_menu.show_file_log = false; g_wifi_session.ui_page = 0; g_menu.history_scroll = 0;
   g_menu.show_mem_diag = false;   // V63ga
   logconv::cancel(); logconv::st = logconv::State{}; log_pick_mode = false;   // V63gf
   usbhost::end(); usb_host_enabled = false;   // V63gm: the Experimental row turns the host on
@@ -158,7 +158,7 @@ static void oledSection() {
   // scan, live log, saved log) must still be drawn, not the plain menu page (bug seen on hardware, V63aq).
   P("\n## OLED special screens through renderMenuScreen\n");
   {
-    resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 1; g_wifi_ui.scan_state = 2; g_wifi_ui.scan_count = 2; g_wifi_ui.scan_cursor = 0;
+    resetWorld(); app_state = STATE_MENU_WIFI; g_wifi_session.ui_page = 1; g_wifi_ui.scan_state = 2; g_wifi_ui.scan_count = 2; g_wifi_ui.scan_cursor = 0;
     if (!g_wifi_ui.scan_ssids) g_wifi_ui.scan_ssids = (char (*)[32])malloc(12U * 32U);   // V63dt: allocated on scan results
     strcpy(g_wifi_ui.scan_ssids[0], "HomeNet"); strcpy(g_wifi_ui.scan_ssids[1], "Guest"); g_wifi_ui.scan_rssi[0] = -50; g_wifi_ui.scan_rssi[1] = -70; g_wifi_ui.scan_locked[0] = 1; g_wifi_ui.scan_locked[1] = 0;
     menu_dirty = true; g_menu.status_dirty = g_menu.console_dirty = false;
@@ -168,7 +168,7 @@ static void oledSection() {
     deviceOledScreens::renderScan(oled_menu_canvas, v);
     const uint32_t direct = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
     P("wifi scan page via renderMenuScreen == direct scan render: %s\n", viaMenu == direct ? "yes" : "NO");
-    wifi_ui_page = 0; menu_dirty = true; renderMenuScreen();
+    g_wifi_session.ui_page = 0; menu_dirty = true; renderMenuScreen();
     P("wifi settings page differs from scan page: %s\n", fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE) != direct ? "yes" : "NO");
     resetWorld(); app_state = STATE_MENU_LOG_SETTINGS; g_menu.show_log = true; menu_dirty = true; g_menu.status_dirty = g_menu.console_dirty = false;
     renderMenuScreen(); const uint32_t live = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
@@ -179,14 +179,14 @@ static void oledSection() {
   // Keyboard: shift (one-shot, double press = lock), the uppercase typing fix, and the SYM layer.
   P("\n## OLED keyboard shift behaviour\n");
   {
-    resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 2; wifi_password_input[0] = 0;
+    resetWorld(); app_state = STATE_MENU_WIFI; g_wifi_session.ui_page = 2; g_wifi_session.password_input[0] = 0;
     g_wifi_ui.keyboard_upper = g_wifi_ui.keyboard_numbers = g_wifi_ui.keyboard_symbols = g_wifi_ui.keyboard_lock = false;
     // V63bw: keys are table entries; (2,0) = shift, (3,0) = ?123, (2,c) = third character row column c-1, else (row,col).
     auto press = [&](int r, int c) {
       const int i = (r == 2 && c == 0) ? kb::find(kb::SHIFT) : (r == 3 && c == 0) ? kb::find(kb::MODE)
                   : kb::findChar((uint8_t)r, (uint8_t)(r == 2 ? c - 1 : c));
       g_wifi_ui.keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
-    auto state = [&](const char* what) { P("%-34s upper=%d lock=%d num=%d sym=%d text=\"%s\"\n", what, g_wifi_ui.keyboard_upper, g_wifi_ui.keyboard_lock, g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols, wifi_password_input); };
+    auto state = [&](const char* what) { P("%-34s upper=%d lock=%d num=%d sym=%d text=\"%s\"\n", what, g_wifi_ui.keyboard_upper, g_wifi_ui.keyboard_lock, g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols, g_wifi_session.password_input); };
     press(2, 0); state("shift once"); press(0, 0); state("type q (row 1)"); press(0, 0); state("type q again (one-shot used up)");
     press(2, 0); press(2, 0); state("shift twice = caps lock"); press(1, 0); press(1, 1); press(2, 1); state("a s z (rows 2 and 3)");
     press(2, 0); state("shift third time = off"); press(0, 1); state("type w");

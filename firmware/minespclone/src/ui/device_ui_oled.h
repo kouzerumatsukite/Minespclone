@@ -131,19 +131,19 @@ static void oledMenuPresent() {
 // is too (renderOledMenuPage). Before, the saved-log viewer ran its file reads on top of the page's unused ~770 B
 // frame and the About arrays; the owner's V63dv capture showed 576 B of stack left while viewing a long log.
 static __attribute__((noinline)) void renderOledWifiPage() {
-  if (wifi_ui_page == 1) {
+  if (g_wifi_session.ui_page == 1) {
     deviceOledScreens::ScanView v{g_wifi_ui.scan_state, g_wifi_ui.scan_count, g_wifi_ui.scan_cursor, g_wifi_ui.scan_ssids,
                                   g_wifi_ui.scan_rssi, g_wifi_ui.scan_locked, (unsigned)(millis() / 250U)};
     deviceOledScreens::renderScan(oled_menu_canvas, v);
-  } else if (wifi_ui_page == 2) {
+  } else if (g_wifi_session.ui_page == 2) {
     deviceOledScreens::KeyboardView v{g_wifi_ui.keyboard_upper != 0, g_wifi_ui.keyboard_numbers != 0, g_wifi_ui.keyboard_symbols != 0,
                                       g_wifi_ui.password_visible != 0, g_wifi_ui.keyboard_key,
-                                      wifi_candidate_ssid, wifi_password_input, g_wifi_ui.keyboard_lock,
+                                      g_wifi_session.candidate_ssid, g_wifi_session.password_input, g_wifi_ui.keyboard_lock,
                                       g_wifi_ui.password_cursor, wifiCaretOn(millis()), g_wifi_ui.clear_armed};
     g_wifi_ui.caret_shown = (int8_t)v.caretOn;
     deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
   } else {
-    deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
+    deviceOledScreens::renderConnect(oled_menu_canvas, g_wifi_session.manager_connect_state, g_wifi_session.candidate_ssid);
   }
 }
 
@@ -225,7 +225,7 @@ static void renderLogConvOled();                        // Log conversion screen
 static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
   // over the plain menu page every time it is asked to draw.
-  const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
+  const bool wifiPage = app_state == STATE_MENU_WIFI && g_wifi_session.ui_page != 0;
   if (!wifiPage && !g_menu.show_log && !g_menu.show_file_log && !g_menu.show_mem_diag && !logconv::visible()) return false;
   if (logconv::visible()) renderLogConvOled();
   else if (g_menu.show_mem_diag) renderOledMemDiag();

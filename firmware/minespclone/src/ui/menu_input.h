@@ -10,7 +10,7 @@ static void menuEnterPage(MenuPageId page) {
     app_state = STATE_MENU_PLAY;
     menu_cursor = saved_world_exists ? 2 : 3;
   } else {
-    if (page == MENU_PAGE_WIFI_SETTINGS) { wifi_ui_page = 0; wifiScanRelease(); }
+    if (page == MENU_PAGE_WIFI_SETTINGS) { g_wifi_session.ui_page = 0; wifiScanRelease(); }
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
     if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // From the saved settings
@@ -56,7 +56,7 @@ static void uiTrace() {
   static int last_state = -1;
   static int last_kind = -1;
   static bool seen_play = false;
-  const int kind = g_menu.show_mem_diag ? 9 : g_menu.show_log ? 1 : (g_menu.show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
+  const int kind = g_menu.show_mem_diag ? 9 : g_menu.show_log ? 1 : (g_menu.show_file_log ? 2 : (app_state == STATE_MENU_WIFI && g_wifi_session.ui_page ? 2 + g_wifi_session.ui_page : 0));
   if (last_state < 0) {
     platformLog("[UI] boot: menu on %s, gameplay output on %s\n", UI_MENU_KIND, UI_GAME_SCREEN);
   }
@@ -140,7 +140,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     if (!oled2::demoActive()) menuRedraw();
     return;
   }
-  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
+  if (app_state == STATE_MENU_WIFI && g_wifi_session.ui_page != 0) {
     wifiManagerHandleInput(nav_dir, adj_dir, select_pressed);
     return;
   }
@@ -404,10 +404,10 @@ static void updateMenuInput() {
           bool dm = false, dp = false, ds = false, dhome = false;
           dispatchSerialRemotePacket(menu_pkt, now, false, dm, dp, ds, dhome);
           if (dhome) {
-            if (wifi_ui_page == 1 || wifi_ui_page == 2) {
-              WiFi.scanDelete(); wifi_password_input[0] = '\0'; applyWifiConfig();
+            if (g_wifi_session.ui_page == 1 || g_wifi_session.ui_page == 2) {
+              WiFi.scanDelete(); g_wifi_session.password_input[0] = '\0'; applyWifiConfig();
             }
-            wifi_ui_page = 0; wifiScanRelease();
+            g_wifi_session.ui_page = 0; wifiScanRelease();
             app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
           }
           menu_pkt_active = false; menu_pkt_len = 0;
@@ -435,12 +435,12 @@ static void updateMenuInput() {
       else if (c == 'd' || c == 'D' || c == 'l' || c == 'L') adj_dir = +1;
       else if (c == ' ' || c == '\r' || c == '\n' || c == 'e' || c == 'E') sel = true;
       else if (c == 'm' || c == 'M') {
-        if (wifi_ui_page == 1 || wifi_ui_page == 2) {
+        if (g_wifi_session.ui_page == 1 || g_wifi_session.ui_page == 2) {
           WiFi.scanDelete();
-          wifi_password_input[0] = '\0';
+          g_wifi_session.password_input[0] = '\0';
           applyWifiConfig();
         }
-        wifi_ui_page = 0; wifiScanRelease();
+        g_wifi_session.ui_page = 0; wifiScanRelease();
         app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
       }
     }

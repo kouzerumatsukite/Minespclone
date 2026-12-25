@@ -22,8 +22,8 @@ int main(){
       player.y=y;player.yaw=yaw;player.pitch=pitch;
       for(int fog:{0,1}){
         unknown_fog=fog;cfg.fog_enabled=fog;sky_cloud_mode=fog?CLOUD_FANCY:CLOUD_OFF;
-        prof={};bench_active=true;bench_warmup=false;bench_render_failed=false;
-        engineRenderViewport();assert(!bench_render_failed);bench_active=false;
+        prof={};g_bench.active=true;g_bench.warmup=false;g_bench.render_failed=false;
+        engineRenderViewport();assert(!g_bench.render_failed);g_bench.active=false;
         visits+=prof.visits;cacheHits+=prof.cacheHits;cacheMisses+=prof.cacheMisses;reuse+=prof.emptyReuse;events+=prof.iterativeEvents;hits+=prof.hits;++frames;
         for(unsigned i=0;i<SCREEN_W*VIEW_H;++i)hash=(hash^native_framebuffer[i])*16777619u;
       }

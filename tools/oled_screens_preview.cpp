@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
   // TFT output modes: the real renderer with each style, colour PPM per mode.
   cfg.interlaced_lcd = false;
   for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
-    output_mode = (uint8_t)m; applyOutputMode();
+    g_output.output_mode = (uint8_t)m; applyOutputMode();
     memset(native_framebuffer, 0, sizeof(native_framebuffer));
     engineRenderViewport();
     char path[200]; snprintf(path, sizeof path, "%s/tft_mode_%d.ppm", gDir.c_str(), m);
@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 128 * VIEW_H; ++i) { uint16_t q = native_framebuffer[i]; unsigned char a[3] = {(unsigned char)(((q >> 11) & 31) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31)}; fwrite(a, 1, 3, f); }
     fclose(f);
   }
-  output_mode = 0; applyOutputMode();
+  g_output.output_mode = 0; applyOutputMode();
   fprintf(stderr, "[OLED-SCREENS] wrote 14 frames to %s/\n", gDir.c_str());
   return 0;
 }

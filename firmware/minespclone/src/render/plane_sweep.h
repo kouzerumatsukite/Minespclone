@@ -303,7 +303,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   const int width=plane_width;
-  if(!plane_lanesSoA || plane_lane_capacitySoA!=(unsigned)width) {bench_render_failed=true; return;}
+  if(!plane_lanesSoA || plane_lane_capacitySoA!=(unsigned)width) {g_bench.render_failed=true; return;}
   const PlaneLaneView lanes=planeLaneView(width);
 
   PlaneCacheWord cache[8];
@@ -661,7 +661,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   const int width=plane_width;
-  if(!plane_lanesAoS || plane_lane_capacityAoS!=(unsigned)width) {bench_render_failed=true; return;}
+  if(!plane_lanesAoS || plane_lane_capacityAoS!=(unsigned)width) {g_bench.render_failed=true; return;}
   PlaneLane *lanes=plane_lanesAoS;
 
   PlaneCacheWord cache[8];

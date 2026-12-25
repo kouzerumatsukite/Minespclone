@@ -29,12 +29,12 @@ struct Snap{std::vector<uint16_t> px;std::vector<uint8_t> unk,touched;unsigned h
 static Snap renderMode(int mode){
   renderer_mode=mode;vertical_sweep=false;plane_width=16;
   assert(preparePlaneLanes(16));
-  bench_render_failed=false;lcd_interlace_phase=0;
+  g_bench.render_failed=false;lcd_interlace_phase=0;
   memset(native_framebuffer,0,sizeof(native_framebuffer));
   if(res_first_unknown&&window_bitmap_bytes)memset(res_first_unknown,0,window_bitmap_bytes);
   memset(res_touched,0,sizeof(res_touched));res_metrics.frame_holes=0;
   engineRenderViewport();if(cfg.interlaced_lcd)engineRenderViewport();
-  assert(!bench_render_failed);
+  assert(!g_bench.render_failed);
   Snap s;s.px.assign(native_framebuffer,native_framebuffer+SCREEN_W*VIEW_H);
   if(res_first_unknown)s.unk.assign(res_first_unknown,res_first_unknown+window_bitmap_bytes);
   s.touched.assign(res_touched,res_touched+sizeof(res_touched));s.holes=res_metrics.frame_holes;

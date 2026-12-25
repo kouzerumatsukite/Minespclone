@@ -11,10 +11,10 @@ static void compare() {
   for(int mode:{3,4}) {
     renderer_mode=mode;vertical_sweep=false;plane_width=16;
     assert(preparePlaneLanes(16));assert(plane_lane_capacityAoS==16 && !plane_lanesSoA);
-    bench_render_failed=false;lcd_interlace_phase=0;
+    g_bench.render_failed=false;lcd_interlace_phase=0;
     memset(native_framebuffer,0,sizeof(native_framebuffer));
     engineRenderViewport();if(cfg.interlaced_lcd)engineRenderViewport();
-    assert(!bench_render_failed);
+    assert(!g_bench.render_failed);
     if(mode==3)memcpy(reference,native_framebuffer,sizeof(reference));
     else {
       unsigned diff=0;for(unsigned i=0;i<SCREEN_W*VIEW_H;++i)diff+=reference[i]!=native_framebuffer[i];
