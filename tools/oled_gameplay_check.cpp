@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
   g_fs_root = "/tmp/mock_fs_game"; system("rm -rf /tmp/mock_fs_game && mkdir -p /tmp/mock_fs_game/logs");
   setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;
   // V63bs: same boot path as the device in OLED-only mode (forced by MINESPCLONE_SSD1306_MENU_ONLY=1).
-  output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
+  g_display.output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
   if (!oledMenuAttachPanel()) { fprintf(stderr, "[GAME] SSD1306 attach failed\n"); return 1; }
   // OLED only: GPIO13 is the panel's SDA, so nothing may reach the TFT (its SPI MOSI is the same pin).
   // Splash and every menu page are drawn here; gameplay frames follow below. lcd.bus_ops is checked at the end.
@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
   app_state = STATE_PLAYING;
   int bad = 0;
   for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
-    output_mode = (uint8_t)m; applyOutputMode(); oled_game_clear_pending = true;
+    g_output.output_mode = (uint8_t)m; applyOutputMode(); oled_game_clear_pending = true;
     cfg.interlaced_lcd = false; lcd_interlace_phase = 0; g_mock_millis += 300;
     renderFrame(12.0f);
     int lit = 0;
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
   for (int rm : {0, 1, 2, 3}) {
     renderer_mode = rm; vertical_sweep = (rm == 1); plane_width = 32;
     for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
-      output_mode = (uint8_t)m; applyOutputMode(); cfg.interlaced_lcd = false;
+      g_output.output_mode = (uint8_t)m; applyOutputMode(); cfg.interlaced_lcd = false;
       auto draw = [&](bool windowed) {
         oled_menu_canvas.clear(); fs_last_y = 1000; g_mock_millis = 9000;
         if (renderer_mode >= 2) preparePlaneLanes(plane_width);
@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
   for (int rm : {0, 1, 2, 3}) {
     renderer_mode = rm; vertical_sweep = (rm == 1); plane_width = 32;
     for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
-      output_mode = (uint8_t)m; applyOutputMode();
+      g_output.output_mode = (uint8_t)m; applyOutputMode();
       auto frame = [&](bool il) {
         cfg.interlaced_lcd = il; g_mock_millis = 9000; fs_last_y = 1000;
         if (renderer_mode >= 2) preparePlaneLanes(plane_width);

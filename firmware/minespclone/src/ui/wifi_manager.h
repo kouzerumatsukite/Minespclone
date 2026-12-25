@@ -14,7 +14,7 @@ struct WifiUiState {
   int8_t scan_rssi[12] = {};
   bool scan_locked[12] = {};
   uint8_t keyboard_key = 0;                    // Selected key, index into kb::KEYS (keyboard_layout.h)
-  uint8_t password_cursor = 0;                 // Caret in wifi_password_input (clamped to its length when used)
+  uint8_t password_cursor = 0;                 // Caret in g_wifi_session.password_input (clamped to its length when used)
   uint32_t caret_t0 = 0;
   int8_t caret_shown = -1;                     // phase last drawn (-1 = none yet)
   bool clear_armed = false;
@@ -44,7 +44,7 @@ static void wifiManagerStartScan() {
   g_wifi_ui.scan_cursor = 0;
   g_wifi_ui.scan_state = 1;
   g_wifi_ui.scan_started_ms = millis();
-  wifi_ui_page = 1;
+  g_wifi_session.ui_page = 1;
   menu_dirty = true;
   menu_sync_req = true;
   const int8_t started = (int8_t)WiFi.scanNetworks(true, true);
@@ -55,7 +55,7 @@ static void wifiManagerStartScan() {
 }
 
 static void wifiManagerPollScan() {
-  if (app_state != STATE_MENU_WIFI || wifi_ui_page != 1 || g_wifi_ui.scan_state != 1) return;
+  if (app_state != STATE_MENU_WIFI || g_wifi_session.ui_page != 1 || g_wifi_ui.scan_state != 1) return;
   const int16_t result = (int16_t)WiFi.scanComplete();
   if (result >= 0) {
     g_wifi_ui.scan_count = 0;
@@ -89,8 +89,8 @@ static void wifiManagerPollScan() {
 
 static void wifiManagerBeginPassword(unsigned index) {
   if (index >= g_wifi_ui.scan_count) return;
-  platformSnprintf(wifi_candidate_ssid, sizeof(wifi_candidate_ssid), "%s", g_wifi_ui.scan_ssids[index]);
-  wifi_password_input[0] = '\0';
+  platformSnprintf(g_wifi_session.candidate_ssid, sizeof(g_wifi_session.candidate_ssid), "%s", g_wifi_ui.scan_ssids[index]);
+  g_wifi_session.password_input[0] = '\0';
   g_wifi_ui.keyboard_key = 0;
   g_wifi_ui.password_cursor = 0;
   g_wifi_ui.clear_armed = false;
@@ -100,14 +100,14 @@ static void wifiManagerBeginPassword(unsigned index) {
   g_wifi_ui.keyboard_symbols = false;
   g_wifi_ui.keyboard_lock = false;
   g_wifi_ui.password_visible = false;
-  wifi_manager_connect_state = 0;
-  wifi_ui_page = 2;
+  g_wifi_session.manager_connect_state = 0;
+  g_wifi_session.ui_page = 2;
   menu_dirty = true;
   menu_sync_req = true;
 }
 
 static void wifiManagerConnectCandidate() {
-  if (!wifi_candidate_ssid[0]) return;
+  if (!g_wifi_session.candidate_ssid[0]) return;
   WiFi.scanDelete();
   WiFi.disconnect(false);
   WiFi.persistent(false);
@@ -128,11 +128,11 @@ static void wifiManagerConnectCandidate() {
   ws_ctrl.sta_failed = false;
   ws_ctrl.sta_start_ms = millis();
   platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Connecting...");
-  wifi_candidate_pending = true;
-  wifi_manager_connect_state = 1;
-  wifi_ui_page = 3;
-  WiFi.begin(wifi_candidate_ssid, wifi_password_input);
-  platformLog("[WIFI] Connecting to selected network: %.31s\n", wifi_candidate_ssid);
+  g_wifi_session.candidate_pending = true;
+  g_wifi_session.manager_connect_state = 1;
+  g_wifi_session.ui_page = 3;
+  WiFi.begin(g_wifi_session.candidate_ssid, g_wifi_session.password_input);
+  platformLog("[WIFI] Connecting to selected network: %.31s\n", g_wifi_session.candidate_ssid);
   menu_dirty = true;
   menu_sync_req = true;
 }
@@ -147,7 +147,7 @@ static bool wifiKeyboardNavigate(int dx, int dy) {
 }
 static void wifiKeyboardSnap() { kb::snap(wifiKeyboardPage(), g_wifi_ui.keyboard_key); }
 static void wifiKeyboardType(char ch) {   // Inserts at the cursor
-  kb::insertAt(wifi_password_input, sizeof(wifi_password_input), g_wifi_ui.password_cursor, ch);
+  kb::insertAt(g_wifi_session.password_input, sizeof(g_wifi_session.password_input), g_wifi_ui.password_cursor, ch);
 }
 
 static void wifiManagerKeyboardAction() {
@@ -158,24 +158,24 @@ static void wifiManagerKeyboardAction() {
   g_wifi_ui.clear_armed = false;
   switch (key.kind) {
     case kb::CLR:   // first press arms ("OK?"), the second clears
-      if (clearWasArmed) { wifi_password_input[0] = '\0'; g_wifi_ui.password_cursor = 0; }
+      if (clearWasArmed) { g_wifi_session.password_input[0] = '\0'; g_wifi_ui.password_cursor = 0; }
       else { g_wifi_ui.clear_armed = true; g_wifi_ui.clear_armed_at = millis(); }
       break;
     case kb::SHOW: g_wifi_ui.password_visible = !g_wifi_ui.password_visible; break;
-    case kb::BKSP: kb::eraseAt(wifi_password_input, g_wifi_ui.password_cursor, true); break;    // before the cursor
-    case kb::FDEL: kb::eraseAt(wifi_password_input, g_wifi_ui.password_cursor, false); break;   // after the cursor
-    case kb::LEFT: if (g_wifi_ui.password_cursor > strlen(wifi_password_input)) g_wifi_ui.password_cursor = (uint8_t)strlen(wifi_password_input);
+    case kb::BKSP: kb::eraseAt(g_wifi_session.password_input, g_wifi_ui.password_cursor, true); break;    // before the cursor
+    case kb::FDEL: kb::eraseAt(g_wifi_session.password_input, g_wifi_ui.password_cursor, false); break;   // after the cursor
+    case kb::LEFT: if (g_wifi_ui.password_cursor > strlen(g_wifi_session.password_input)) g_wifi_ui.password_cursor = (uint8_t)strlen(g_wifi_session.password_input);
                    if (g_wifi_ui.password_cursor) --g_wifi_ui.password_cursor; break;
-    case kb::RIGHT: if (g_wifi_ui.password_cursor < strlen(wifi_password_input)) ++g_wifi_ui.password_cursor; break;
+    case kb::RIGHT: if (g_wifi_ui.password_cursor < strlen(g_wifi_session.password_input)) ++g_wifi_ui.password_cursor; break;
     case kb::HOME: g_wifi_ui.password_cursor = 0; break;
-    case kb::END: g_wifi_ui.password_cursor = (uint8_t)strlen(wifi_password_input); break;
+    case kb::END: g_wifi_ui.password_cursor = (uint8_t)strlen(g_wifi_session.password_input); break;
     case kb::MODE:   // ?123: abc -> 123, and 123/SYM -> abc
       g_wifi_ui.keyboard_lock = false;
       if (g_wifi_ui.keyboard_numbers || g_wifi_ui.keyboard_symbols) { g_wifi_ui.keyboard_numbers = false; g_wifi_ui.keyboard_symbols = false; }
       else { g_wifi_ui.keyboard_numbers = true; g_wifi_ui.keyboard_symbols = false; }
       break;
     case kb::BACK:   // discard this password and return to the scan list
-      wifi_password_input[0] = '\0'; g_wifi_ui.password_cursor = 0; wifi_ui_page = 1; g_wifi_ui.keyboard_key = 0;
+      g_wifi_session.password_input[0] = '\0'; g_wifi_ui.password_cursor = 0; g_wifi_session.ui_page = 1; g_wifi_ui.keyboard_key = 0;
       break;
     case kb::SPACE: wifiKeyboardType(' '); break;
     case kb::DONE: wifiManagerConnectCandidate(); return;
@@ -196,7 +196,7 @@ static void wifiManagerKeyboardAction() {
       break;
     case kb::CHAR: {
       const char ch = kb::charOf(key, pg, g_wifi_ui.keyboard_upper);
-      if (!ch || strlen(wifi_password_input) >= sizeof(wifi_password_input) - 1) break;
+      if (!ch || strlen(g_wifi_session.password_input) >= sizeof(g_wifi_session.password_input) - 1) break;
       wifiKeyboardType(ch);
       if (pg == kb::PAGE_ABC) { if (!g_wifi_ui.keyboard_lock) g_wifi_ui.keyboard_upper = false; }
       else if (pg == kb::PAGE_SYM && !g_wifi_ui.keyboard_lock) { g_wifi_ui.keyboard_symbols = false; g_wifi_ui.keyboard_numbers = true; }
@@ -208,11 +208,11 @@ static void wifiManagerKeyboardAction() {
 }
 
 static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed) {
-  if (wifi_ui_page == 1 && g_wifi_ui.scan_state == 1) {
+  if (g_wifi_session.ui_page == 1 && g_wifi_ui.scan_state == 1) {
     if (select_pressed) {
       WiFi.scanDelete(); wifiScanRelease();
       g_wifi_ui.scan_state = 0;
-      wifi_ui_page = 0;
+      g_wifi_session.ui_page = 0;
       menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); g_menu.scroll_direction = 0;
       applyWifiConfig();
       menu_dirty = true;
@@ -220,7 +220,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     menu_sync_req = true;
     return;
   }
-  if (wifi_ui_page == 1) {
+  if (g_wifi_session.ui_page == 1) {
     const int total = (int)g_wifi_ui.scan_count + 2;
     if (nav_dir) {
       g_wifi_ui.scan_cursor = (int8_t)((g_wifi_ui.scan_cursor + nav_dir + total) % total);
@@ -229,21 +229,21 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     if (select_pressed) {
       if ((unsigned)g_wifi_ui.scan_cursor < g_wifi_ui.scan_count) wifiManagerBeginPassword((unsigned)g_wifi_ui.scan_cursor);
       else if ((unsigned)g_wifi_ui.scan_cursor == g_wifi_ui.scan_count) wifiManagerStartScan();
-      else { WiFi.scanDelete(); wifiScanRelease(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); g_menu.scroll_direction = 0; applyWifiConfig(); menu_dirty = true; }
+      else { WiFi.scanDelete(); wifiScanRelease(); g_wifi_session.ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); g_menu.scroll_direction = 0; applyWifiConfig(); menu_dirty = true; }
     }
     menu_sync_req = true;
     return;
   }
-  if (wifi_ui_page == 2) {
+  if (g_wifi_session.ui_page == 2) {
     if (nav_dir || adj_dir) {   // Spatial, nearest key in the pressed direction
       if (wifiKeyboardNavigate(nav_dir ? 0 : adj_dir, nav_dir)) menu_dirty = true;
     }
-    if (select_pressed) { wifiManagerKeyboardAction(); if (wifi_ui_page == 2) wifiKeyboardSnap(); }
+    if (select_pressed) { wifiManagerKeyboardAction(); if (g_wifi_session.ui_page == 2) wifiKeyboardSnap(); }
     menu_sync_req = true;
     return;
   }
-  if (wifi_ui_page == 3) {
-    if (select_pressed) { wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); g_menu.scroll_direction = 0; menu_dirty = true; menu_sync_req = true; }
+  if (g_wifi_session.ui_page == 3) {
+    if (select_pressed) { g_wifi_session.ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); g_menu.scroll_direction = 0; menu_dirty = true; menu_sync_req = true; }
     return;
   }
 }

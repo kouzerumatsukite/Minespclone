@@ -595,15 +595,15 @@ static void pollWifiStatusAsync() {
       platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
                sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
       platformLog("[WIFI] Connected | STA: %s\n", ws_ctrl.sta_ip_str);
-      if (wifi_candidate_pending) {
-        platformSnprintf(cfg.sta_ssid, sizeof(cfg.sta_ssid), "%s", wifi_candidate_ssid);
-        platformSnprintf(cfg.sta_pass, sizeof(cfg.sta_pass), "%s", wifi_password_input);
+      if (g_wifi_session.candidate_pending) {
+        platformSnprintf(cfg.sta_ssid, sizeof(cfg.sta_ssid), "%s", g_wifi_session.candidate_ssid);
+        platformSnprintf(cfg.sta_pass, sizeof(cfg.sta_pass), "%s", g_wifi_session.password_input);
         if (cfg.wifi_mode == 1) cfg.wifi_mode = 0; // STA requires AP+STA, retain local AP access.
         saveConfig();
-        wifi_password_input[0] = '\0';
-        wifi_candidate_pending = false;
-        wifi_manager_connect_state = 2;
-        wifi_ui_page = 3;
+        g_wifi_session.password_input[0] = '\0';
+        g_wifi_session.candidate_pending = false;
+        g_wifi_session.manager_connect_state = 2;
+        g_wifi_session.ui_page = 3;
         platformLog("[WIFI] Credentials saved after successful connection\n");
       }
       menu_dirty = true;
@@ -630,11 +630,11 @@ static void pollWifiStatusAsync() {
       platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
       netPortalApply();   // The AP is up again, so is its DNS
     }
-    if (wifi_candidate_pending) {
-      wifi_password_input[0] = '\0';
-      wifi_candidate_pending = false;
-      wifi_manager_connect_state = 3;
-      wifi_ui_page = 3;
+    if (g_wifi_session.candidate_pending) {
+      g_wifi_session.password_input[0] = '\0';
+      g_wifi_session.candidate_pending = false;
+      g_wifi_session.manager_connect_state = 3;
+      g_wifi_session.ui_page = 3;
       platformLog("[WIFI] New credentials rejected; keeping previous saved settings\n");
       applyWifiConfig();
     }
@@ -677,11 +677,11 @@ static void serviceAdmin(){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_START_WORLD);
    cfg.world_slot=c.slot;cfg.play_mode=c.mode;applyWorldPreset(c.preset);worldSeed=c.seed;generatorVersion=newWorldGeneratorVersion();saveConfig();ok=startWorldFromMenu();
   }
-  else if(c.action==2&&app_state==STATE_PLAYING&&!bench_active){
+  else if(c.action==2&&app_state==STATE_PLAYING&&!g_bench.active){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_SAVE_WORLD);
    ok=saveFullWorldStateToFlash();
   }
-  else if(c.action==3&&!bench_active){
+  else if(c.action==3&&!g_bench.active){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_STOP_WORLD);
    ok=stopWorldFromMenu();
   }
@@ -693,7 +693,7 @@ static void serviceAdmin(){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_WIFI_CONFIG);
    cfg.wifi_mode=c.wifi;memcpy(cfg.sta_ssid,c.ssid,sizeof(c.ssid));memcpy(cfg.sta_pass,c.pass,sizeof(c.pass));saveConfig();applyWifiConfig();ok=true;
   }
-  else if(c.action==6&&!bench_active){
+  else if(c.action==6&&!g_bench.active){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_TOGGLE_WORLD);
    ok=app_state==STATE_PLAYING?stopWorldFromMenu():startWorldFromMenu();
   }
@@ -756,7 +756,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
   switch (type) {
     case WS_EVT_DISCONNECT:
       ws_ctrl.client_count = (uint8_t)server->count();
-      if (ws_ctrl.client_count == 0) { ws_ctrl.key_mask = 0; bench_cancel=true; }
+      if (ws_ctrl.client_count == 0) { ws_ctrl.key_mask = 0; g_bench.cancel=true; }
       menu_dirty = true;
       break;
 
@@ -778,7 +778,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       memcpy(msg, data, copy_len);
       msg[copy_len] = '\0';
 
-      if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
+      if (g_bench.hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
       if (camera_hold && (msg[0]=='K'||msg[0]=='L'||(msg[0]=='A' && strcmp(msg,"A:MENU")!=0))) return;
       if (msg[0]=='U' && msg[1]==':') {
         if(len>=sizeof(msg)) return;
@@ -804,11 +804,11 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         unsigned w=0; char extra;
         if (sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_sweep_width=w;
       } else if (strcmp(msg,"J:stop")==0) {
-        bench_cancel=true;
+        g_bench.cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
         if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && deviceRendererAllowed(r.mode) && deviceBenchWidthAllowed(r.mode,r.width) && r.ms>=1000 && r.ms<=60000) {
-          bench_request=r; bench_requested=true;
+          g_bench.request=r; g_bench.requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;

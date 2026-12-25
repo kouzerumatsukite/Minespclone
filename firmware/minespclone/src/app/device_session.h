@@ -44,11 +44,14 @@ static bool     menu_dirty = true;
 static volatile bool menu_sync_req = false;
 // Shared Wi-Fi candidate state is declared before server.h because the
 // asynchronous status poller commits credentials after a successful join.
-static uint8_t wifi_ui_page = 0;
-static char wifi_candidate_ssid[32] = {};
-static char wifi_password_input[32] = {};
-static bool wifi_candidate_pending = false;
-static uint8_t wifi_manager_connect_state = 0;
+struct WifiSession {
+  uint8_t ui_page = 0;
+  char candidate_ssid[32] = {};
+  char password_input[32] = {};
+  bool candidate_pending = false;
+  uint8_t manager_connect_state = 0;
+};
+static WifiSession g_wifi_session;
 
 static void saveConfig();
 static bool startWorldFromMenu();
@@ -392,7 +395,7 @@ static bool stopWorldFromMenu(){
   if(!subchunk_pool){
    if(!continueSavedWorld()){
     releaseWorldMemoryAfterSave();
-    bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
+    g_bench.active=false;g_bench.hold=false;g_bench.requested=false;camera_hold=false;
     ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
     app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;
     platformLog("[World] Save failed and reload was unavailable; returned to menu\n");
@@ -400,7 +403,7 @@ static bool stopWorldFromMenu(){
   }
   return false;
  }
- bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
+ g_bench.active=false;g_bench.hold=false;g_bench.requested=false;camera_hold=false;
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
  app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;return true;
 }

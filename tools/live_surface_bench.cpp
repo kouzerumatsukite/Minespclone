@@ -39,8 +39,8 @@ int main() {
       player.y=terrainHeight(stream_offset_x+(int)player.x,stream_offset_z+(int)player.z)+1.0f;
       player.pitch=-.12f;
       if(frame==100)player.yaw-=3.14159265f;
-      terrainHits=0;bench_render_failed=false;auto start=std::chrono::steady_clock::now();
-      update3DChunkStreaming(4);engineRenderViewport();assert(!bench_render_failed);
+      terrainHits=0;g_bench.render_failed=false;auto start=std::chrono::steady_clock::now();
+      update3DChunkStreaming(4);engineRenderViewport();assert(!g_bench.render_failed);
       double dt=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
       if(frame<warmup)continue;
       ms.push_back(dt);holes+=res_metrics.last_holes;hits+=terrainHits;freePairs+=poolFreeCount();

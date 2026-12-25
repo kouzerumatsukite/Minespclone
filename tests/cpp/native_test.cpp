@@ -363,7 +363,7 @@ int main(){
   update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
   cfg.interlaced_lcd=true;
   uint32_t reference=0;
-  bench_active=true; bench_warmup=false;
+  g_bench.active=true; g_bench.warmup=false;
   for(int mode=0;mode<3;++mode){renderer_mode=mode;vertical_sweep=mode==1;for(int width: {4,8,16,32}){if(mode!=2&&width!=4)continue;plane_width=width;if(mode==2)assert(preparePlaneLanes(width));memset(framebuffer,0,sizeof(framebuffer));lcd_interlace_phase=0;engineRenderViewport();engineRenderViewport();uint32_t h=checksum();printf("mode=%d width=%d checksum=%08x\n",mode,width,h);assert(h!=0);if(mode==0)reference=h;if(mode==2)assert(h==reference);}}
   releasePlaneLanes();
   cfg.max_pool_slots=0;cfg.cols_xz=MAX_COLS_XZ;cfg.world_h=32;

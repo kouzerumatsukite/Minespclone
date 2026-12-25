@@ -123,7 +123,7 @@ static void handleCameraCommand() {
   if(!cmd) return;
   camera_command=0;
   if(cmd==3) {camera_hold=false; clearCameraInput(); ws_server.textAll(platformWsFlash("U|ok|Movement resumed")); return;}
-  if(bench_hold || bench_active || app_state!=STATE_PLAYING || cfg.play_mode==1) {
+  if(g_bench.hold || g_bench.active || app_state!=STATE_PLAYING || cfg.play_mode==1) {
     ws_server.textAll(platformWsFlash("U|error|Stop benchmark and enter LCD play mode first")); return;
   }
   if(cmd==1) {
@@ -232,7 +232,7 @@ static void appLoop() {
   const unsigned wanted_width = requested_sweep_width;
   if (wanted_width) {
     requested_sweep_width = 0;
-    if (!bench_hold && wanted_width != plane_width && deviceSetSweepWidth(wanted_width)) {
+    if (!g_bench.hold && wanted_width != plane_width && deviceSetSweepWidth(wanted_width)) {
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
       smooth_frame_us = 0;
@@ -247,14 +247,14 @@ static void appLoop() {
     sweep_diagnostics = !sweep_diagnostics;
   }
 
-  if(bench_cancel) {bench_cancel=false;bench_active=false;bench_hold=false;bench_requested=false;}
-  if(bench_hold && !bench_active && millis()-bench_hold_since>20000) bench_hold=false;
+  if(g_bench.cancel) {g_bench.cancel=false;g_bench.active=false;g_bench.hold=false;g_bench.requested=false;}
+  if(g_bench.hold && !g_bench.active && millis()-g_bench.hold_since>20000) g_bench.hold=false;
   if(!ws_ctrl.client_count || app_state!=STATE_PLAYING) camera_hold=false;
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_CAMERA_COMMAND);
   handleCameraCommand();
   MinespcloneDiag::trackAppState((uint8_t)app_state);
-  if(bench_requested) {
-    const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
+  if(g_bench.requested) {
+    const BenchRequest r=g_bench.request; g_bench.requested=false; g_bench.active=false;
     bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
     if(!ok) {
       char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
@@ -267,7 +267,7 @@ static void appLoop() {
       #if TRAVERSAL_PROFILE
       prof={};
       #endif
-      bench_id=r.id; bench_duration=r.ms; bench_frames=0; bench_render_us=0; bench_warmup=true; bench_active=true; bench_hold=true;
+      g_bench.id=r.id; g_bench.duration=r.ms; g_bench.frames=0; g_bench.render_us=0; g_bench.warmup=true; g_bench.active=true; g_bench.hold=true;
     }
   }
   uint32_t now = millis();
@@ -346,7 +346,7 @@ static void appLoop() {
     renderMenuScreen();
     // Keep pending world edits durable while paused in menus as well as during
     // gameplay. The service remains rate-limited to one verified record.
-    if (!bench_active && !bench_hold) serviceDirtySaveQueue(millis());
+    if (!g_bench.active && !g_bench.hold) serviceDirtySaveQueue(millis());
     if (menuRenderPending) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
 #if defined(ESP8266)
@@ -369,7 +369,7 @@ static void appLoop() {
       smooth_frame_us = smooth_frame_us > 0.0f
           ? smooth_frame_us * 0.75f + elapsed_us * 0.25f
           : (float)elapsed_us;
-      if (!bench_active && !bench_hold) {
+      if (!g_bench.active && !g_bench.hold) {
         if (fps_window_frames == 0) fps_window_start_us = last_frame_us;
         fps_window_total_us += elapsed_us;
         if (elapsed_us < fps_window_min_us) fps_window_min_us = elapsed_us;
@@ -396,7 +396,7 @@ static void appLoop() {
   // render. FPS is interval-count / actual wall time, not an average of only
   // the intervals that happened to be sampled after a long scheduling gap.
   const uint32_t fps_wall_us = frame_us - fps_window_start_us;
-  if (!bench_active && !bench_hold && fps_window_frames &&
+  if (!g_bench.active && !g_bench.hold && fps_window_frames &&
       fps_wall_us >= 1000000UL) {
     const float fps = (float)fps_window_frames * 1000000.0f / (float)fps_wall_us;
     const float avg_ms = (float)fps_window_total_us / (1000.0f * fps_window_frames);
@@ -418,14 +418,14 @@ static void appLoop() {
 
   // Resize outside timed rendering. Release before streaming in other modes.
   if(renderer_mode<2 || cfg.play_mode==1) releasePlaneLanes();
-  if(!bench_hold && !camera_hold) updatePlayer(dt);
+  if(!g_bench.hold && !camera_hold) updatePlayer(dt);
   if(app_state!=STATE_PLAYING) {
     releasePlaneLanes();
     return;
   }
   if(renderer_mode>=2 && cfg.play_mode!=1) preparePlaneLanes(plane_width);
   else releasePlaneLanes();
-  bench_render_failed=false;
+  g_bench.render_failed=false;
   const uint32_t render_begin=micros();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_GAME_RENDER);
@@ -442,27 +442,27 @@ static void appLoop() {
   broadcastTelemetry(smooth_fps);
   // Background persistence is deliberately rate-limited and excluded from
   // benchmark runs. Explicit save and eviction retain their forced flush path.
-  if (!bench_active && !bench_hold) serviceDirtySaveQueue(millis());
+  if (!g_bench.active && !g_bench.hold) serviceDirtySaveQueue(millis());
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_YIELD);
   platformYield();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_RESUMED);
-  if(bench_active && bench_render_failed) {
-    char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",bench_id);
-    bench_active=false; bench_hold_since=millis(); ws_server.textAll(b);
-  } else if(bench_active) {
-    if(bench_warmup) {bench_warmup=false; bench_begin=micros();}
+  if(g_bench.active && g_bench.render_failed) {
+    char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",g_bench.id);
+    g_bench.active=false; g_bench.hold_since=millis(); ws_server.textAll(b);
+  } else if(g_bench.active) {
+    if(g_bench.warmup) {g_bench.warmup=false; g_bench.begin=micros();}
     else {
-      ++bench_frames; bench_render_us+=render_elapsed;
-      const uint32_t elapsed=micros()-bench_begin;
-      if(elapsed>=bench_duration*1000UL) {
+      ++g_bench.frames; g_bench.render_us+=render_elapsed;
+      const uint32_t elapsed=micros()-g_bench.begin;
+      if(elapsed>=g_bench.duration*1000UL) {
 #if TRAVERSAL_PROFILE
         char b[640];
 #else
         char b[128];
 #endif
-        platformSnprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
-          bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
-          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
+        platformSnprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",g_bench.id,
+          g_bench.frames*1000000.0/elapsed,g_bench.render_us/(1000.0*g_bench.frames),
+          (unsigned long)g_bench.frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
 #if TRAVERSAL_PROFILE
         if(renderer_mode==0) {
           const size_t n=strlen(b);
@@ -475,7 +475,7 @@ static void appLoop() {
             prof.iterativeEvents,prof.batchedEvents,prof.planeIterations,prof.planesSkipped,prof.hits,prof.initUs,prof.traverseUs,prof.lcdUs);
         }
 #endif
-        bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
+        g_bench.active=false; g_bench.hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
         ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
         ws_server.textAll(b);
       }

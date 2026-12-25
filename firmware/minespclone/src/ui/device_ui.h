@@ -193,7 +193,7 @@ static void drawSplashScreen() {
 // Caret blink on the password keyboard. Only the caret changes, so the OLED canvas is redrawn (cheap) and the
 // TFT gets just the caret column (a full TFT redraw twice a second would flicker).
 static void wifiCaretBlinkTick() {
-  if (app_state != STATE_MENU_WIFI || wifi_ui_page != 2) return;
+  if (app_state != STATE_MENU_WIFI || g_wifi_session.ui_page != 2) return;
   if (g_wifi_ui.clear_armed && (uint32_t)(millis() - g_wifi_ui.clear_armed_at) >= WIFI_CLEAR_ARM_MS) {   // CLR times out
     g_wifi_ui.clear_armed = false; menu_dirty = true;
   }
@@ -203,7 +203,7 @@ static void wifiCaretBlinkTick() {
   if (menuOnOled() && (oled_ready || !displayHasOled())) renderOledMenuScreen();
   if (displayHasTft() && (!menuOnOled() || displayHasOled())) {
     deviceUiKeyboard::State st = {g_wifi_ui.keyboard_upper != 0, g_wifi_ui.keyboard_numbers != 0, g_wifi_ui.keyboard_symbols != 0,
-                                  g_wifi_ui.password_visible != 0, g_wifi_ui.keyboard_key, wifi_candidate_ssid, wifi_password_input,
+                                  g_wifi_ui.password_visible != 0, g_wifi_ui.keyboard_key, g_wifi_session.candidate_ssid, g_wifi_session.password_input,
                                   g_wifi_ui.keyboard_lock, g_wifi_ui.password_cursor, on, g_wifi_ui.clear_armed};
     lcd.startWrite(); deviceUiKeyboard::drawCaret(wifiKeyboardTftBackend, st, on); lcd.endWrite();
   }

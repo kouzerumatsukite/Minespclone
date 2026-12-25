@@ -220,7 +220,7 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   constexpr int width=16;
-  if(!plane_lanesAoS || plane_lane_capacityAoS!=width) {bench_render_failed=true;return;}
+  if(!plane_lanesAoS || plane_lane_capacityAoS!=width) {g_bench.render_failed=true;return;}
   auto *lanes=plane_lanesAoS;
   const int stride=cfg.interlaced_lcd?2:1,start=cfg.interlaced_lcd?(lcd_interlace_phase&1):0;
   const int budget=cfg.max_ray_steps;

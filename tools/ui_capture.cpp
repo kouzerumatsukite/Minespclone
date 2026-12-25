@@ -63,13 +63,13 @@ int main(int argc, char** argv) {
   int total = 0;
   for (auto& st : kStates) {
     cfg = cfg0; renderer_mode = mode0; plane_width = plane0;
-    menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
+    g_menu.show_log = false; g_menu.show_file_log = false; g_wifi_session.ui_page = 0; g_menu.history_scroll = 0;
     g_mock_millis = 5000; g_mock_free_heap = 20000;
     app_state = st.s; menu_cursor = 0;
     if (st.s == STATE_MENU_LOG_FILES) menuLogRefreshFiles();
     const int n = menuItemCountForState();
     for (int c = 0; c < (n > 0 ? n : 1); ++c) {
-      menu_cursor = (int8_t)c; menu_dirty = true; menu_status_dirty = true; menu_console_dirty = true;
+      menu_cursor = (int8_t)c; menu_dirty = true; g_menu.status_dirty = true; g_menu.console_dirty = true;
       memset(lcd.fb, 0, sizeof lcd.fb);
 #if UI_CAPTURE_OLED
       if (st.s == STATE_MENU_WIFI) continue;   // the Wi-Fi manager pages are TFT-only
@@ -91,23 +91,23 @@ int main(int argc, char** argv) {
   }
 #if UI_CAPTURE_OLED
   // Real dispatch for the OLED Wi-Fi pages and live log (renderOledMenuScreen -> renderOledSpecialScreen).
-  app_state = STATE_MENU_WIFI; menu_show_log = false;
-  strcpy(wifi_candidate_ssid, "HomeNet-5G"); strcpy(wifi_password_input, "Kopi2024");
-  wifi_scan_state = 2; wifi_scan_count = 3; wifi_scan_cursor = 1;
-  if (!wifi_scan_ssids) wifi_scan_ssids = (char (*)[32])malloc(12U * 32U);   // V63dt: allocated on scan results
-  strcpy(wifi_scan_ssids[0], "HomeNet-5G"); strcpy(wifi_scan_ssids[1], "ESP_AP"); strcpy(wifi_scan_ssids[2], "Warung Kopi");
-  wifi_scan_rssi[0] = -48; wifi_scan_rssi[1] = -80; wifi_scan_rssi[2] = -60; wifi_scan_locked[0] = true; wifi_scan_locked[2] = true;
+  app_state = STATE_MENU_WIFI; g_menu.show_log = false;
+  strcpy(g_wifi_session.candidate_ssid, "HomeNet-5G"); strcpy(g_wifi_session.password_input, "Kopi2024");
+  g_wifi_ui.scan_state = 2; g_wifi_ui.scan_count = 3; g_wifi_ui.scan_cursor = 1;
+  if (!g_wifi_ui.scan_ssids) g_wifi_ui.scan_ssids = (char (*)[32])malloc(12U * 32U);   // V63dt: allocated on scan results
+  strcpy(g_wifi_ui.scan_ssids[0], "HomeNet-5G"); strcpy(g_wifi_ui.scan_ssids[1], "ESP_AP"); strcpy(g_wifi_ui.scan_ssids[2], "Warung Kopi");
+  g_wifi_ui.scan_rssi[0] = -48; g_wifi_ui.scan_rssi[1] = -80; g_wifi_ui.scan_rssi[2] = -60; g_wifi_ui.scan_locked[0] = true; g_wifi_ui.scan_locked[2] = true;
   for (int pg = 1; pg <= 3; ++pg) {
-    wifi_ui_page = (uint8_t)pg; wifi_manager_connect_state = 2; menu_dirty = true;
+    g_wifi_session.ui_page = (uint8_t)pg; g_wifi_session.manager_connect_state = 2; menu_dirty = true;
     renderOledMenuScreen();
     char name[160]; snprintf(name, sizeof name, "%s/WIFI_PAGE%d.ppm", dir.c_str(), pg);
     writeOledPpm(name, scale); ++total;
   }
-  wifi_ui_page = 0; app_state = STATE_MENU_LOG_SETTINGS; menu_show_log = true;
-  menu_console.print("[BOOT] Minespclone\n[POOL] 57 slots free=9120\n\x1b[31m[FAIL] save retry\x1b[0m\n[FPS] 12 max 88ms\n");
+  g_wifi_session.ui_page = 0; app_state = STATE_MENU_LOG_SETTINGS; g_menu.show_log = true;
+  g_menu.console.print("[BOOT] Minespclone\n[POOL] 57 slots free=9120\n\x1b[31m[FAIL] save retry\x1b[0m\n[FPS] 12 max 88ms\n");
   menu_dirty = true; renderOledMenuScreen();
   { char name[160]; snprintf(name, sizeof name, "%s/LIVE_LOG.ppm", dir.c_str()); writeOledPpm(name, scale); ++total; }
-  menu_show_log = false;
+  g_menu.show_log = false;
 #endif
   fprintf(stderr, "[CAPTURE] wrote %d frames to %s/ (scale %d)\n", total, dir.c_str(), scale);
   return 0;

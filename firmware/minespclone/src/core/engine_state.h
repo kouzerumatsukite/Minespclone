@@ -29,13 +29,18 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32 
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-static BenchRequest bench_request;
-static volatile bool bench_requested=false, bench_cancel=false;
-static bool bench_active=false, bench_hold=false, bench_render_failed=false;
-static uint32_t bench_hold_since=0;
-static uint32_t bench_begin=0, bench_frames=0, bench_render_us=0;
-static unsigned bench_id=0, bench_duration=3000;
-static bool bench_warmup=false;
+// Benchmark run state. Owner: the bench commands (server.h / device_app.h); the renderers only read active, warmup and
+// set render_failed. The request flags set from the web server stay volatile.
+struct BenchState {
+  BenchRequest request;
+  volatile bool requested=false, cancel=false;
+  bool active=false, hold=false, render_failed=false;
+  uint32_t hold_since=0;
+  uint32_t begin=0, frames=0, render_us=0;
+  unsigned id=0, duration=3000;
+  bool warmup=false;
+};
+static BenchState g_bench;
 #ifndef FAST_SWEEP_RECIPROCAL
 #define FAST_SWEEP_RECIPROCAL 2
 #endif
@@ -54,7 +59,7 @@ struct TraversalProfile {
 };
 static TraversalProfile prof={};
 static uint32_t cubeHistogram[9][23]={};
-#define PROF(x) do { if(bench_active && !bench_warmup) { x; } } while(0)
+#define PROF(x) do { if(g_bench.active && !g_bench.warmup) { x; } } while(0)
 #else
 #define PROF(x) do {} while(0)
 #endif
