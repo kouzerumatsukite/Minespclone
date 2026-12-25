@@ -68,8 +68,9 @@ async function world(l,height,preset,seed,slots,cols,iters){
  }
  assert(l.command('/set chunks freeze false'));
 }
+const airLab=async(...a)=>{const l=await createLab(...a);if(l.resFeatures)l.resFeatures(l.resFeatures()&~1);return l;}; /* Unknown chunks default to Fog; these tests compare renderer output against Air-era references */
 (async()=>{
- const l=await createLab(wasm,memoryStorage());
+ const l=await airLab(wasm,memoryStorage());
  l.renderOptions(72,0,0,0);l.skyClouds(0);
  const covered=[],missing=[];
  for(const height of [32,64,128]){
