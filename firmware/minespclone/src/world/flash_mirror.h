@@ -6,6 +6,14 @@
 // with 32-bit loads. The RAM pool stays authoritative and is not freed, so this measures the READ cost of
 // flash-resident chunks and saves no RAM. Any write to a half (take, release, store) drops its mirror bit and that
 // half reads from RAM again. Direct renderer calls to chunkBinary() (HDDA, Horizontal Sweep) keep reading RAM.
+//
+// Flash tier (the same option, flash_tier.h): `/set chunks flash free` (and `auto`) MOVES clean binary halves to flash and
+// releases their pool half, so the freed RAM can hold more chunks. A moved chunk is tagged like an inline slab
+// (binary tag 3) with bit 7 of its slot byte set and the entry number (0..127) in the low bits; no inline reference has
+// bit 7 (materials are 0..15), and every site that skips inline slabs for pool bookkeeping skips these too. Reads go
+// through the window; an edit unpacks the record and the normal replace path puts it back in RAM. Entries are written
+// once; the ring is FIFO by sector, and recycling a sector unloads the chunks still in it (they reload through the
+// streamer, nothing is lost because only clean chunks are moved).
 #ifndef MINESPCLONE_FLASH_CACHE
 #define MINESPCLONE_FLASH_CACHE 0
 #endif
@@ -105,6 +113,32 @@ static void flashCacheSelfTest() {
     pass ? "PASS" : "FAIL", (unsigned)cache.stats.inserts, (unsigned)fail, live, (unsigned)cache.used(), bad, newestOk,
     (unsigned)cache.stats.erases, (unsigned)cache.stats.evicted, (unsigned)cache.stats.verifyFail, (unsigned)(t1 - t0));
 }
+
+// ---- flash tier state (see flash_tier.h for the move / recycle code) ----
+static constexpr unsigned FLASH_TIER_ENTRIES = 128;             // 7-bit entry number in the slot byte
+static_assert(sizeof(PoolSlot) == 1, "flash tier packs its entry number into the 8-bit slot of a tag-3 record");
+struct FlashTier {
+  bool on, autoMove;
+  uint32_t base;                                                // flash offset of entry 0 (sector aligned)
+  uint8_t wp;                                                   // next entry to program (FIFO)
+  uint32_t live[FLASH_TIER_ENTRIES / 32];
+  ChunkColumn *ownCol[FLASH_TIER_ENTRIES]; uint8_t ownSy[FLASH_TIER_ENTRIES];
+  uint32_t moved, freed, recycled, unloaded, erases, eraseUs, programFail, reads, windowStart, windowErases, verified, mismatch;
+};
+static FlashTier g_ft = {};
+static inline bool chunkFlashRef(const ChunkColumn &c, int sy) { return chunkBinaryTag(c, sy) == 3 && (chunkSlot(c, sy) & 0x80U); }
+static inline const uint32_t *flashTierRec(uint8_t ref) {
+  return flashcache::Nosdk8266::map(g_ft.base + (uint32_t)(ref & 0x7FU) * flashcache::ENTRY_BYTES) + 2;
+}
+// Entry no longer used by a chunk. Its flash bytes stay until the sector is recycled.
+static inline void flashTierFree(uint8_t ref) {
+  const unsigned e = ref & 0x7FU; const uint32_t bit = 1U << (e & 31);
+  if (!(g_ft.live[e >> 5] & bit)) return;
+  g_ft.live[e >> 5] &= ~bit; g_ft.ownCol[e] = nullptr; ++g_ft.freed;
+  hsInvalidateAll();   // the Horizontal Sweep edge history names records by this number
+}
+// A new world (pool reset) forgets the mirror and the tier: their columns are gone.
+static void flashCacheWorldReset() { flashMirrorOff(); memset(&g_ft, 0, sizeof g_ft); }
 // Word-load versions of binaryVoxel / binaryVertical / chunkCoarse / y_summary for a mirrored record.
 static inline uint8_t flashMirrorVoxel(const uint32_t *p, int x, int y, int z) {
   uint8_t v; if (flashBinaryVoxel(p, x, y, z, v)) return v;
@@ -123,4 +157,6 @@ static inline uint8_t flashMirrorCoarse(const uint32_t *p, int size, int x, int 
   using flashcache::mappedByte;
   return size == 8 ? mappedByte(p, 84) : size == 4 ? mappedByte(p, 64U + (unsigned)((z >> 2) * 2 + (x >> 2))) : mappedByte(p, 68U + (unsigned)((z >> 1) * 4 + (x >> 1)));
 }
+#else
+static inline constexpr bool chunkFlashRef(const ChunkColumn &, int) { return false; }
 #endif

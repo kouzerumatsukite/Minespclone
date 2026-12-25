@@ -39,6 +39,9 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
       (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,recent_reload ? 1U : 0U,
       (unsigned long)(platformMicros()-loadStarted));
     worldLogSlotEvent("generated",gx,sy,gz,rx,rz,slot);
+#if MINESPCLONE_FLASH_CACHE
+    flashTierAfterLoad(col,sy);
+#endif
   } else {
     chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
     chunkSetNonempty(col,sy,false);

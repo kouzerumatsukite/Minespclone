@@ -217,7 +217,13 @@ static void worldHandleConsoleCommand(char *line) {
     else if(worldCommandTokenEq(t3,"off")) { flashMirrorOff(); platformLog("[FCACHE] off, reading RAM\n"); }
     else if(worldCommandTokenEq(t3,"status")) flashMirrorStatus();
     else if(worldCommandTokenEq(t3,"test")) flashCacheSelfTest();
-    else platformLog("[CMD] ERR expected snap, off, status or test\n");
+    else if(worldCommandTokenEq(t3,"tier")) { if(flashTierBegin()) platformLog("[FCACHE] tier ready, %u entries at 0x%X\n",(unsigned)FLASH_TIER_ENTRIES,(unsigned)g_ft.base); }
+    else if(worldCommandTokenEq(t3,"free")) { const unsigned n=flashTierMoveAll(); platformLog("[FCACHE] moved %u chunks to flash\n",n); flashTierStatus(); }
+    else if(worldCommandTokenEq(t3,"auto")) { g_ft.autoMove=true; platformLog("[FCACHE] auto move on\n"); }
+    else if(worldCommandTokenEq(t3,"manual")) { g_ft.autoMove=false; platformLog("[FCACHE] auto move off\n"); }
+    else if(worldCommandTokenEq(t3,"back")) { const unsigned n=flashTierPromoteAll(); platformLog("[FCACHE] promoted %u chunks back to RAM\n",n); flashTierStatus(); }
+    else if(worldCommandTokenEq(t3,"tstat")) flashTierStatus();
+    else platformLog("[CMD] ERR expected snap, off, status, test, tier, free, auto, manual, back or tstat\n");
     return;
   }
 #endif

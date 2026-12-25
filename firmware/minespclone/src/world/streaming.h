@@ -88,6 +88,9 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
             scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
             request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
           worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
+#if MINESPCLONE_FLASH_CACHE
+          flashTierAfterLoad(col,sy);
+#endif
         } else {
           chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
           chunkSetNonempty(col,sy,false);

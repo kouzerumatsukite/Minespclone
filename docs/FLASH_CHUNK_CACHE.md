@@ -1,7 +1,7 @@
 # Flash chunk cache (prototype)
 
 Status: **source written, host tests, nosdk8266 firmware compiles, runs in espemu**. Never run on a board.
-The ring cache (`flash_cache.h`) is not used by the engine. The speed experiment (`flash_mirror.h`) is behind `MINESPCLONE_FLASH_CACHE`, **off by default**; with it off the nosdk8266 build is byte-identical in size (IROM 399,996 B, IRAM 28,648 B, DRAM 12,832 B). Setting it on any build other than nosdk8266 is a compile error.
+The ring cache (`flash_cache.h`) is not used by the engine. The experiments (`flash_mirror.h`, `flash_tier.h`) are behind `MINESPCLONE_FLASH_CACHE`, **off by default**; with it off the nosdk8266 build has the same IRAM (28,648 B) and DRAM (12,832 B) and IROM +8 B (400,004 vs 399,996). Setting it on any build other than nosdk8266 is a compile error.
 
 ## Idea
 Park decoded half records (`BinarySubChunk`, 120 B) in spare SPI flash and read them through the memory-mapped flash window, as PROGMEM is read, so more chunks stay resident than the RAM pool allows.
@@ -56,3 +56,33 @@ nosdk8266 160 MHz, flash 40 MHz, new Riverlands world, freefly, streaming frozen
 - Freeing the RAM copy (the actual gain), and keeping non-resident chunks in the ring cache (`flash_cache.h`) and loading them back without regeneration.
 - Full slots (`SubChunk`, 240 B) and inline slabs are not mirrored.
 - Hardware run.
+
+## Flash tier: moving chunks out of the RAM pool (`flash_tier.h`, same option)
+`/set chunks flash tier` starts it (128 entries x 128 B = 16 KB = 4 sectors, `0x20000` after the first sector past the app image, region-checked like the mirror). `free` moves every clean binary half now, `auto` also moves each newly loaded or generated one, `manual` stops auto, `back` puts moved chunks back in RAM, `tstat` prints the state.
+
+How a moved chunk is stored: binary tag 3 (inline slab) with bit 7 of its slot byte set and the entry number in the low 7 bits. Inline references never have bit 7 (materials are 0..15), and every site that skips inline slabs for pool bookkeeping (residency touch, eviction candidates, Horizontal Sweep edge identity, edits, saves) skips these. Reads go through the window (`chunkVoxel`, `chunkYMask`, `chunkVertical`, `chunkCoarse`, `chunkUnpack`, `chunkMatchesRaw`, HDDA and Horizontal Sweep through the generic accessors). An edit unpacks the record and `chunkReplaceRecord` puts it back in RAM and frees the entry; unload and ring shifts free it too. Only clean chunks are moved, so a lost entry is only a reload.
+
+Ring: FIFO by sector. Entering a sector unloads the chunks still in it (the streamer reloads them), then erases it. 1 erase per 32 moves.
+
+Safety check built in: before a half is released, all 512 voxels, the 64 vertical masks, the y4/y2/y_summary summaries read through the window are compared with the RAM half; 577 moves, 0 mismatches in the walk below.
+
+### espemu results (2026-12-25, emulator only)
+`tools/espemu_flash_tier_bench.py`: nosdk8266 160 MHz, new Riverlands world, freefly + noclip, flies forward at sprint speed for 60 s (about 500 chunk loads, ring shifts all the way), tier on with auto, vs the same build with the tier off.
+
+| after the 60 s flight | tier off | tier on (auto) |
+|---|---|---|
+| free pool slots (of 199) | 4 | 39-48 |
+| pool halves in use | 105-110 | 24-27 |
+| chunks held in flash | 0 | 81-92 live (about 10-11 KB of RAM) |
+| pool evictions over the run | 5 | 0 |
+| chunk records moved | 0 | 572 (174 unloaded early when a sector was recycled) |
+| sector erases | 0 | 17 in 60 s of flying (about 17 per minute, 4 sectors, ~40 ms each in the emulator) |
+| average frame time while flying | 62.4 ms | 65.2 ms (+4.5%, includes the erase stalls; the chunk sets differ, so this is not a same-scene A/B) |
+
+Wear estimate from that rate: 17 erases/min over 4 sectors is about 4 per sector per minute; at 100,000 cycles per sector that is about 17 days of nonstop sprinting, and a bigger ring spreads it (16 sectors: about 70 days). Real flash erase time (typically 30-45 ms, up to 400 ms worst case on common 4 MB parts) happens with flash fetch stopped, so each recycle is a visible hitch; 17 per minute while sprinting.
+
+### Not done
+- Full pool slots (`SubChunk`, 240 B, plus a 120 B overflow half when it has more than 4 kinds). In the espemu world about 125 of 183 used slots are full or packed records (~30 KB) against 115 binary halves (~14 KB), so this is where most of the RAM is. It needs 256 B (two-entry) records and word-load versions of `subchunkGetVoxel` and the summaries. Inline slabs need no pool space (the reference is in the column), so there is nothing to move.
+- Promote-before-recycle: a sector recycle currently unloads still-needed chunks; with 128 entries the walk above unloaded 174 of 572 moved chunks early.
+- Hardware run; real erase time and IRQ-masked stall.
+- Plane sweep proof keys (`MINESPCLONE_YSWEEP_REGION_PROOF`) name inline records by value and are not flash-tier safe.

@@ -89,6 +89,11 @@ static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,
   if(!chunkInline(c,layer))resTouchSlot(chunkSlot(c,layer));
   if(!(chunkYMask(c,layer)&(1U<<ly)))return;
   e.key|=HS_OCCUPIED;
+  if(chunkFlashRef(c,layer)) {
+    for(int z=0;z<8;++z)for(int x=0;x<8;++x)
+      e.rows[z>>2]|=uint32_t((chunkVertical(c,layer,x,z)>>ly)&1U)<<(8*(z&3)+x);
+    return;
+  }
   if(chunkInline(c,layer)){e.rows[0]=e.rows[1]=UINT32_MAX;return;}
   if(!chunkBinaryTag(c,layer)) {
     // The pool and vertical-mask offset are 4-byte aligned. GNU/Clang
