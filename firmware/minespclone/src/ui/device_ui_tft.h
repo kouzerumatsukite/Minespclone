@@ -150,7 +150,7 @@ static void menuAboutSpriteTft(const aboutSprites::Sprite& s, int k, int y) {
     }
 }
 static void menuLogRenderSavedFile(unsigned visibleRows) {
-  LogReader file; file.open(menu_log_view_path);
+  LogReader file; file.open(g_menu.log_view_path);
   lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);   // The viewer runs to the bottom (no footer)
   if (!file) {
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
@@ -159,11 +159,11 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
     menuFontEndTft();
     return;
   }
-  const unsigned totalRows = menu_saved_log_total_rows ? menu_saved_log_total_rows : menuLogCountVisualRows(file);
+  const unsigned totalRows = g_menu.saved_log_total_rows ? g_menu.saved_log_total_rows : menuLogCountVisualRows(file);
   const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
-  if (menu_saved_log_scroll > maxOffset) menu_saved_log_scroll = maxOffset;
-  const unsigned firstRow = totalRows > visibleRows + menu_saved_log_scroll
-      ? totalRows - visibleRows - menu_saved_log_scroll : 0U;
+  if (g_menu.saved_log_scroll > maxOffset) g_menu.saved_log_scroll = maxOffset;
+  const unsigned firstRow = totalRows > visibleRows + g_menu.saved_log_scroll
+      ? totalRows - visibleRows - g_menu.saved_log_scroll : 0U;
   char rowText[MenuConsole::COLS + 1] = {};
   for (unsigned i = 0; i < firstRow; ++i)
     if (!menuLogReadVisualRow(file, rowText)) break;
@@ -353,7 +353,7 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
       strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
   const unsigned freeK = (unsigned)(ESP.getFreeHeap() / 1024U);
   const int maxW = SCREEN_W - 8;   // text starts at x=4, clipped at the right edge
-  if (tft_status_page == 0) {
+  if (g_menu.tft_status_page == 0) {
     if (staConnected) platformSnprintf(line1, sizeof(line1), "STA READY: %s", ws_ctrl.sta_ip_str);
     else platformSnprintf(line1, sizeof(line1), "STA OFFLINE");
     if (apActive) platformSnprintf(line2, sizeof(line2), "AP READY: %s", ws_ctrl.ap_ip_str);
@@ -371,7 +371,7 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
   if (drawStatus) {
     const int hudTop = SCREEN_H - 16;
     lcd.fillRect(0, hudTop, SCREEN_W, 16, TFT_BLACK);
-    const uint16_t c1 = tft_status_page == 0 ? (staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90))
+    const uint16_t c1 = g_menu.tft_status_page == 0 ? (staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90))
                                             : (tftNameLinkOk() ? TFT_YELLOW : rgb565(255, 90, 90));   // The URL line is yellow
     menuFontTextTftRaw(line1, 4, hudTop, c1);
     menuFontTextTftRaw(line2, 4, hudTop + 8, rgb565(80, 205, 255));
@@ -388,8 +388,8 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
       int x = 4;
       const int y = logBottom - (int)visibleRows * 8 + (int)row * 8;
       for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        const char ch = menu_console.windowChar(row, col, 0, visibleRows);
-        const uint16_t color = menu_console.windowColor(row, col, 0, visibleRows);
+        const char ch = g_menu.console.windowChar(row, col, 0, visibleRows);
+        const uint16_t color = g_menu.console.windowColor(row, col, 0, visibleRows);
         const int advance = menuFontCharTftRaw(ch, x, y, color);
         if (advance > 0) x += advance;
         if (x >= SCREEN_W - 4) break;
@@ -426,51 +426,51 @@ static void renderWifiManagerTft() {
   }
 
   if (wifi_ui_page == 1) {
-    if (wifi_scan_state == 1) {
+    if (g_wifi_ui.scan_state == 1) {
       deviceUiDrawTextf(8, 40, TFT_YELLOW, bg, "Scanning nearby networks...");
       deviceUiDrawTextf(8, 54, TFT_LIGHTGREY, bg, "Please wait");
       deviceUiDrawTextf(8, 116, TFT_CYAN, bg, "SELECT: CANCEL");
     } else {
-      if (wifi_scan_state == 3) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Scan failed or timed out");
-      else if (!wifi_scan_count) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "No networks found");
-      else deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Found %u networks", (unsigned)wifi_scan_count);
-      const int total = (int)wifi_scan_count + 2;
+      if (g_wifi_ui.scan_state == 3) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Scan failed or timed out");
+      else if (!g_wifi_ui.scan_count) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "No networks found");
+      else deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Found %u networks", (unsigned)g_wifi_ui.scan_count);
+      const int total = (int)g_wifi_ui.scan_count + 2;
       const int visible = 8;
-      int top = wifi_scan_cursor - visible + 1; if (top < 0) top = 0;
+      int top = g_wifi_ui.scan_cursor - visible + 1; if (top < 0) top = 0;
       const int maxTop = total > visible ? total - visible : 0; if (top > maxTop) top = maxTop;
       for (int row = 0; row < visible; ++row) {
         const int index = top + row;
         if (index >= total) break;
         const int y = 32 + row * 10;
-        const bool selected = index == wifi_scan_cursor;
+        const bool selected = index == g_wifi_ui.scan_cursor;
         const uint16_t rowBg = selected ? rgb565(16, 185, 129) : bg;
         const uint16_t rowFg = selected ? TFT_BLACK : TFT_WHITE;
         lcd.fillRect(0, y, SCREEN_W, 10, rowBg);
-        if (index < wifi_scan_count) {
-          char ssidLabel[15]; platformSnprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
+        if (index < g_wifi_ui.scan_count) {
+          char ssidLabel[15]; platformSnprintf(ssidLabel, sizeof(ssidLabel), "%.14s", g_wifi_ui.scan_ssids[index]);
           deviceUiDrawText(ssidLabel, 3, y + 1, rowFg, rowBg, 3, 88);
-          deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)wifi_scan_rssi[index]);
-          deviceUiDrawText(wifi_scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
-        } else if (index == wifi_scan_count) deviceUiDrawTextf(3, y + 1, rowFg, rowBg, "Scan Again");
+          deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)g_wifi_ui.scan_rssi[index]);
+          deviceUiDrawText(g_wifi_ui.scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
+        } else if (index == g_wifi_ui.scan_count) deviceUiDrawTextf(3, y + 1, rowFg, rowBg, "Scan Again");
         else deviceUiDrawTextf(3, y + 1, rowFg, rowBg, "Back");
       }
     }
-    if (wifi_scan_state != 1) deviceUiDrawTextf(4, 116, TFT_CYAN, bg, "UP/DN  SELECT");
+    if (g_wifi_ui.scan_state != 1) deviceUiDrawTextf(4, 116, TFT_CYAN, bg, "UP/DN  SELECT");
   } else if (wifi_ui_page == 2) {
     deviceUiKeyboard::State keyboardState = {
-      wifi_keyboard_upper != 0,
-      wifi_keyboard_numbers != 0,
-      wifi_keyboard_symbols != 0,
-      wifi_password_visible != 0,
-      wifi_keyboard_key,
+      g_wifi_ui.keyboard_upper != 0,
+      g_wifi_ui.keyboard_numbers != 0,
+      g_wifi_ui.keyboard_symbols != 0,
+      g_wifi_ui.password_visible != 0,
+      g_wifi_ui.keyboard_key,
       wifi_candidate_ssid,
       wifi_password_input,
-      wifi_keyboard_lock,
-      wifi_password_cursor,
+      g_wifi_ui.keyboard_lock,
+      g_wifi_ui.password_cursor,
       wifiCaretOn(millis()),
-      wifi_clear_armed
+      g_wifi_ui.clear_armed
     };
-    wifi_caret_shown = (int8_t)keyboardState.caretOn;
+    g_wifi_ui.caret_shown = (int8_t)keyboardState.caretOn;
     deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
   } else if (wifi_ui_page == 3) {
     const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
@@ -536,7 +536,7 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
   menuTftHeader(menuTitleForState(), pageText);
 
   const int visible = 4;
-  const int focusRow = menu_scroll_direction > 0 ? 2 : 1;
+  const int focusRow = g_menu.scroll_direction > 0 ? 2 : 1;
   int top = menu_cursor - focusRow;
   if (top < 0) top = 0;
   const int maxTop = count > visible ? count - visible : 0;
@@ -590,23 +590,23 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
     if (descriptionBottom > SCREEN_H - 16) descriptionBottom = SCREEN_H - 16;
     lcd.fillRect(0, 60, 2, descriptionBottom - 60, TFT_CYAN);
     lcd.drawFastHLine(0, descriptionBottom, SCREEN_W, TFT_DARKGREY);
-    menu_live_console_top = descriptionBottom + 1;
+    g_menu.live_console_top = descriptionBottom + 1;
   } else {
     // nullptr and empty strings suppress the panel entirely, including rules.
-    menu_live_console_top = 60;
+    g_menu.live_console_top = 60;
   }
 
   // The rolling console consumes all remaining space above the fixed bottom HUD.
   const int hudTop = SCREEN_H - 16;
-  if (menu_live_console_top < 60) menu_live_console_top = 60;
-  if (menu_live_console_top > hudTop) menu_live_console_top = hudTop;
-  menu_live_console_rows = (unsigned)(hudTop - menu_live_console_top) / 8U;
-  lcd.fillRect(0, menu_live_console_top, SCREEN_W,
-               hudTop - menu_live_console_top, TFT_BLACK);
+  if (g_menu.live_console_top < 60) g_menu.live_console_top = 60;
+  if (g_menu.live_console_top > hudTop) g_menu.live_console_top = hudTop;
+  g_menu.live_console_rows = (unsigned)(hudTop - g_menu.live_console_top) / 8U;
+  lcd.fillRect(0, g_menu.live_console_top, SCREEN_W,
+               hudTop - g_menu.live_console_top, TFT_BLACK);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-  menuRenderConsole(true, true, menu_live_console_top, menu_live_console_rows);
-  menu_status_dirty = false;
-  menu_console_dirty = false;
+  menuRenderConsole(true, true, g_menu.live_console_top, g_menu.live_console_rows);
+  g_menu.status_dirty = false;
+  g_menu.console_dirty = false;
   menuRenderDiagFinish(renderStartedUs, platformFlashP("full"));
 }
 
@@ -614,16 +614,16 @@ static void renderMemDiagTft();                         // Memory view, device_m
 static void renderLogConvTft();                         // Log conversion screen, device_mem_view.h
 static void renderMenuScreenTft() {
   if (logconv::visible()) {                             // Full repaint 5 times a second while it runs
-    menu_status_dirty = false; menu_console_dirty = false; mem_diag_dirty = false;
+    g_menu.status_dirty = false; g_menu.console_dirty = false; g_menu.mem_diag_dirty = false;
     if (!menu_dirty) return;
     menu_dirty = false; renderLogConvTft(); return;
   }
-  if (menu_show_mem_diag) { renderMemDiagTft(); return; }
+  if (g_menu.show_mem_diag) { renderMemDiagTft(); return; }
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
     // These pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
     // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
     // and with Debug Trace a loop: each render logged a trace line that caused the next render).
-    menu_status_dirty = false; menu_console_dirty = false;
+    g_menu.status_dirty = false; g_menu.console_dirty = false;
     if (!menu_dirty) return;
     menu_dirty = false;
     renderWifiManagerTft();
@@ -632,63 +632,63 @@ static void renderMenuScreenTft() {
   const uint32_t renderStartedUs = micros();
   // The log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
   // alone (IP, client count, free heap) is dropped instead of painting the footer over the last rows.
-  if (menu_show_log || menu_show_file_log) {
-    if (!menu_dirty && menu_show_log && menu_console_dirty) menu_dirty = true;
-    if (!menu_dirty) { menu_status_dirty = false; menu_console_dirty = false; return; }
+  if (g_menu.show_log || g_menu.show_file_log) {
+    if (!menu_dirty && g_menu.show_log && g_menu.console_dirty) menu_dirty = true;
+    if (!menu_dirty) { g_menu.status_dirty = false; g_menu.console_dirty = false; return; }
   }
   if (!menu_dirty) {
-    if (menu_status_dirty || menu_console_dirty) {
+    if (g_menu.status_dirty || g_menu.console_dirty) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-      menuRenderConsole(menu_status_dirty, menu_console_dirty,
-                        menu_live_console_top, menu_live_console_rows);
-      menu_status_dirty = false;
-      menu_console_dirty = false;
+      menuRenderConsole(g_menu.status_dirty, g_menu.console_dirty,
+                        g_menu.live_console_top, g_menu.live_console_rows);
+      g_menu.status_dirty = false;
+      g_menu.console_dirty = false;
       menuRenderDiagFinish(renderStartedUs, platformFlashP("console-only"));
     }
     return;
   }
   menu_dirty = false;
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PREPARE);
-  if (menu_show_log || menu_show_file_log) {
+  if (g_menu.show_log || g_menu.show_file_log) {
     char pageText[12];
-    if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
+    if (g_menu.show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", g_menu.history_scroll);
     else if (menuViewingAbout()) {   // Position from the top, like a page counter
-      const unsigned rows = menuLogViewRows(), total = menu_saved_log_total_rows;
+      const unsigned rows = menuLogViewRows(), total = g_menu.saved_log_total_rows;
       const unsigned maxOff = total > rows ? total - rows : 0U;
-      platformSnprintf(pageText, sizeof(pageText), "%u/%u", maxOff - (menu_saved_log_scroll < maxOff ? menu_saved_log_scroll : maxOff) + 1U, maxOff + 1U);
+      platformSnprintf(pageText, sizeof(pageText), "%u/%u", maxOff - (g_menu.saved_log_scroll < maxOff ? g_menu.saved_log_scroll : maxOff) + 1U, maxOff + 1U);
     }
-    else platformSnprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
+    else platformSnprintf(pageText, sizeof(pageText), "OLD-%u", g_menu.saved_log_scroll);
     menuTftHeader(menuTitleForState(), pageText);
-    if (menu_show_log) {
+    if (g_menu.show_log) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
       // The log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
       const unsigned visibleLogRows = menuLogViewRows();
-      const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
-      if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+      const unsigned maxOffset = g_menu.console.maxHistoryOffsetFor(visibleLogRows);
+      if (g_menu.history_scroll > maxOffset) g_menu.history_scroll = maxOffset;
       lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);
       menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
       for (unsigned row = 0; row < visibleLogRows; ++row) {
         int x = 4;
         const int y = 21 + (int)row * 8; // 3px lower for improved Show Log text alignment.
         for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-          const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
-          const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
+          const char ch = g_menu.console.windowChar(row, col, g_menu.history_scroll, visibleLogRows);
+          const uint16_t color = g_menu.console.windowColor(row, col, g_menu.history_scroll, visibleLogRows);
           const int advance = menuFontCharTftRaw(ch, x, y, color);
           if (advance > 0) x += advance;
           if (x >= SCREEN_W - 4) break;
         }
       }
       menuFontEndTft();
-      menu_status_dirty = false;
-      menu_console_dirty = false;
+      g_menu.status_dirty = false;
+      g_menu.console_dirty = false;
       menuRenderDiagFinish(renderStartedUs, platformFlashP("log"));
       return;
     }
-    if (menu_show_file_log) {
+    if (g_menu.show_file_log) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
       menuLogRenderSavedFile(menuLogViewRows());   // No STA/AP footer
-      menu_status_dirty = false;
-      menu_console_dirty = false;
+      g_menu.status_dirty = false;
+      g_menu.console_dirty = false;
       menuRenderDiagFinish(renderStartedUs, platformFlashP("saved-log"));
       return;
     }

@@ -20,7 +20,7 @@ static void menuEnterPage(MenuPageId page) {
     const int count = menuItemCountForState();
     while (menu_cursor + 1 < count && menuViewLocked(menuTftItemIdForIndex(menu_cursor))) ++menu_cursor;
   }
-  menu_scroll_direction = 0;   // A new page has no scroll direction yet, so the OLED centres the highlight
+  g_menu.scroll_direction = 0;   // A new page has no scroll direction yet, so the OLED centres the highlight
   menu_dirty = true; menu_sync_req = true;
 }
 static void menuLeavePage(MenuPageId target) {
@@ -37,7 +37,7 @@ static void menuLeavePage(MenuPageId target) {
     MenuDescriptor d = {};
     if (menuDescriptorForId(menuTftItemIdForIndex(i), d) && d.action == MENU_ACTION_ENTER_MENU && menuParamPage(d.parameter) == from) { menu_cursor = i; break; }
   }
-  menu_scroll_direction = 0;   // Back on the parent page, the highlight is centred (unless the list ends)
+  g_menu.scroll_direction = 0;   // Back on the parent page, the highlight is centred (unless the list ends)
   menu_dirty = true; menu_sync_req = true;
 }
 // Returns true when the descriptor action consumed the input.
@@ -56,7 +56,7 @@ static void uiTrace() {
   static int last_state = -1;
   static int last_kind = -1;
   static bool seen_play = false;
-  const int kind = menu_show_mem_diag ? 9 : menu_show_log ? 1 : (menu_show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
+  const int kind = g_menu.show_mem_diag ? 9 : g_menu.show_log ? 1 : (g_menu.show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
   if (last_state < 0) {
     platformLog("[UI] boot: menu on %s, gameplay output on %s\n", UI_MENU_KIND, UI_GAME_SCREEN);
   }
@@ -74,9 +74,9 @@ static void uiTrace() {
   }
   const char* const title = menuTitleForState();
   if (prev == (int)STATE_PLAYING && seen_play) platformLog("[UI] gameplay stopped, back in the %s menu\n", UI_MENU_KIND);
-  if (menu_show_mem_diag) platformLog("[UI] %s menu | Memory diagnostics\n", UI_MENU_KIND);
-  else if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
-  else if (menu_show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, menu_log_view_path, menu_saved_log_total_rows);
+  if (g_menu.show_mem_diag) platformLog("[UI] %s menu | Memory diagnostics\n", UI_MENU_KIND);
+  else if (g_menu.show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
+  else if (g_menu.show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, g_menu.log_view_path, g_menu.saved_log_total_rows);
   else if (kind == 3) platformLog("[UI] %s menu | Wi-Fi scan list\n", UI_MENU_KIND);
   else if (kind == 4) platformLog("[UI] %s menu | Wi-Fi password keyboard\n", UI_MENU_KIND);
   else if (kind > 4) platformLog("[UI] %s menu | Wi-Fi connecting\n", UI_MENU_KIND);
@@ -117,7 +117,7 @@ static void menuO2SettingRow(int dir) {
     oled2::rowText(r, oled2::live, spiOk, label, sizeof label, before, sizeof before);
     oled2::menu_page = oled2::rowPage(target);
     const int at = oled2::menuIndexOfRow(target);
-    menu_cursor = (int8_t)(at >= 0 ? at : 0); menu_scroll_direction = 0;
+    menu_cursor = (int8_t)(at >= 0 ? at : 0); g_menu.scroll_direction = 0;
     platformLog("[UI] %s menu | %s %s\n", UI_MENU_KIND, oled2::menu_page == oled2::PAGE_MAIN ? "back from" : "open", label);
     menuRedraw();
     return;
@@ -149,48 +149,48 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     if (select_pressed) { if (logconv::running()) logconv::cancel(); else logconv::dismiss(); menuRedraw(); }
     return;
   }
-  if (menu_show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // Pages, scroll, menu
+  if (g_menu.show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // Pages, scroll, menu
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
-  if (menu_show_log) {
+  if (g_menu.show_log) {
     const unsigned visibleRows = menuLogViewRows();
-    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleRows);
+    const unsigned maxOffset = g_menu.console.maxHistoryOffsetFor(visibleRows);
     // Up/Down: 1 line; Left/Right: one page (older/newer). Select leaves.
     if (select_pressed) {
-      menu_show_log = false;
-      menu_history_scroll = 0;
+      g_menu.show_log = false;
+      g_menu.history_scroll = 0;
       menu_dirty = true;
       menu_sync_req = true;
     } else if (nav_dir != 0 || adj_dir != 0) {
-      const unsigned before = menu_history_scroll;
+      const unsigned before = g_menu.history_scroll;
       const int step = nav_dir != 0 ? -nav_dir : -adj_dir * (int)visibleRows;   // positive = older
-      menu_history_scroll = menuLogScrollClamp(menu_history_scroll, step, maxOffset);
-      if (menu_history_scroll != before) { menu_dirty = true; menu_sync_req = true; }
+      g_menu.history_scroll = menuLogScrollClamp(g_menu.history_scroll, step, maxOffset);
+      if (g_menu.history_scroll != before) { menu_dirty = true; menu_sync_req = true; }
     }
     return;
   }
-  if (menu_show_file_log) {
+  if (g_menu.show_file_log) {
     const unsigned visibleRows = menuLogViewRows();
-    const unsigned totalRows = menu_saved_log_total_rows;
+    const unsigned totalRows = g_menu.saved_log_total_rows;
     const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
     if (select_pressed) {
-      menu_show_file_log = false;
-      menu_log_view_path[0] = '\0';
-      menu_saved_log_scroll = 0;
-      menu_saved_log_total_rows = 0;
+      g_menu.show_file_log = false;
+      g_menu.log_view_path[0] = '\0';
+      g_menu.saved_log_scroll = 0;
+      g_menu.saved_log_total_rows = 0;
       menu_dirty = true;
       menu_sync_req = true;
     } else if (nav_dir != 0 || adj_dir != 0) {
-      const unsigned before = menu_saved_log_scroll;
+      const unsigned before = g_menu.saved_log_scroll;
       const int step = nav_dir != 0 ? -nav_dir : -adj_dir * (int)visibleRows;
-      menu_saved_log_scroll = menuLogScrollClamp(menu_saved_log_scroll, step, maxOffset);
-      if (menu_saved_log_scroll != before) { menu_dirty = true; menu_sync_req = true; }
+      g_menu.saved_log_scroll = menuLogScrollClamp(g_menu.saved_log_scroll, step, maxOffset);
+      if (g_menu.saved_log_scroll != before) { menu_dirty = true; menu_sync_req = true; }
     }
     return;
   }
 
   if (nav_dir != 0) {
-    menu_scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
+    g_menu.scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
     do {
       menu_cursor = (menu_cursor + nav_dir + max_items) % max_items;
     } while (menuViewLocked(menuTftItemIdForIndex(menu_cursor)));
@@ -203,9 +203,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
   if (app_state == STATE_MENU_LOG_FILES && log_pick_mode && select_pressed) {   // Pick a log to convert
-    const int fileCount = (int)menu_log_file_count;
+    const int fileCount = (int)g_menu.log_file_count;
     if (menu_cursor >= 0 && menu_cursor < fileCount) {
-      const char* name = menu_log_files[menu_cursor];
+      const char* name = g_menu.log_files[menu_cursor];
       uint32_t id = 0;
       if (menuLogSessionId(String(name), id)) {
         const size_t nl = strlen(name);
@@ -223,7 +223,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_MAIN) return;
   if (menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OLED2_SET_ROW) { menuO2SettingRow(delta); return; }
   if (app_state == STATE_MENU_LOG_FILES) {
-    const int fileCount = (int)menu_log_file_count;
+    const int fileCount = (int)g_menu.log_file_count;
     if (select_pressed) {
       if (menu_cursor >= 0 && menu_cursor < fileCount) menuLogOpenSaved((unsigned)menu_cursor);
    // no files: row 0 is an informational placeholder; the Back row is a BACK descriptor

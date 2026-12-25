@@ -19,19 +19,19 @@ struct Display { const char* name; const kb::Lines& lines; };
 static const Display DISPLAYS[2] = {{"TFT", kb::TFT_LINES}, {"OLED", kb::OLED_LINES}};
 static const char* const PAGE_NAME[3] = {"abc", "123", "SYM"};
 static void setPage(int p) {
-  wifi_keyboard_upper = wifi_keyboard_lock = false;
-  wifi_keyboard_numbers = p == kb::PAGE_NUM; wifi_keyboard_symbols = p == kb::PAGE_SYM;
+  g_wifi_ui.keyboard_upper = g_wifi_ui.keyboard_lock = false;
+  g_wifi_ui.keyboard_numbers = p == kb::PAGE_NUM; g_wifi_ui.keyboard_symbols = p == kb::PAGE_SYM;
 }
 static std::string keyName(int i) {
   if (i < 0) return "none";
   const kb::Key k = kb::keyAt((uint8_t)i);
   static const char* const kinds[] = {"char", "SHIFT", "BKSP", "MODE", "SPACE", "BACK", "DONE", "SHOW", "LEFT", "RIGHT", "del", "HOME", "END", "CLR"};
-  if (k.kind == kb::CHAR) { const char c = kb::charOf(k, kb::page(wifi_keyboard_numbers, wifi_keyboard_symbols), false); return std::string("'") + (c ? c : '?') + "'"; }
+  if (k.kind == kb::CHAR) { const char c = kb::charOf(k, kb::page(g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols), false); return std::string("'") + (c ? c : '?') + "'"; }
   return kinds[k.kind];
 }
 static bool move(const Display& d, uint8_t& sel, char dir) {
   const int dx = dir == 'L' ? -1 : dir == 'R' ? 1 : 0, dy = dir == 'U' ? -1 : dir == 'D' ? 1 : 0;
-  return kb::navigate(d.lines, kb::page(wifi_keyboard_numbers, wifi_keyboard_symbols), sel, dx, dy);
+  return kb::navigate(d.lines, kb::page(g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols), sel, dx, dy);
 }
 static void expectMove(const Display& d, int from, char dir, int to) {
   uint8_t sel = (uint8_t)from; const bool moved = move(d, sel, dir);
@@ -57,7 +57,7 @@ static int cWidth(void*, const char* s, bool) { return 6 * (int)strlen(s); }
 static deviceUiKeyboard::Backend rec = {nullptr, cClear, cFill, cRect, cLine, cText, cWidth};
 static void renderTft(uint8_t sel) {
   fills.clear(); texts.clear();
-  deviceUiKeyboard::State st = {wifi_keyboard_upper, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_password_visible, sel, "Net", "", wifi_keyboard_lock};
+  deviceUiKeyboard::State st = {g_wifi_ui.keyboard_upper, g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols, g_wifi_ui.password_visible, sel, "Net", "", g_wifi_ui.keyboard_lock};
   deviceUiKeyboard::render(rec, st);
 }
 static std::string tftLabel(const kb::Key& k) {
@@ -66,7 +66,7 @@ static std::string tftLabel(const kb::Key& k) {
   return "";
 }
 static void renderOled(uint8_t sel, uint8_t out[64][128]) {
-  deviceOledScreens::KeyboardView kv{wifi_keyboard_upper, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_password_visible, sel, "Net", "", wifi_keyboard_lock};
+  deviceOledScreens::KeyboardView kv{g_wifi_ui.keyboard_upper, g_wifi_ui.keyboard_numbers, g_wifi_ui.keyboard_symbols, g_wifi_ui.password_visible, sel, "Net", "", g_wifi_ui.keyboard_lock};
   deviceOledScreens::renderKeyboard(oled_menu_canvas, kv);
   for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) out[y][x] = oled_menu_canvas.pixel(x, y);
 }
@@ -205,34 +205,34 @@ int main() {
       setPage(p); const kb::Key k = kb::keyAt(i);
       if (k.kind != kb::CHAR || !kb::present(k, (uint8_t)p)) continue;
       renderTft(i); const std::string label = tftLabel(k);
-      wifi_password_input[0] = 0; wifi_keyboard_key = i; wifiManagerKeyboardAction();
+      wifi_password_input[0] = 0; g_wifi_ui.keyboard_key = i; wifiManagerKeyboardAction();
       if (label != wifi_password_input) { ++bad; std::printf("  %s %s shows \"%s\" types \"%s\"\n", PAGE_NAME[p], keyName(i).c_str(), label.c_str(), wifi_password_input); }
     }
     std::printf("[KB] %s: labels match typed characters: %s\n", PAGE_NAME[p], bad ? "NO" : "yes");
     CHECK(bad == 0);
   }
   {
-    setPage(kb::PAGE_ABC); strcpy(wifi_password_input, "ab"); wifi_password_cursor = 2;
-    auto press = [](int i) { wifi_keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
+    setPage(kb::PAGE_ABC); strcpy(wifi_password_input, "ab"); g_wifi_ui.password_cursor = 2;
+    auto press = [](int i) { g_wifi_ui.keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
     renderTft(DEL); CHECK(tftLabel(kb::keyAt(DEL)).empty());   // backspace is an icon
     press(DEL); CHECK(strcmp(wifi_password_input, "a") == 0);
-    const bool vis = wifi_password_visible; press(SHOW); CHECK(wifi_password_visible != vis); press(SHOW);
+    const bool vis = g_wifi_ui.password_visible; press(SHOW); CHECK(g_wifi_ui.password_visible != vis); press(SHOW);
     renderTft(MODE); CHECK(tftLabel(kb::keyAt(MODE)) == "?123");
-    press(MODE); CHECK(wifi_keyboard_numbers);
+    press(MODE); CHECK(g_wifi_ui.keyboard_numbers);
     renderTft(MODE); CHECK(tftLabel(kb::keyAt(MODE)) == "abc");
-    press(MODE); CHECK(!wifi_keyboard_numbers);
+    press(MODE); CHECK(!g_wifi_ui.keyboard_numbers);
     press(SHIFT); press(ch('q')); CHECK(strcmp(wifi_password_input, "aQ") == 0);   // one-shot shift
     press(ch('q')); CHECK(strcmp(wifi_password_input, "aQq") == 0);
     press(SPACE); CHECK(strcmp(wifi_password_input, "aQq ") == 0);
     renderTft(BACK); CHECK(tftLabel(kb::keyAt(BACK)) == "BACK");
-    press(BACK); CHECK(wifi_ui_page == 1 && wifi_password_input[0] == 0 && wifi_keyboard_key == 0);
+    press(BACK); CHECK(wifi_ui_page == 1 && wifi_password_input[0] == 0 && g_wifi_ui.keyboard_key == 0);
     wifi_ui_page = 2;
   }
   // 5. The shift icon differs for off / on / locked on both displays.
   {
     setPage(kb::PAGE_ABC); std::vector<std::string> sig;
     for (int s = 0; s < 3; ++s) {
-      wifi_keyboard_upper = s >= 1; wifi_keyboard_lock = s == 2;
+      g_wifi_ui.keyboard_upper = s >= 1; g_wifi_ui.keyboard_lock = s == 2;
       renderTft(0xFF); std::string t;
       const kb::Key k = kb::keyAt(SHIFT);
       for (const Fill& f : fills) if (f.h == 1 && f.x >= k.x && f.x < k.x + k.w) t += std::to_string(f.x) + "," + std::to_string(f.y) + "," + std::to_string(f.w) + "," + std::to_string(f.c) + ";";
@@ -240,45 +240,45 @@ int main() {
       sig.push_back(t);
     }
     CHECK(sig[0] != sig[1] && sig[1] != sig[2] && sig[0] != sig[2]);
-    wifi_keyboard_upper = wifi_keyboard_lock = false;
+    g_wifi_ui.keyboard_upper = g_wifi_ui.keyboard_lock = false;
   }
   // 6. Page switch from a key that is not on the new page: the nearest key on the same line.
   {
-    setPage(kb::PAGE_ABC); wifi_keyboard_key = (uint8_t)ch('p');
-    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == ch('p'));            // SYM row 0 is full now
-    setPage(kb::PAGE_ABC); wifi_keyboard_key = (uint8_t)ch('l');
-    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == FDEL);                // l -> del (same place)
-    setPage(kb::PAGE_ABC); wifi_keyboard_key = (uint8_t)ch('k');
-    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == CLR);                 // k -> CLR
-    setPage(kb::PAGE_ABC); wifi_keyboard_key = (uint8_t)ch('v');
-    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == LEFT);                // v: <- and -> equally near, tie goes left
-    wifi_keyboard_key = (uint8_t)LEFT; setPage(kb::PAGE_ABC); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == ch('c'));
-    wifi_keyboard_key = (uint8_t)FDEL; setPage(kb::PAGE_NUM); wifiKeyboardSnap(); CHECK(wifi_keyboard_key == ch(')'));
+    setPage(kb::PAGE_ABC); g_wifi_ui.keyboard_key = (uint8_t)ch('p');
+    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == ch('p'));            // SYM row 0 is full now
+    setPage(kb::PAGE_ABC); g_wifi_ui.keyboard_key = (uint8_t)ch('l');
+    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == FDEL);                // l -> del (same place)
+    setPage(kb::PAGE_ABC); g_wifi_ui.keyboard_key = (uint8_t)ch('k');
+    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == CLR);                 // k -> CLR
+    setPage(kb::PAGE_ABC); g_wifi_ui.keyboard_key = (uint8_t)ch('v');
+    setPage(kb::PAGE_SYM); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == LEFT);                // v: <- and -> equally near, tie goes left
+    g_wifi_ui.keyboard_key = (uint8_t)LEFT; setPage(kb::PAGE_ABC); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == ch('c'));
+    g_wifi_ui.keyboard_key = (uint8_t)FDEL; setPage(kb::PAGE_NUM); wifiKeyboardSnap(); CHECK(g_wifi_ui.keyboard_key == ch(')'));
   }
   // 7. Cursor editing: <- -> move, typing inserts, backspace deletes before, del after; the caret follows.
   {
-    setPage(kb::PAGE_ABC); wifi_password_input[0] = 0; wifi_password_cursor = 0;
-    auto press = [](int i) { wifi_keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
-    press(ch('a')); press(ch('b')); press(ch('c'));                CHECK(!strcmp(wifi_password_input, "abc") && wifi_password_cursor == 3);
-    press(LEFT); press(LEFT);                                     CHECK(wifi_password_cursor == 1);
-    press(ch('x'));                                               CHECK(!strcmp(wifi_password_input, "axbc") && wifi_password_cursor == 2);
-    press(DEL);                                                   CHECK(!strcmp(wifi_password_input, "abc") && wifi_password_cursor == 1);
-    press(FDEL);                                                  CHECK(!strcmp(wifi_password_input, "ac") && wifi_password_cursor == 1);
-    press(RIGHT); press(RIGHT);                                   CHECK(wifi_password_cursor == 2);
+    setPage(kb::PAGE_ABC); wifi_password_input[0] = 0; g_wifi_ui.password_cursor = 0;
+    auto press = [](int i) { g_wifi_ui.keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
+    press(ch('a')); press(ch('b')); press(ch('c'));                CHECK(!strcmp(wifi_password_input, "abc") && g_wifi_ui.password_cursor == 3);
+    press(LEFT); press(LEFT);                                     CHECK(g_wifi_ui.password_cursor == 1);
+    press(ch('x'));                                               CHECK(!strcmp(wifi_password_input, "axbc") && g_wifi_ui.password_cursor == 2);
+    press(DEL);                                                   CHECK(!strcmp(wifi_password_input, "abc") && g_wifi_ui.password_cursor == 1);
+    press(FDEL);                                                  CHECK(!strcmp(wifi_password_input, "ac") && g_wifi_ui.password_cursor == 1);
+    press(RIGHT); press(RIGHT);                                   CHECK(g_wifi_ui.password_cursor == 2);
     press(FDEL);                                                  CHECK(!strcmp(wifi_password_input, "ac"));   // nothing after
-    press(LEFT); press(LEFT); press(LEFT); press(DEL);            CHECK(wifi_password_cursor == 0 && !strcmp(wifi_password_input, "ac"));
-    press(SPACE);                                                 CHECK(!strcmp(wifi_password_input, " ac") && wifi_password_cursor == 1);
-    press(END);                                                   CHECK(wifi_password_cursor == 3);
-    press(ch('d'));                                               CHECK(!strcmp(wifi_password_input, " acd") && wifi_password_cursor == 4);
-    press(HOME);                                                  CHECK(wifi_password_cursor == 0);
-    press(FDEL);                                                  CHECK(!strcmp(wifi_password_input, "acd") && wifi_password_cursor == 0);
-    press(HOME);                                                  CHECK(wifi_password_cursor == 0);   // already there
-    strcpy(wifi_password_input, " ac"); wifi_password_cursor = 1;
-    strcpy(wifi_password_input, "zz"); wifi_password_cursor = 9; press(DEL);   // cleared elsewhere: cursor clamps
-    CHECK(!strcmp(wifi_password_input, "z") && wifi_password_cursor == 1);
+    press(LEFT); press(LEFT); press(LEFT); press(DEL);            CHECK(g_wifi_ui.password_cursor == 0 && !strcmp(wifi_password_input, "ac"));
+    press(SPACE);                                                 CHECK(!strcmp(wifi_password_input, " ac") && g_wifi_ui.password_cursor == 1);
+    press(END);                                                   CHECK(g_wifi_ui.password_cursor == 3);
+    press(ch('d'));                                               CHECK(!strcmp(wifi_password_input, " acd") && g_wifi_ui.password_cursor == 4);
+    press(HOME);                                                  CHECK(g_wifi_ui.password_cursor == 0);
+    press(FDEL);                                                  CHECK(!strcmp(wifi_password_input, "acd") && g_wifi_ui.password_cursor == 0);
+    press(HOME);                                                  CHECK(g_wifi_ui.password_cursor == 0);   // already there
+    strcpy(wifi_password_input, " ac"); g_wifi_ui.password_cursor = 1;
+    strcpy(wifi_password_input, "zz"); g_wifi_ui.password_cursor = 9; press(DEL);   // cleared elsewhere: cursor clamps
+    CHECK(!strcmp(wifi_password_input, "z") && g_wifi_ui.password_cursor == 1);
     // TFT caret: white, in the gap before the character at the cursor (test font: 6 px per character); text not split.
-    wifi_password_visible = true; strcpy(wifi_password_input, "abcdef"); wifi_password_cursor = 2;
-    deviceUiKeyboard::State st = {false, false, false, true, 0xFF, "Net", wifi_password_input, false, wifi_password_cursor};
+    g_wifi_ui.password_visible = true; strcpy(wifi_password_input, "abcdef"); g_wifi_ui.password_cursor = 2;
+    deviceUiKeyboard::State st = {false, false, false, true, 0xFF, "Net", wifi_password_input, false, g_wifi_ui.password_cursor};
     fills.clear(); texts.clear(); deviceUiKeyboard::render(rec, st);
     bool caret = false; for (const Fill& f : fills) if (f.w == 1 && f.h == 9 && f.x == 7 + 12 - 1 && f.c == deviceUiKeyboard::WHITE) caret = true;
     CHECK(caret);
@@ -308,29 +308,29 @@ int main() {
     kv.caretOn = false; deviceOledScreens::renderKeyboard(oled_menu_canvas, kv);
     col = 0; for (int y = 16; y < 26; ++y) col += oled_menu_canvas.pixel(cxo, y);
     CHECK(col == 0);   // the caret column is a gap: nothing of the text is there
-    wifi_password_visible = false;
+    g_wifi_ui.password_visible = false;
   }
   // 9. CLR: the first press arms it ("OK?"), the second clears; another key, a move or 3 s disarm it.
   {
     setPage(kb::PAGE_SYM); wifi_ui_page = 2; app_state = STATE_MENU_WIFI;
-    auto press = [](int i) { wifi_keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
-    strcpy(wifi_password_input, "secret"); wifi_password_cursor = 6;
-    press(CLR); CHECK(wifi_clear_armed && !strcmp(wifi_password_input, "secret"));
+    auto press = [](int i) { g_wifi_ui.keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
+    strcpy(wifi_password_input, "secret"); g_wifi_ui.password_cursor = 6;
+    press(CLR); CHECK(g_wifi_ui.clear_armed && !strcmp(wifi_password_input, "secret"));
     { deviceUiKeyboard::State st = {false, false, true, false, (uint8_t)CLR, "Net", wifi_password_input, false, 6, true, true};
       fills.clear(); texts.clear(); deviceUiKeyboard::render(rec, st); CHECK(tftLabel(kb::keyAt(CLR)) == "OK?");
       bool red = false; for (const Fill& f : fills) if (f.c == deviceUiKeyboard::DANGER && f.x == kb::keyAt(CLR).x) red = true;
       CHECK(red);
       st.clearArmed = false; fills.clear(); texts.clear(); deviceUiKeyboard::render(rec, st); CHECK(tftLabel(kb::keyAt(CLR)) == "CLR"); }
-    press(CLR); CHECK(!wifi_clear_armed && wifi_password_input[0] == 0 && wifi_password_cursor == 0);
-    strcpy(wifi_password_input, "secret"); wifi_password_cursor = 6;
-    press(CLR); press(LEFT); CHECK(!wifi_clear_armed); press(CLR); CHECK(wifi_clear_armed);   // another key disarms
+    press(CLR); CHECK(!g_wifi_ui.clear_armed && wifi_password_input[0] == 0 && g_wifi_ui.password_cursor == 0);
+    strcpy(wifi_password_input, "secret"); g_wifi_ui.password_cursor = 6;
+    press(CLR); press(LEFT); CHECK(!g_wifi_ui.clear_armed); press(CLR); CHECK(g_wifi_ui.clear_armed);   // another key disarms
     press(LEFT); press(CLR); CHECK(!strcmp(wifi_password_input, "secret"));                  // so this press only arms
-    wifi_keyboard_key = (uint8_t)CLR; wifiKeyboardNavigate(1, 0); CHECK(!wifi_clear_armed);   // moving away disarms
-    press(CLR); g_mock_millis += 2999; menu_dirty = false; wifiCaretBlinkTick(); CHECK(wifi_clear_armed);
-    g_mock_millis += 2; wifiCaretBlinkTick(); CHECK(!wifi_clear_armed && menu_dirty);           // 3 s timeout, redrawn
-    press(CLR); CHECK(wifi_clear_armed);                                                       // after a timeout: arms again
+    g_wifi_ui.keyboard_key = (uint8_t)CLR; wifiKeyboardNavigate(1, 0); CHECK(!g_wifi_ui.clear_armed);   // moving away disarms
+    press(CLR); g_mock_millis += 2999; menu_dirty = false; wifiCaretBlinkTick(); CHECK(g_wifi_ui.clear_armed);
+    g_mock_millis += 2; wifiCaretBlinkTick(); CHECK(!g_wifi_ui.clear_armed && menu_dirty);           // 3 s timeout, redrawn
+    press(CLR); CHECK(g_wifi_ui.clear_armed);                                                       // after a timeout: arms again
     CHECK(!strcmp(wifi_password_input, "secret"));
-    wifi_clear_armed = false;
+    g_wifi_ui.clear_armed = false;
   }
 
   // 8. Blink: 500 ms on, 500 ms off; any key press restarts it in the on phase.
@@ -339,32 +339,32 @@ int main() {
     CHECK(wifiCaretOn(g_mock_millis)); CHECK(wifiCaretOn(g_mock_millis + 499)); CHECK(!wifiCaretOn(g_mock_millis + 500));
     CHECK(!wifiCaretOn(g_mock_millis + 999)); CHECK(wifiCaretOn(g_mock_millis + 1000));
     g_mock_millis += 700; CHECK(!wifiCaretOn(g_mock_millis));
-    wifi_keyboard_key = (uint8_t)kb::find(kb::LEFT); wifiManagerKeyboardAction();   // any key, even one that changes nothing
+    g_wifi_ui.keyboard_key = (uint8_t)kb::find(kb::LEFT); wifiManagerKeyboardAction();   // any key, even one that changes nothing
     CHECK(wifiCaretOn(g_mock_millis)); CHECK(wifiCaretOn(g_mock_millis + 499));
     // The tick redraws only when the phase changes (TFT: the caret column alone).
-    wifi_ui_page = 2; app_state = STATE_MENU_WIFI; menu_dirty = false; wifi_caret_shown = 1;
+    wifi_ui_page = 2; app_state = STATE_MENU_WIFI; menu_dirty = false; g_wifi_ui.caret_shown = 1;
     lcd.bus_ops = 0; wifiCaretBlinkTick(); CHECK(lcd.bus_ops == 0);                 // still on: nothing drawn
-    g_mock_millis += 600; wifiCaretBlinkTick(); CHECK(wifi_caret_shown == 0);
+    g_mock_millis += 600; wifiCaretBlinkTick(); CHECK(g_wifi_ui.caret_shown == 0);
     CHECK(lcd.bus_ops > 0 && lcd.bus_ops < 40);                                       // a 1x9 column, not the screen
   }
   // 10. V63ce: Wi-Fi pages redraw only on a page change; log lines and status updates do not repaint them (they
   //     show neither), and on the OLED a log line redraws only while the live log is shown.
   {
-    app_state = STATE_MENU_WIFI; menu_show_log = false;
+    app_state = STATE_MENU_WIFI; g_menu.show_log = false;
     for (int page : {1, 2}) {
-      wifi_ui_page = (uint8_t)page; wifi_scan_state = 2;
+      wifi_ui_page = (uint8_t)page; g_wifi_ui.scan_state = 2;
       menu_dirty = true; lcd.bus_ops = 0; renderMenuScreen(); CHECK(lcd.bus_ops > 0);
       g_mock_millis += 1;   // same caret phase on page 2
-      wifi_caret_shown = (int8_t)wifiCaretOn(g_mock_millis);
-      menu_console_dirty = true; menu_status_dirty = true; lcd.bus_ops = 0; renderMenuScreen();
+      g_wifi_ui.caret_shown = (int8_t)wifiCaretOn(g_mock_millis);
+      g_menu.console_dirty = true; g_menu.status_dirty = true; lcd.bus_ops = 0; renderMenuScreen();
       std::printf("[KB] Wi-Fi page %d: TFT calls after a log line + status update: %ld\n", page, lcd.bus_ops);
-      CHECK(lcd.bus_ops == 0 && !menu_console_dirty && !menu_status_dirty);
+      CHECK(lcd.bus_ops == 0 && !g_menu.console_dirty && !g_menu.status_dirty);
     }
     const uint8_t savedMode = g_display.mode; g_display.mode = DISPLAY_OLED;
     menu_dirty = false; platformLog("[WIFI] test line\n");
-    CHECK(menu_console_dirty && !menu_dirty);
-    menu_show_log = true; platformLog("[WIFI] test line\n"); CHECK(menu_dirty);
-    menu_show_log = false; menu_dirty = false; g_display.mode = savedMode;
+    CHECK(g_menu.console_dirty && !menu_dirty);
+    g_menu.show_log = true; platformLog("[WIFI] test line\n"); CHECK(menu_dirty);
+    g_menu.show_log = false; menu_dirty = false; g_display.mode = savedMode;
   }
   std::printf(fails ? "[KB] %d failed checks\n" : "[KB] ok\n", fails);
   return fails ? 1 : 0;

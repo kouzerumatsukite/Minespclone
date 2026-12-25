@@ -43,7 +43,7 @@ static void menuLogSelectionHint() {
   if (last_state == (int8_t)app_state && last_cursor == menu_cursor) return;
   last_state = (int8_t)app_state;
   last_cursor = menu_cursor;
-  menu_history_scroll = 0;
+  g_menu.history_scroll = 0;
 
   const MenuItemId cur_id = menuTftItemIdForIndex(menu_cursor);
   if (app_state == STATE_MENU_PLAY && (menu_cursor == 0 || menu_cursor == 2)) {
@@ -194,32 +194,32 @@ static void drawSplashScreen() {
 // TFT gets just the caret column (a full TFT redraw twice a second would flicker).
 static void wifiCaretBlinkTick() {
   if (app_state != STATE_MENU_WIFI || wifi_ui_page != 2) return;
-  if (wifi_clear_armed && (uint32_t)(millis() - wifi_clear_armed_at) >= WIFI_CLEAR_ARM_MS) {   // CLR times out
-    wifi_clear_armed = false; menu_dirty = true;
+  if (g_wifi_ui.clear_armed && (uint32_t)(millis() - g_wifi_ui.clear_armed_at) >= WIFI_CLEAR_ARM_MS) {   // CLR times out
+    g_wifi_ui.clear_armed = false; menu_dirty = true;
   }
   if (menu_dirty) return;
   const bool on = wifiCaretOn(millis());
-  if (wifi_caret_shown == (int8_t)on) return;
+  if (g_wifi_ui.caret_shown == (int8_t)on) return;
   if (menuOnOled() && (oled_ready || !displayHasOled())) renderOledMenuScreen();
   if (displayHasTft() && (!menuOnOled() || displayHasOled())) {
-    deviceUiKeyboard::State st = {wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
-                                  wifi_password_visible != 0, wifi_keyboard_key, wifi_candidate_ssid, wifi_password_input,
-                                  wifi_keyboard_lock, wifi_password_cursor, on, wifi_clear_armed};
+    deviceUiKeyboard::State st = {g_wifi_ui.keyboard_upper != 0, g_wifi_ui.keyboard_numbers != 0, g_wifi_ui.keyboard_symbols != 0,
+                                  g_wifi_ui.password_visible != 0, g_wifi_ui.keyboard_key, wifi_candidate_ssid, wifi_password_input,
+                                  g_wifi_ui.keyboard_lock, g_wifi_ui.password_cursor, on, g_wifi_ui.clear_armed};
     lcd.startWrite(); deviceUiKeyboard::drawCaret(wifiKeyboardTftBackend, st, on); lcd.endWrite();
   }
-  wifi_caret_shown = (int8_t)on;
+  g_wifi_ui.caret_shown = (int8_t)on;
 }
 
 static void renderMenuScreen() {
   // The 2-bit demo owns the OLED until a key is pressed; any 2-bit gameplay session ends on the first menu frame.
-  if (oled2::demoActive() || oled2::probeActive()) { menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false; return; }
+  if (oled2::demoActive() || oled2::probeActive()) { menu_dirty = false; g_menu.status_dirty = false; g_menu.console_dirty = false; return; }
   if (oled2::sessionActive()) oled2::sessionEnd();
   const bool oledMenu = menuOnOled();
   wifiCaretBlinkTick();
   if (oledMenu) oledMenuAnimationTick(millis());
   if (!oledMenu) {
     if (!menu_dirty) {
-      if (menu_status_dirty || menu_console_dirty) renderMenuScreenTft();
+      if (g_menu.status_dirty || g_menu.console_dirty) renderMenuScreenTft();
       return;
     }
   } else if (!menu_dirty) return;

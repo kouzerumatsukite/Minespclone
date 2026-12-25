@@ -294,8 +294,8 @@ MENU_ACT(maWfReconnect) { if (in.select) { applyWifiConfig(); menuRedraw(); } }
 // Logs
 MENU_ACT(maLgShow) {
   if (!in.select) return;
-  menu_show_log = true;
-  menu_history_scroll = 0;
+  g_menu.show_log = true;
+  g_menu.history_scroll = 0;
   menuRedraw();
 }
 // Log to Flash: OFF, Instant, 1s .. 60s (flush interval while recording). Position 0 = OFF, k = LOG_FLUSH_SECONDS[k-1].
@@ -363,12 +363,12 @@ MENU_ACT(maLgWs) {
 // Log conversion. "Compress selected" opens Saved logs in pick mode: Select on a file converts it.
 static bool log_pick_mode = false;
 static void menuLogConvert(uint8_t op) {
-  menu_show_mem_diag = false; mem_view_menu = false;      // the progress screen replaces Memory view
+  g_menu.show_mem_diag = false; g_menu.mem_view_menu = false;      // the progress screen replaces Memory view
   logconv::start((logconv::Op)op);
   menuRedraw();
 }
 static void menuLogPickStart() {
-  menu_show_mem_diag = false; mem_view_menu = false;
+  g_menu.show_mem_diag = false; g_menu.mem_view_menu = false;
   log_pick_mode = true;
   menuEnterPage(MENU_PAGE_LOG_FILES);
 }
@@ -714,19 +714,19 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   if (menu_cursor < 0) menu_cursor = 0;
   menu_window_base = menuWindowBaseFor(count);
   if (app_state == STATE_MENU_LOG_FILES) {
-    if (!menu_log_file_count) {
+    if (!g_menu.log_file_count) {
       platformFlashCopy(menu_label_pool[0], sizeof(menu_label_pool[0]), platformFlashP("No Saved Logs"));
       menuSetItem(items[0], menu_label_pool[0], nullptr);
       menuSetItem(items[1], menuLabelForRow(1), nullptr);
     } else {
-      for (unsigned i = 0; i < menu_log_file_count; ++i) {
-        const char* digits = menu_log_files[i] + 8;
-        const size_t nl = strlen(menu_log_files[i]);   // The extension shows which logs are compressed
-        platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? menu_log_files[i] + nl - 3 : "");
+      for (unsigned i = 0; i < g_menu.log_file_count; ++i) {
+        const char* digits = g_menu.log_files[i] + 8;
+        const size_t nl = strlen(g_menu.log_files[i]);   // The extension shows which logs are compressed
+        platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? g_menu.log_files[i] + nl - 3 : "");
         platformFlashCopy(menu_label_pool[i & 7], sizeof(menu_label_pool[0]), platformFlashP("Session"));
         menuSetItem(items[i], menu_label_pool[i & 7], values[i]);
       }
-      menuSetItem(items[menu_log_file_count], menuLabelForRow((int)menu_log_file_count), nullptr);
+      menuSetItem(items[g_menu.log_file_count], menuLabelForRow((int)g_menu.log_file_count), nullptr);
     }
     return;
   }

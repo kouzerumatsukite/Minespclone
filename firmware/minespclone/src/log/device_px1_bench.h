@@ -58,7 +58,7 @@ struct Result {
 struct State {
   Phase phase;
   uint8_t run;                 // 0 = plain text, then window-major combinations
-  uint8_t srcIndex;            // next entry of menu_log_files to read
+  uint8_t srcIndex;            // next entry of g_menu.log_files to read
   bool resumeLog;              // Log to Flash was on: start a new session when done
   bool srcOpen;
   uint32_t textBytes, fromLogs, pos;
@@ -173,8 +173,8 @@ static void stop(uint8_t why) { if (running()) finish(STOPPED, why); }
 static void stepSource(uint32_t t0) {
   while (st.textBytes < TEXT_BYTES && (uint32_t)(platformMicros() - t0) < STEP_US) {
     if (!st.srcOpen) {
-      if (st.srcIndex < menu_log_file_count) {
-        char path[48]; platformSnprintf(path, sizeof path, "/logs/%s", menu_log_files[st.srcIndex++]);
+      if (st.srcIndex < g_menu.log_file_count) {
+        char path[48]; platformSnprintf(path, sizeof path, "/logs/%s", g_menu.log_files[st.srcIndex++]);
         st.srcOpen = wk->reader.open(path);
         continue;
       }

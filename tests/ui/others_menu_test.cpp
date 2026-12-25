@@ -17,7 +17,7 @@ static int fails = 0;
 static std::string firstVisibleRow() {
   char lines[16][28]; bool alert[16]; unsigned maxOff = 0;
   const unsigned rows = menuLogViewRows();
-  menuLogFetchSavedWindow(rows, lines, alert, menu_saved_log_scroll, maxOff);
+  menuLogFetchSavedWindow(rows, lines, alert, g_menu.saved_log_scroll, maxOff);
   return lines[0];
 }
 
@@ -35,7 +35,7 @@ int main() {
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_ABOUT); handleMenuAction(0, 0, true);
   CHECK(menuViewingAbout() && strcmp(menuTitleForState(), "Minespclone " MINESPCLONE_VERSION) == 0);   // V63eo
   unsigned newlines = 0; for (size_t i = 0; menu_about_text[i]; ++i) newlines += menu_about_text[i] == '\n';
-  CHECK(menu_saved_log_total_rows == newlines);                     // one visual row per text line
+  CHECK(g_menu.saved_log_total_rows == newlines);                     // one visual row per text line
   { size_t len = 0; for (size_t i = 0; menu_about_text[i]; ++i) { if (menu_about_text[i] == '\n') { CHECK(len <= 24); len = 0; } else ++len; } }
   CHECK(firstVisibleRow() == "@L0");
   CHECK(strstr(menu_about_text, "Version " MINESPCLONE_VERSION) != nullptr);
@@ -71,9 +71,9 @@ int main() {
   handleMenuAction(-1, 0, false); handleMenuAction(-1, 0, false); handleMenuAction(-1, 0, false);
   CHECK(firstVisibleRow() == "@L0");                        // and up stops at the top
   for (int i = 0; i < 200; ++i) handleMenuAction(+1, 0, false);
-  CHECK(menu_saved_log_scroll == 0);                                // the end
+  CHECK(g_menu.saved_log_scroll == 0);                                // the end
   handleMenuAction(0, 0, true);
-  CHECK(!menu_show_file_log && app_state == STATE_MENU_OTHERS && !menuViewingAbout());
+  CHECK(!g_menu.show_file_log && app_state == STATE_MENU_OTHERS && !menuViewingAbout());
   renderMenuScreen();                                               // draws without the viewer
 
   // 3. Experimental: Benchmark PX1-K (V63dk), three resets and Back (V63cu); Back returns to Others on the Experimental row.
@@ -138,7 +138,7 @@ int main() {
   handleMenuAction(0, 0, true);
   CHECK(menuLogViewRows() == deviceOledScreens::LOG_ROWS && firstVisibleRow() == "@L0");
   renderMenuScreen();
-  handleMenuAction(0, 0, true); CHECK(!menu_show_file_log);
+  handleMenuAction(0, 0, true); CHECK(!g_menu.show_file_log);
   g_display.mode = DISPLAY_TFT;
 
   // 7. V63ga: Memory diag: opens from Others, tracks peak / lowest free heap, Left/Right reset them, Select leaves;
@@ -149,55 +149,55 @@ int main() {
     CHECK(menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OTHERS_MEMORY);
     g_mock_free_heap = 30000; memDiagReset();
     g_mock_free_heap = 20000; memDiagTrack(); g_mock_free_heap = 25000;
-    handleMenuAction(0, 0, true); CHECK(menu_show_mem_diag && menu_dirty);
+    handleMenuAction(0, 0, true); CHECK(g_menu.show_mem_diag && menu_dirty);
     { const MemDiag d = memDiagSample(); CHECK(d.peak == 30000 && d.low == 20000 && d.free == 25000 && memDiagPct(d.free, d.peak) == 83);
       CHECK(memDiagPct(d.block, d.peak) == 82 && d.stack == 3000 && d.frag == 2); }
     renderMenuScreen(); CHECK(!menu_dirty);
-    g_mock_millis += 300; menuStatusSync(); CHECK(oled ? menu_dirty : mem_diag_dirty);
-    renderMenuScreen(); CHECK(!mem_diag_dirty);
+    g_mock_millis += 300; menuStatusSync(); CHECK(oled ? menu_dirty : g_menu.mem_diag_dirty);
+    renderMenuScreen(); CHECK(!g_menu.mem_diag_dirty);
     // V63gd: Left/Right switch pages (wrapping); every page builds rows and draws; Up/Down scroll within it.
     for (int p = 0; p < MEM_VIEW_PAGES; ++p) {
-      CHECK(mem_view_page == p && mem_view_top == 0);
+      CHECK(g_menu.mem_view_page == p && g_menu.mem_view_top == 0);
       MemRowList* L = memViewRows(); CHECK(L != nullptr);
-      if (L) { memViewBuild(mem_view_page, *L); CHECK(L->n > 0 && L->n <= MEM_ROWS_MAX);
+      if (L) { memViewBuild(g_menu.mem_view_page, *L); CHECK(L->n > 0 && L->n <= MEM_ROWS_MAX);
                bool fit = true; for (int i = 0; i < L->n; ++i) fit &= L->r[i].pct >= -1 && L->r[i].pct <= 100 && strlen(L->r[i].label) > 0; CHECK(fit);
                const int maxTop = memViewMaxTop(*L, oled ? MEM_OLED_BODY_H : MEM_TFT_BODY_H, oled != 0);
                for (int k = 0; k < 20; ++k) handleMenuAction(1, 0, false);
-               CHECK(mem_view_top == maxTop);
+               CHECK(g_menu.mem_view_top == maxTop);
                renderMenuScreen();
                for (int k = 0; k < 20; ++k) handleMenuAction(-1, 0, false);
-               CHECK(mem_view_top == 0); }
+               CHECK(g_menu.mem_view_top == 0); }
       menu_dirty = true; renderMenuScreen();
       handleMenuAction(0, +1, false); CHECK(menu_dirty);
     }
-    CHECK(mem_view_page == 0);
-    handleMenuAction(0, -1, false); CHECK(mem_view_page == MEM_VIEW_PAGES - 1); handleMenuAction(0, +1, false);
+    CHECK(g_menu.mem_view_page == 0);
+    handleMenuAction(0, -1, false); CHECK(g_menu.mem_view_page == MEM_VIEW_PAGES - 1); handleMenuAction(0, +1, false);
     // Select opens the page menu: Heap has Reset peak/lowest, Close, Cancel.
-    handleMenuAction(0, 0, true); CHECK(mem_view_menu && mem_view_menu_cursor == 0); renderMenuScreen();
-    handleMenuAction(0, 0, true); CHECK(!mem_view_menu && menu_show_mem_diag);   // Reset
+    handleMenuAction(0, 0, true); CHECK(g_menu.mem_view_menu && g_menu.mem_view_menu_cursor == 0); renderMenuScreen();
+    handleMenuAction(0, 0, true); CHECK(!g_menu.mem_view_menu && g_menu.show_mem_diag);   // Reset
     { const MemDiag d = memDiagSample(); CHECK(d.peak == 25000 && d.low == 25000); }
     // V63gg: the menu is Reset, Print page, Print all, Close, Cancel; Up/Down move (wrapping), the box scrolls.
     { uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(0, acts);
       CHECK(n == 5 && acts[1] == MEM_ACT_PRINT_PAGE && acts[2] == MEM_ACT_PRINT_ALL && acts[3] == MEM_ACT_CLOSE && acts[4] == MEM_ACT_CANCEL);
-      auto pick = [&](int idx) { handleMenuAction(0, 0, true); for (int k = 0; k < idx; ++k) handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == idx); renderMenuScreen(); handleMenuAction(0, 0, true); };
+      auto pick = [&](int idx) { handleMenuAction(0, 0, true); for (int k = 0; k < idx; ++k) handleMenuAction(1, 0, false); CHECK(g_menu.mem_view_menu_cursor == idx); renderMenuScreen(); handleMenuAction(0, 0, true); };
       Serial.out.clear(); pick(1);                                                   // Print page
       CHECK(Serial.out.find("[MEMVIEW] Heap | Free heap = 25000 B, ") != std::string::npos && Serial.out.find("[MEMVIEW] World pool") == std::string::npos);
       CHECK(Serial.out.find("Peak free = ") != std::string::npos && Serial.out.find("Peak free:") == std::string::npos);
       Serial.out.clear(); pick(2);                                                   // Print all
       CHECK(Serial.out.find("[MEMVIEW] Firmware | Version = ") != std::string::npos && Serial.out.find("[MEMVIEW] Log | ") != std::string::npos);
-      CHECK(!mem_view_menu && menu_show_mem_diag);
-      pick(4); CHECK(!mem_view_menu && menu_show_mem_diag);                          // Cancel
-      handleMenuAction(0, 0, true); handleMenuAction(0, 1, false); CHECK(!mem_view_menu && mem_view_page == 0);   // Left/Right close the menu
+      CHECK(!g_menu.mem_view_menu && g_menu.show_mem_diag);
+      pick(4); CHECK(!g_menu.mem_view_menu && g_menu.show_mem_diag);                          // Cancel
+      handleMenuAction(0, 0, true); handleMenuAction(0, 1, false); CHECK(!g_menu.mem_view_menu && g_menu.mem_view_page == 0);   // Left/Right close the menu
       // The Log page menu has 8 rows: the box shows a window and follows the cursor to the end and back (wraps).
-      mem_view_page = 2; handleMenuAction(0, 0, true);
+      g_menu.mem_view_page = 2; handleMenuAction(0, 0, true);
       for (int k = 0; k < 7; ++k) { handleMenuAction(1, 0, false); renderMenuScreen(); }
       { const int vis = oled ? MEM_MENU_VIS_OLED : MEM_MENU_VIS_TFT;
-        CHECK(mem_view_menu_cursor == 7 && memMenuFirst(8, vis) == 8 - vis);
-        handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 0 && memMenuFirst(8, vis) == 0); }
+        CHECK(g_menu.mem_view_menu_cursor == 7 && memMenuFirst(8, vis) == 8 - vis);
+        handleMenuAction(1, 0, false); CHECK(g_menu.mem_view_menu_cursor == 0 && memMenuFirst(8, vis) == 0); }
       // V63gh: on the OLED the menu box never reaches the yellow band (rows 0..15).
       if (oled) CHECK(63 - (3 + MEM_MENU_VIS_OLED * 10) - 1 >= 16);       // the box's top border row is below the band
-      handleMenuAction(0, 1, false); mem_view_page = 0; menu_dirty = true;
-      pick(3); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr); }   // Close
+      handleMenuAction(0, 1, false); g_menu.mem_view_page = 0; menu_dirty = true;
+      pick(3); CHECK(!g_menu.show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr); }   // Close
     renderMenuScreen();
   }
   if (oled_menu_canvas.pixels) { bool any = false; for (int i = 0; i < 1024; ++i) any |= oled_menu_canvas.pixels[i] != 0; CHECK(any); }

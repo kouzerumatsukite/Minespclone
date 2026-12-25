@@ -203,6 +203,7 @@ One PR per header, in this order: `renderer.h`, `world.h`, `oled_2bit_core.h`, `
   - `volatile` request flags set from ISRs or the web server stay `volatile`.
   - Large buffers keep their storage class and placement.
   - No classes, no new indirection in hot render paths.
+- **Progress (2026-12-25):** `usb` (PR 202), `net` and `log` (PR 204) merged; `render` config (`g_display`, `g_output`) and `ui` (`g_wifi_ui`, `g_menu`) follow. Left ungrouped on purpose, because they are read per pixel or per ray and IRAM headroom is 35 B: the texel cache (`atlas.h`), sky and clouds (`sky.h`), plane and hsweep tables and carries, `render_row_lo/hi`, `strip_buf`, and the edge/`fs_err` buffers. Group them only with a measured no-cost result. In `log`, defaults that depended on later constants are literals guarded by a `static_assert`.
 - **Check:** IRAM and DRAM totals within ±16 B of the previous build; host tests green; one emulator boot to gameplay with the script in `AGENTS.md`; one board flash every two PRs.
 
 ### Phase 6 — Version-tag comments

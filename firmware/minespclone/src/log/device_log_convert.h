@@ -52,7 +52,7 @@ static void path(char* out, size_t n, uint32_t id, bool px1) {
 static void tmpPath(char* out, size_t n) { platformFlashCopy(out, n, st.op == OP_UNCOMPRESS ? TMP_TXT : TMP_PX1); }
 static bool isOpenSession(uint32_t id, bool px1) {
   char p[40]; path(p, sizeof p, id, px1);
-  return menu_log_record_path[0] && strcmp(p, menu_log_record_path) == 0;
+  return g_menu.log_record_path[0] && strcmp(p, g_menu.log_record_path) == 0;
 }
 
 // Next matching session after `after` (smallest id), with its size. With count/sum: every matching file instead.

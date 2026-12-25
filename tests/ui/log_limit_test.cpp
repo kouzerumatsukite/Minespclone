@@ -48,14 +48,14 @@ int main() {
   g_log.limit_index = 0;
   CHECK(menuLogSetRecording(true));
   CHECK(countSessions() <= 2);                        // 20 KB old + new header fits 32 KB; older ones removed
-  const std::string first = menu_log_record_path;
+  const std::string first = g_menu.log_record_path;
   // V63bk: sessions are PX1-compressed and the limit counts compressed bytes, so feed text that does not compress.
   std::string line(200, 'a'); line += "\n";
   uint32_t seed = 12345;
   auto noisy = [&]() { std::string t; for (int k = 0; k < 200; ++k) { seed = seed * 1103515245u + 12345u; t += (char)(33 + (seed >> 16) % 90); } return t + "\n"; };
-  CHECK(log_px1 != nullptr && strstr(menu_log_record_path, ".px1") != nullptr);
+  CHECK(log_px1 != nullptr && strstr(g_menu.log_record_path, ".px1") != nullptr);
   for (int i = 0; i < 100; ++i) menuLogAppend(noisy().c_str());   // ~20 KB that stays ~20 KB
-  CHECK(first != menu_log_record_path);               // rolled over to a new session file
+  CHECK(first != g_menu.log_record_path);               // rolled over to a new session file
   { LogUsage u; menuLogScanUsage(u); CHECK(u.total <= 32768 + 512); }
   // 6. Flash reserve: under 128 KB free, nothing more is written to the session file.
   g_mock_fs_used = 2072576 - 100 * 1024; flashguard::probe();
@@ -92,7 +92,7 @@ int main() {
   g_log.limit_index = 3; flashguard::probe();
   CHECK(menuLogSetRecording(false));
   CHECK(menuLogSetRecording(true));
-  const std::string path = menu_log_record_path;
+  const std::string path = g_menu.log_record_path;
   std::string expect = "\n--- Minespclone VTEST session log (built " __DATE__ " " __TIME__ ") ---\n";
   for (int i = 0; i < 400; ++i) {
     char l[96]; snprintf(l, sizeof l, "[chunk] generated %d,%d,%d region %d,%d in %d us\n", i % 7, i % 3, i % 5, i / 40, i / 50, 2400 + (i * 37) % 900);
@@ -112,18 +112,18 @@ int main() {
   // 10. (V63cp) The world pool asks for the PX1 writer's heap: the .px1 session is kept, logging continues in a new
   // .txt session, rotations stay .txt, and turning Log to Flash on again brings PX1 back.
   {
-    const std::string px1Path = menu_log_record_path;
+    const std::string px1Path = g_menu.log_record_path;
     CHECK(log_px1 != nullptr && world_pool_release_hook != nullptr);
     CHECK(world_pool_release_hook());
     CHECK(log_px1 == nullptr && g_log.record_enabled);
-    CHECK(strstr(menu_log_record_path, ".txt") != nullptr && px1Path != menu_log_record_path);
+    CHECK(strstr(g_menu.log_record_path, ".txt") != nullptr && px1Path != g_menu.log_record_path);
     { struct stat st; CHECK(stat((root + px1Path).c_str(), &st) == 0); }   // earlier session kept
     CHECK(!world_pool_release_hook());                                   // nothing left to free
     menuLogAppend("after release\n");
-    CHECK(menuLogStartSession() && log_px1 == nullptr && strstr(menu_log_record_path, ".txt") != nullptr);
+    CHECK(menuLogStartSession() && log_px1 == nullptr && strstr(g_menu.log_record_path, ".txt") != nullptr);
     CHECK(menuLogSetRecording(false));
     CHECK(menuLogSetRecording(true));
-    CHECK(log_px1 != nullptr && strstr(menu_log_record_path, ".px1") != nullptr);
+    CHECK(log_px1 != nullptr && strstr(g_menu.log_record_path, ".px1") != nullptr);
   }
   // A plain .txt session from older builds still reads.
   writeFile("session_000900.txt", 0);
@@ -136,7 +136,7 @@ int main() {
     g_log.px1_window_index = wi; CHECK(menuLogSaveOptions());
     g_log.px1_window_index = LOG_PX1_WINDOW_DEFAULT; menuLogLoadOptions(); CHECK(g_log.px1_window_index == wi);
     CHECK(menuLogStartSession() && log_px1 && log_px1->window == LOG_PX1_WINDOWS[wi]);
-    const std::string path = menu_log_record_path;
+    const std::string path = g_menu.log_record_path;
     std::string text;
     for (int i = 0; i < 120; ++i) { char line[64]; snprintf(line, sizeof line, "[WIN] line %d window %u abcdefgh\n", i, (unsigned)LOG_PX1_WINDOWS[wi]); menuLogAppend(line); text += line; }
     CHECK(menuLogStartSession());                                           // closes the one above
@@ -152,7 +152,7 @@ int main() {
     g_log.px1_window_index = LOG_PX1_WINDOW_DEFAULT; menuLogLoadOptions(); CHECK(g_log.px1_window_index == LOG_PX1_WINDOW_OFF && logPx1Off());
     uint8_t wi = 9, ti = 9; CHECK(!logPx1Choose(wi, ti, 200000) && wi == 0 && ti == LOG_PX1_TABLE_SCAN);
     CHECK(menuLogStartSession() && !log_px1);
-    const std::string path = menu_log_record_path; CHECK(path.size() > 4 && path.substr(path.size() - 4) == ".txt");
+    const std::string path = g_menu.log_record_path; CHECK(path.size() > 4 && path.substr(path.size() - 4) == ".txt");
     menuLogAppend("[OFF] plain line\n"); CHECK(menuLogStartSession());
     { std::ifstream f(root + path, std::ios::binary); std::string b((std::istreambuf_iterator<char>(f)), {}); CHECK(b.find("[OFF] plain line") != std::string::npos); }
     { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v7[8] = {7, 1, 5, (char)0x7F, 0, 1, (char)LOG_PX1_WINDOW_OFF, 0}; f.write(v7, 8); }
@@ -169,7 +169,7 @@ int main() {
     CHECK(LOG_PX1_TABLES[ti].bytes == 2U * LOG_PX1_TABLES[ti].sets * LOG_PX1_TABLES[ti].ways);
     CHECK(logPx1WriterBytesFor(2, ti) == sizeof(LogPx1Writer) + LOG_PX1_TABLES[ti].bytes + 1024U + px1::CHUNK);
     CHECK(menuLogStartSession() && log_px1 && log_px1->table == ti);
-    const std::string path = menu_log_record_path;
+    const std::string path = g_menu.log_record_path;
     std::string text;
     for (int i = 0; i < 150; ++i) { char line[64]; snprintf(line, sizeof line, "[TBL] line %d table %u pos %d\n", i, (unsigned)ti, i * 7 % 13); menuLogAppend(line); text += line; }
     CHECK(menuLogStartSession());
@@ -209,7 +209,7 @@ int main() {
     CHECK(menuLogStartSession() && log_px1);
     { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 40000); CHECK(log_px1->window == LOG_PX1_WINDOWS[wi] && log_px1->table == ti); }
     g_mock_free_heap = 3000;                                   // both Auto, nothing fits: plain .txt session
-    CHECK(menuLogStartSession() && !log_px1 && std::string(menu_log_record_path).find(".txt") != std::string::npos);
+    CHECK(menuLogStartSession() && !log_px1 && std::string(g_menu.log_record_path).find(".txt") != std::string::npos);
     CHECK(std::string(menuPx1Hint(0)).find("plain text") != std::string::npos);   // the menu says so
     g_mock_free_heap = 30000;
     { const std::string h = menuPx1Hint(1); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
@@ -227,7 +227,7 @@ int main() {
       CHECK(h.find("table scan)") != std::string::npos && h.find("12.1%") != std::string::npos && h.find("more CPU") != std::string::npos); }
     { CHECK(menuLogStartSession() && log_px1 && log_px1->table == LOG_PX1_TABLE_SCAN);
       CHECK(log_px1->enc.sets == 0 && log_px1->enc.ways == 1);   // V63dq: Scan from the menu is the word scan
-      const std::string path = menu_log_record_path; std::string text;
+      const std::string path = g_menu.log_record_path; std::string text;
       for (int i = 0; i < 300; ++i) { char line[80]; snprintf(line, sizeof line, "[SCAN] chunk %d,%d region %d slot %d\n", i % 9, i % 4, i % 3, i * 7 % 20); menuLogAppend(line); text += line; }
       CHECK(log_px1->blocks > 0);
       CHECK(menuLogStartSession());

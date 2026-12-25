@@ -332,7 +332,7 @@ static void appLoop() {
 #endif
     MinespcloneDiag::trackAppState((uint8_t)app_state);
 
-    const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
+    const bool menuRenderPending = menu_dirty || g_menu.status_dirty || g_menu.console_dirty;
     if (menuRenderPending) {
       // Logged only for real redraws. A console/status-only render stays quiet, so a trace line cannot
       // cause the render that logs the next trace line.

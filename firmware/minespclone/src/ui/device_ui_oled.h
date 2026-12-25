@@ -132,15 +132,15 @@ static void oledMenuPresent() {
 // frame and the About arrays; the owner's V63dv capture showed 576 B of stack left while viewing a long log.
 static __attribute__((noinline)) void renderOledWifiPage() {
   if (wifi_ui_page == 1) {
-    deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
-                                  wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
+    deviceOledScreens::ScanView v{g_wifi_ui.scan_state, g_wifi_ui.scan_count, g_wifi_ui.scan_cursor, g_wifi_ui.scan_ssids,
+                                  g_wifi_ui.scan_rssi, g_wifi_ui.scan_locked, (unsigned)(millis() / 250U)};
     deviceOledScreens::renderScan(oled_menu_canvas, v);
   } else if (wifi_ui_page == 2) {
-    deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
-                                      wifi_password_visible != 0, wifi_keyboard_key,
-                                      wifi_candidate_ssid, wifi_password_input, wifi_keyboard_lock,
-                                      wifi_password_cursor, wifiCaretOn(millis()), wifi_clear_armed};
-    wifi_caret_shown = (int8_t)v.caretOn;
+    deviceOledScreens::KeyboardView v{g_wifi_ui.keyboard_upper != 0, g_wifi_ui.keyboard_numbers != 0, g_wifi_ui.keyboard_symbols != 0,
+                                      g_wifi_ui.password_visible != 0, g_wifi_ui.keyboard_key,
+                                      wifi_candidate_ssid, wifi_password_input, g_wifi_ui.keyboard_lock,
+                                      g_wifi_ui.password_cursor, wifiCaretOn(millis()), g_wifi_ui.clear_armed};
+    g_wifi_ui.caret_shown = (int8_t)v.caretOn;
     deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
   } else {
     deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
@@ -163,7 +163,7 @@ static __attribute__((noinline)) void renderOledAboutWindow(const char* title, c
     if (t) platformSnprintf(big[r], sizeof(big[r]), "%s", t);
     if (logo[r] >= 0 || t) lines[r][0] = '\0';
   }
-  deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::LogWindow w{title, g_menu.saved_log_scroll, maxOffset, kRows, lines, alerts};
   deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
   for (unsigned r = 0; r < kRows; ++r) {
     if (!hasSpr[r]) continue;
@@ -188,14 +188,14 @@ static __attribute__((noinline)) void renderOledSavedLog() {
   bool alerts[kRows];
   unsigned maxOffset = 0;
   static char title[24];                                    // Room for "Minespclone Vxxyy"
-  const char* base = strrchr(menu_log_view_path, '/');
+  const char* base = strrchr(g_menu.log_view_path, '/');
   const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
   if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "Minespclone " MINESPCLONE_VERSION);
   else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
-  if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
+  if (!menuLogFetchSavedWindow(kRows, lines, alerts, g_menu.saved_log_scroll, maxOffset))
     platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
   if (menuViewingAbout()) { renderOledAboutWindow(title, lines, alerts, maxOffset); return; }
-  deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::LogWindow w{title, g_menu.saved_log_scroll, maxOffset, kRows, lines, alerts};
   deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
 }
 
@@ -204,19 +204,19 @@ static __attribute__((noinline)) void renderOledLiveLog() {
   static const unsigned kRows = deviceOledScreens::LOG_ROWS;
   char lines[kRows][28];
   bool alerts[kRows];
-  const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);
-  if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+  const unsigned maxOffset = g_menu.console.maxHistoryOffsetFor(kRows);
+  if (g_menu.history_scroll > maxOffset) g_menu.history_scroll = maxOffset;
   for (unsigned r = 0; r < kRows; ++r) {
     unsigned n = 0;
     alerts[r] = false;
     for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-      lines[r][n++] = menu_console.windowChar(r, col, menu_history_scroll, kRows);
-      if (menu_console.windowColor(r, col, menu_history_scroll, kRows) != 0xC618) alerts[r] = true;
+      lines[r][n++] = g_menu.console.windowChar(r, col, g_menu.history_scroll, kRows);
+      if (g_menu.console.windowColor(r, col, g_menu.history_scroll, kRows) != 0xC618) alerts[r] = true;
     }
     while (n && lines[r][n - 1] == ' ') --n;
     lines[r][n] = '\0';
   }
-  deviceOledScreens::LogWindow w{"LIVE LOG", menu_history_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::LogWindow w{"LIVE LOG", g_menu.history_scroll, maxOffset, kRows, lines, alerts};
   deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
 }
 
@@ -226,13 +226,13 @@ static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
   // over the plain menu page every time it is asked to draw.
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
-  if (!wifiPage && !menu_show_log && !menu_show_file_log && !menu_show_mem_diag && !logconv::visible()) return false;
+  if (!wifiPage && !g_menu.show_log && !g_menu.show_file_log && !g_menu.show_mem_diag && !logconv::visible()) return false;
   if (logconv::visible()) renderLogConvOled();
-  else if (menu_show_mem_diag) renderOledMemDiag();
+  else if (g_menu.show_mem_diag) renderOledMemDiag();
   else if (wifiPage) renderOledWifiPage();
-  else if (menu_show_file_log) renderOledSavedLog();
+  else if (g_menu.show_file_log) renderOledSavedLog();
   else renderOledLiveLog();
-  menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
+  menu_dirty = false; g_menu.status_dirty = false; g_menu.console_dirty = false;
   oledMenuPresent();
   return true;
 }
@@ -307,7 +307,7 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // The plain menu
   // whole list would give (the page counter still counts the whole page).
   renderOledMenu(oled_menu_canvas, title, pageText, oledItems, shown,
                  menu_cursor - base, description1, description2, hud1, hud2,
-                 menu_scroll_direction, true, true,
+                 g_menu.scroll_direction, true, true,
                  scroll1, scroll2);
 
   oledMenuPresent();

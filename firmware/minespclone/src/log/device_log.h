@@ -1,6 +1,6 @@
 #pragma once
 // Session-log recorder, moved out of device_ui.h. Included by device_ui.h after the menu state it uses
-// (menu_console, menu_log_files, menu_log_view_path); not meant to be included on its own.
+// (g_menu.console, g_menu.log_files, g_menu.log_view_path); not meant to be included on its own.
 // Contents: Log to Flash state and limits, the PX1 log writer, session start/rotate/close, trimming, options,
 // LogReader (reads .txt and .px1 sessions) and platformLogImpl (Serial + file + WebSocket + on-screen console).
 // Log to Flash state kept between calls. The PX1 index defaults are the Auto entries (checked against the tables below).
@@ -184,7 +184,7 @@ static void menuLogRecordFlush() {
 }
 
 // /files shows which session is open (live view) and refuses to delete or move it.
-static const bool files_active_log_hooked = (files_active_log = []() -> const char* { return menu_log_record_path; }, true);
+static const bool files_active_log_hooked = (files_active_log = []() -> const char* { return g_menu.log_record_path; }, true);
 
 static void menuLogCloseRecorder() {
   if (g_log.record_file) {
@@ -203,7 +203,7 @@ static void menuLogCloseRecorder() {
                                       (unsigned long)log_px1->encMaxUs, (unsigned long)log_px1->blocks);
     free(log_px1); log_px1 = nullptr;
   }
-  menu_log_record_path[0] = '\0';
+  g_menu.log_record_path[0] = '\0';
 }
 
 static bool menuLogSessionId(const String& name, uint32_t& id) {
@@ -257,11 +257,11 @@ static bool menuLogStartSession() {
     }
   }
 #endif
-  platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
+  platformSnprintf(g_menu.log_record_path, sizeof(g_menu.log_record_path),
            "/logs/session_%06lu.%s", (unsigned long)nextId, log_px1 ? "px1" : "txt");
-  g_log.record_file = LittleFS.open(menu_log_record_path, "w");
+  g_log.record_file = LittleFS.open(g_menu.log_record_path, "w");
   if (!g_log.record_file) {
-    menu_log_record_path[0] = '\0';
+    g_menu.log_record_path[0] = '\0';
     if (log_px1) { free(log_px1); log_px1 = nullptr; }
     return false;
   }
@@ -294,7 +294,7 @@ static bool menuLogReleasePx1ForWorld() {
   const bool reopened = menuLogStartSession();
   platformLog("[LOG] PX1 log writer released (%u B) for the world pool; logging continues %s%s\n",
               writerBytes, reopened ? "in " : "nowhere (new session failed)",
-              reopened ? menu_log_record_path : "");
+              reopened ? g_menu.log_record_path : "");
   if (!reopened) g_log.record_enabled = false;
   return true;
 }
@@ -307,7 +307,7 @@ static void menuLogScanUsage(LogUsage& u) {
   memset(&u, 0, sizeof(u));
   u.oldestId = 0xFFFFFFFFUL;
   if (!fs_ready || !LittleFS.exists(MENU_LOG_DIR)) return;
-  const char* current = menu_log_record_path[0] ? strrchr(menu_log_record_path, '/') + 1 : nullptr;
+  const char* current = g_menu.log_record_path[0] ? strrchr(g_menu.log_record_path, '/') + 1 : nullptr;
   auto visit = [&](const String& name, uint32_t size) {
     uint32_t id = 0;
     if (!menuLogSessionId(name, id)) return;
@@ -509,8 +509,8 @@ static void menuLogAppend(const char* message) {
 }
 
 static void menuLogRefreshFiles() {
-  menu_log_file_count = 0;
-  memset(menu_log_files, 0, sizeof(menu_log_files));
+  g_menu.log_file_count = 0;
+  memset(g_menu.log_files, 0, sizeof(g_menu.log_files));
   if (!menuLogEnsureDirectory()) return;
   uint32_t ids[7] = {};
   char names[7][32] = {};
@@ -525,16 +525,16 @@ static void menuLogRefreshFiles() {
       uint32_t id = 0;
       if (!menuLogSessionId(name, id)) continue;
       unsigned pos = 0;
-      while (pos < menu_log_file_count && ids[pos] > id) ++pos;
+      while (pos < g_menu.log_file_count && ids[pos] > id) ++pos;
       if (pos >= 7) continue;
-      const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
+      const unsigned newCount = g_menu.log_file_count < 7 ? g_menu.log_file_count + 1U : 7U;
       for (unsigned j = newCount - 1U; j > pos; --j) {
         ids[j] = ids[j - 1U];
         memcpy(names[j], names[j - 1U], sizeof(names[j]));
       }
       ids[pos] = id;
       platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
-      menu_log_file_count = newCount;
+      g_menu.log_file_count = newCount;
     }
     dir.close();
   }
@@ -545,20 +545,20 @@ static void menuLogRefreshFiles() {
     uint32_t id = 0;
     if (!menuLogSessionId(name, id)) continue;
     unsigned pos = 0;
-    while (pos < menu_log_file_count && ids[pos] > id) ++pos;
+    while (pos < g_menu.log_file_count && ids[pos] > id) ++pos;
     if (pos >= 7) continue;
-    const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
+    const unsigned newCount = g_menu.log_file_count < 7 ? g_menu.log_file_count + 1U : 7U;
     for (unsigned j = newCount - 1U; j > pos; --j) {
       ids[j] = ids[j - 1U];
       memcpy(names[j], names[j - 1U], sizeof(names[j]));
     }
     ids[pos] = id;
     platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
-    menu_log_file_count = newCount;
+    g_menu.log_file_count = newCount;
   }
 #endif
-  for (unsigned i = 0; i < menu_log_file_count; ++i)
-    platformSnprintf(menu_log_files[i], sizeof(menu_log_files[i]), "%s", names[i]);
+  for (unsigned i = 0; i < g_menu.log_file_count; ++i)
+    platformSnprintf(g_menu.log_files[i], sizeof(g_menu.log_files[i]), "%s", names[i]);
 }
 
 static bool menuLogRemoveSessions() {
@@ -664,7 +664,7 @@ struct LogReader {
 };
 
 // One logging path fans out to Serial and the on-screen rolling diagnostics.
-// This is defined after menu_console exists but declared by device_platform.h.
+// This is defined after g_menu.console exists but declared by device_platform.h.
 #if defined(ESP8266)
 static void platformLogImpl_P(const char* format, ...) { // format is a PSTR() literal in flash
 #else
@@ -712,12 +712,12 @@ static void platformLogImpl(const char* format, ...) {
   };
   char color[8];
   strcpy_P(color, hasAnyP(message, RED_WORDS) ? PSTR("\x1b[31m") : hasAnyP(message, YELLOW_WORDS) ? PSTR("\x1b[33m") : PSTR("\x1b[37m"));
-  menu_console.print(color);
-  menu_console.print(message);
+  g_menu.console.print(color);
+  g_menu.console.print(message);
   strcpy_P(color, PSTR("\x1b[0m"));
-  menu_console.print(color);
-  menu_console_dirty = true;
-  if (menu_show_log) menu_dirty = true;   // The live log is the only screen showing the console; the OLED no
+  g_menu.console.print(color);
+  g_menu.console_dirty = true;
+  if (g_menu.show_log) menu_dirty = true;   // The live log is the only screen showing the console; the OLED no
                                          // longer redraws its whole menu for every line (a Debug Trace feedback loop)
 }
 
