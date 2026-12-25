@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, log globals in one struct
-summary: The session-log recorder's loose globals are now one `LogState g_log`; no behaviour change. Host UI and cpp tests pass; nosdk8266 and Arduino ESP8266 compile with IRAM unchanged.
----
+# V64fb — Refactor Phase 5, log globals in one struct
+
+**Timestamp:** 2026-12-25 10:53 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, third module (`src/log/device_log.h`). Fifteen file-scope variables (`menu_log_record_enabled`,
 `menu_log_ws_enabled`, `menu_log_record_file`, the PX1 window/table indexes and `log_px1_suppressed`,
 `log_flush_index`, `log_limit_index`/`log_limit_pending`, the usage/other/session byte counters, the flash-reserve

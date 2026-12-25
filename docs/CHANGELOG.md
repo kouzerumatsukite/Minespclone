@@ -1,3 +1,13 @@
+# V64fc — Refactor Phase 5, net globals in structs
+**Timestamp:** 2026-12-25 10:53 WITA (UTC+08:00)
+The web server's loose globals are now `NetState g_net` (portal, DNS, console capture) and `AdminState g_admin` (admin mailbox); no behaviour change. Host UI tests pass, Arduino ESP8266 compiles with IRAM identical to main.
+Details: [V64fc_globals-net.md](version_history/V64fc_globals-net.md)
+
+# V64fb — Refactor Phase 5, log globals in one struct
+**Timestamp:** 2026-12-25 10:53 WITA (UTC+08:00)
+The session-log recorder's loose globals are now one `LogState g_log`; no behaviour change. Host UI and cpp tests pass; nosdk8266 and Arduino ESP8266 compile with IRAM unchanged.
+Details: [V64fb_globals-log.md](version_history/V64fb_globals-log.md)
+
 # V64fa — Refactor Phase 5, usb globals in one struct
 **Timestamp:** 2026-12-25 10:17 WITA (UTC+08:00)
 The USB host's loose file-scope variables are now one `usbhost::State g_usb`; no behaviour change. Host UI tests pass; nosdk8266 section sizes compared with main (IRAM -60 B, data +20 B, bss -24 B).
