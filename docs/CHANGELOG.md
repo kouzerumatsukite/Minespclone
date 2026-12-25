@@ -1,3 +1,8 @@
+# V64fd — nonos8266 build script writes one eboot + app image
+**Timestamp:** 2026-12-25 13:44 WITA (UTC+08:00)
+build-nonos.sh now makes build/minespclone_nonos.bin with elf2bin.py and eboot, like CI. Before, esptool elf2image wrote a 0x00000 file and an IROM file at 0x01010 that overlapped, and printed a 0x10000 file name that did not exist. AGENTS.md's espemu command now has the module's TFT offset and rotation, and its menu script reaches gameplay again. Checked by building and booting in espemu.
+Details: [V64fd_nonos-flash-image.md](version_history/V64fd_nonos-flash-image.md)
+
 # V64fc — Refactor Phase 5, net globals in structs
 **Timestamp:** 2026-12-25 10:53 WITA (UTC+08:00)
 The web server's loose globals are now `NetState g_net` (portal, DNS, console capture) and `AdminState g_admin` (admin mailbox); no behaviour change. Host UI tests pass, Arduino ESP8266 compiles with IRAM identical to main.
