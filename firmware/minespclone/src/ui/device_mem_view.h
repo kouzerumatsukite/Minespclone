@@ -164,7 +164,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bar(platformFlashP("PX1 writer"), writer, heapTotal, MEM_C_GREEN);
     L.bar(platformFlashP("Console history"), (uint32_t)menu_console.heapBytes(), heapTotal, MEM_C_CYAN);
     m = L.text(platformFlashP("Logs on flash"));
-    if (m) platformSnprintf(m->value, sizeof m->value, "%lu B", (unsigned long)menu_log_usage_bytes);
+    if (m) platformSnprintf(m->value, sizeof m->value, "%lu B", (unsigned long)g_log.usage_bytes);
     if (flashguard::state.known) L.bytes(platformFlashP("Flash free"), flashguard::freeBytes());
   } else if (page == 3) {                              // Display
     const uint32_t planes = oled2::heapPlaneBytes(), stream = oled2::heapStreamBytes(), dma = oled2::heapDmaBytes();

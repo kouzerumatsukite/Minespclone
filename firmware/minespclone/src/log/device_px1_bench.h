@@ -126,7 +126,7 @@ static void finish(Phase phase, uint8_t why) {
   cleanup(true);
   st.phase = phase;
   st.why = why;
-  menu_log_record_enabled = st.resumeLog;
+  g_log.record_enabled = st.resumeLog;
   if (st.resumeLog) menuLogStartSession();
   if (phase == DONE) {
     File f = LittleFS.open(path(P_RESULT), "r");
@@ -153,9 +153,9 @@ static void start() {
   if (flashguard::freeBytes() < 2U * TEXT_BYTES + MINESPCLONE_FLASH_LOG_RESERVE) {
     st.phase = FAILED; st.why = W_NO_FLASH; menu_dirty = true; return;
   }
-  st.resumeLog = menu_log_record_enabled;
+  st.resumeLog = g_log.record_enabled;
   menuLogCloseRecorder();                 // its text becomes part of the input; its writer's heap is free again
-  menu_log_record_enabled = false;
+  g_log.record_enabled = false;
   menuLogRefreshFiles();
   LittleFS.remove(path(P_RESULT));
   wk = new (std::nothrow) Work();

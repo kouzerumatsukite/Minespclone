@@ -3,9 +3,25 @@
 // (menu_console, menu_log_files, menu_log_view_path); not meant to be included on its own.
 // Contents: Log to Flash state and limits, the PX1 log writer, session start/rotate/close, trimming, options,
 // LogReader (reads .txt and .px1 sessions) and platformLogImpl (Serial + file + WebSocket + on-screen console).
-static bool menu_log_record_enabled = false;
-static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
-static File menu_log_record_file;
+// Log to Flash state kept between calls. The PX1 index defaults are the Auto entries (checked against the tables below).
+struct LogState {
+  bool record_enabled = false;
+  bool ws_enabled = true;                      // live log lines to WebSocket clients (default on)
+  File record_file;
+  uint8_t px1_window_index = 4;                // LOG_PX1_WINDOW_DEFAULT
+  uint8_t px1_table_index = 4;                 // LOG_PX1_TABLE_DEFAULT
+  bool px1_suppressed = false;                 // writer given up so a world's Auto pool fits; see below
+  uint8_t flush_index = 5;                     // index into LOG_FLUSH_SECONDS
+  uint8_t limit_index = 3;                     // LOG_LIMIT_DEFAULT
+  uint8_t limit_pending = 0xFF;                // new limit waiting for the trim confirmation
+  uint32_t other_bytes = 0;                    // all other session files (refreshed on start/trim)
+  uint32_t usage_bytes = 0;                    // cached total for the Log Storage page
+  bool reserve_paused = false;                 // flash under MINESPCLONE_FLASH_LOG_RESERVE
+  uint32_t reserve_probe_ms = 0;
+  uint32_t session_bytes = 0;                  // bytes in the open session file (compressed when .px1)
+  uint32_t last_flush_ms = 0;
+};
+static LogState g_log;
 // Session logs are PX1-compressed (session_NNNNNN.px1, see px1.h; current format version 3). The encoder (~2.7 KB) is allocated only
 // while recording; if that allocation fails the session falls back to plain session_NNNNNN.txt.
 #ifndef MINESPCLONE_LOG_PX1
@@ -19,7 +35,6 @@ static const uint8_t LOG_PX1_WINDOW_AUTO = LOG_PX1_WINDOW_COUNT;
 static const uint8_t LOG_PX1_WINDOW_DEFAULT = LOG_PX1_WINDOW_AUTO;
 // Off = no compression: sessions are plain .txt and the compressor takes no heap.
 static const uint8_t LOG_PX1_WINDOW_OFF = LOG_PX1_WINDOW_COUNT + 1U;
-static uint8_t log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;
 // Match-finder table for new sessions (Log Storage > PX1 table). Same format, only the log size changes.
 // Index LOG_PX1_TABLE_COUNT means Auto (the default). Index 0 is Scan (no table, every distance tried):
 // the smallest logs and no table heap, at more CPU per block. Scan uses the word scan (ways 1: same output,
@@ -37,7 +52,6 @@ static inline const char* logPx1TableName(uint8_t ti, char* out, size_t n) {
 static const uint8_t LOG_PX1_TABLE_COUNT = sizeof(LOG_PX1_TABLES) / sizeof(LOG_PX1_TABLES[0]);
 static const uint8_t LOG_PX1_TABLE_AUTO = LOG_PX1_TABLE_COUNT;
 static const uint8_t LOG_PX1_TABLE_DEFAULT = LOG_PX1_TABLE_AUTO;
-static uint8_t log_px1_table_index = LOG_PX1_TABLE_DEFAULT;
 // Log size in hundredths of a percent of the text, [window][table]: host bench, 21 captures, 2,873,283 B
 // (format version 3).
 static const uint16_t LOG_PX1_PERCENT[LOG_PX1_WINDOW_COUNT][LOG_PX1_TABLE_COUNT] = {
@@ -52,9 +66,9 @@ struct LogPx1Writer {
   uint32_t encUs, encMaxUs, blocks;   // Encode time, for the session-closed line
 };
 // Settings, Auto included (0..COUNT).
-static inline uint8_t logPx1WindowSetting() { return log_px1_window_index <= LOG_PX1_WINDOW_OFF ? log_px1_window_index : LOG_PX1_WINDOW_DEFAULT; }
+static inline uint8_t logPx1WindowSetting() { return g_log.px1_window_index <= LOG_PX1_WINDOW_OFF ? g_log.px1_window_index : LOG_PX1_WINDOW_DEFAULT; }
 static inline bool logPx1Off() { return logPx1WindowSetting() == LOG_PX1_WINDOW_OFF; }
-static inline uint8_t logPx1TableSetting() { return log_px1_table_index <= LOG_PX1_TABLE_AUTO ? log_px1_table_index : LOG_PX1_TABLE_DEFAULT; }
+static inline uint8_t logPx1TableSetting() { return g_log.px1_table_index <= LOG_PX1_TABLE_AUTO ? g_log.px1_table_index : LOG_PX1_TABLE_DEFAULT; }
 static inline uint32_t logPx1WriterBytesFor(uint8_t wi, uint8_t ti) {
   const LogPx1Table& t = LOG_PX1_TABLES[ti < LOG_PX1_TABLE_COUNT ? ti : LOG_PX1_TABLE_COUNT - 1U];
   return (uint32_t)sizeof(LogPx1Writer) +
@@ -95,11 +109,9 @@ static void logPx1FormatBytes(char* out, size_t n, uint32_t v) {
 static LogPx1Writer* log_px1 = nullptr;
 // Set when the PX1 writer was given up so a world's Auto pool could fit its spawn area. Sessions (and
 // rotations) stay plain .txt until Log to Flash is turned on again or the device reboots.
-static bool log_px1_suppressed = false;
 // Log to Flash interval (seconds, 0 = flush every line); see menuLogAppend.
 static const uint8_t LOG_FLUSH_SECONDS[] = {0, 1, 2, 5, 10, 15, 20, 30, 45, 60};
 static const uint8_t LOG_FLUSH_COUNT = sizeof(LOG_FLUSH_SECONDS);
-static uint8_t log_flush_index = 5;
 // Log Limit: total size of all session_*.txt files. Oldest sessions are deleted to stay under it; a single
 // session that reaches half the limit is closed and a new one started, so the newest half is always kept.
 // The list goes past 1024 KB; only steps that fit the LittleFS partition minus the 128 KB log reserve are
@@ -107,12 +119,7 @@ static uint8_t log_flush_index = 5;
 static const uint16_t LOG_LIMIT_KB[] = {32, 64, 128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384};
 static const uint8_t LOG_LIMIT_COUNT = sizeof(LOG_LIMIT_KB) / sizeof(LOG_LIMIT_KB[0]);
 static const uint8_t LOG_LIMIT_DEFAULT = 3;                 // 256 KB
-static uint8_t log_limit_index = LOG_LIMIT_DEFAULT;
-static uint8_t log_limit_pending = 0xFF;                    // new limit waiting for the trim confirmation
-static uint32_t menu_log_other_bytes = 0;                   // all other session files (refreshed on start/trim)
-static uint32_t menu_log_usage_bytes = 0;                   // cached total for the Log Storage page
-static bool menu_log_reserve_paused = false;                // flash under MINESPCLONE_FLASH_LOG_RESERVE
-static uint32_t menu_log_reserve_probe_ms = 0;
+static_assert(LOG_LIMIT_DEFAULT == 3 && LOG_PX1_WINDOW_DEFAULT == 4 && LOG_PX1_TABLE_DEFAULT == 4, "LogState defaults");
 // Largest index whose limit fits the partition (total minus the log reserve). Never below the 32 KB step.
 static uint8_t logLimitMaxIndex() {
   uint32_t maxKb = 1024;
@@ -144,12 +151,11 @@ static bool menuLogEnsureDirectory() {
   return LittleFS.mkdir(MENU_LOG_DIR);
 }
 
-static uint32_t menu_log_session_bytes = 0;   // bytes in the open session file (compressed when .px1)
 // Raw write to the open session file; counts toward the log limit and the flash estimate.
 static void menuLogWriteFile(const uint8_t* p, size_t n) {
-  if (!n || !menu_log_record_file) return;
-  menu_log_record_file.write(p, n);
-  menu_log_session_bytes += (uint32_t)n;
+  if (!n || !g_log.record_file) return;
+  g_log.record_file.write(p, n);
+  g_log.session_bytes += (uint32_t)n;
   flashguard::noteWritten((uint32_t)n);
 }
 // Encode whatever text is pending into one PX1 block and write it.
@@ -174,16 +180,16 @@ static void menuLogRecordWrite(const uint8_t* s, size_t n) {
 }
 static void menuLogRecordFlush() {
   menuLogPx1Drain();
-  if (menu_log_record_file) menu_log_record_file.flush();
+  if (g_log.record_file) g_log.record_file.flush();
 }
 
 // /files shows which session is open (live view) and refuses to delete or move it.
 static const bool files_active_log_hooked = (files_active_log = []() -> const char* { return menu_log_record_path; }, true);
 
 static void menuLogCloseRecorder() {
-  if (menu_log_record_file) {
+  if (g_log.record_file) {
     menuLogRecordFlush();
-    menu_log_record_file.close();
+    g_log.record_file.close();
   }
   if (log_px1) {
     const px1::EncoderCore& e = log_px1->enc;
@@ -237,7 +243,7 @@ static bool menuLogStartSession() {
   if (maxId >= 999999U) maxId = 0;
   const uint32_t nextId = maxId + 1U;
 #if MINESPCLONE_LOG_PX1
-  if (!log_px1_suppressed) {
+  if (!g_log.px1_suppressed) {
     uint8_t wi = 0, ti = 0;
     if (logPx1Choose(wi, ti, platformFreeHeap())) log_px1 = (LogPx1Writer*)malloc(logPx1WriterBytesFor(wi, ti));
     else if (logPx1Off()) platformSerialPrintf("[LOG] PX1 window Off: this session is plain text\n");
@@ -253,13 +259,13 @@ static bool menuLogStartSession() {
 #endif
   platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
            "/logs/session_%06lu.%s", (unsigned long)nextId, log_px1 ? "px1" : "txt");
-  menu_log_record_file = LittleFS.open(menu_log_record_path, "w");
-  if (!menu_log_record_file) {
+  g_log.record_file = LittleFS.open(menu_log_record_path, "w");
+  if (!g_log.record_file) {
     menu_log_record_path[0] = '\0';
     if (log_px1) { free(log_px1); log_px1 = nullptr; }
     return false;
   }
-  menu_log_session_bytes = 0;
+  g_log.session_bytes = 0;
   if (log_px1) {
     menuLogWriteFile(log_px1->hdr, sizeof(log_px1->hdr));
     char tn[8], line[120]; size_t at = 0;
@@ -275,7 +281,7 @@ static bool menuLogStartSession() {
   char header[sizeof header_P]; platformFlashCopy(header, sizeof header, header_P);
   menuLogRecordWrite((const uint8_t*)header, sizeof(header) - 1U);
   menuLogRecordFlush();
-  menuLogTrimTo(logLimitBytes(log_limit_index), nullptr);   // also refreshes menu_log_other_bytes
+  menuLogTrimTo(logLimitBytes(g_log.limit_index), nullptr);   // also refreshes g_log.other_bytes
   return true;
 }
 
@@ -284,18 +290,18 @@ static bool menuLogStartSession() {
 static bool menuLogReleasePx1ForWorld() {
   if (!log_px1) return false;
   const unsigned writerBytes = (unsigned)logPx1WriterBytesOf(*log_px1);
-  log_px1_suppressed = true;
+  g_log.px1_suppressed = true;
   const bool reopened = menuLogStartSession();
   platformLog("[LOG] PX1 log writer released (%u B) for the world pool; logging continues %s%s\n",
               writerBytes, reopened ? "in " : "nowhere (new session failed)",
               reopened ? menu_log_record_path : "");
-  if (!reopened) menu_log_record_enabled = false;
+  if (!reopened) g_log.record_enabled = false;
   return true;
 }
 static const bool log_px1_pool_hooked = (world_pool_release_hook = menuLogReleasePx1ForWorld, true);
 
 // Sum of all session files, plus the oldest one other than the open session. The open file's size comes from
-// menu_log_session_bytes (its directory entry lags until the next flush).
+// g_log.session_bytes (its directory entry lags until the next flush).
 struct LogUsage { uint32_t total, others, count; uint32_t oldestId; char oldest[40]; };
 static void menuLogScanUsage(LogUsage& u) {
   memset(&u, 0, sizeof(u));
@@ -306,7 +312,7 @@ static void menuLogScanUsage(LogUsage& u) {
     uint32_t id = 0;
     if (!menuLogSessionId(name, id)) return;
     ++u.count;
-    if (current && strcmp(name.c_str(), current) == 0) { u.total += menu_log_session_bytes; return; }
+    if (current && strcmp(name.c_str(), current) == 0) { u.total += g_log.session_bytes; return; }
     u.total += size; u.others += size;
     if (id < u.oldestId) { u.oldestId = id; platformSnprintf(u.oldest, sizeof(u.oldest), "/logs/%s", name.c_str()); }
   };
@@ -330,13 +336,13 @@ static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut) {
   uint32_t freed = 0; unsigned removed = 0;
   for (unsigned guard = 0; guard < 64; ++guard) {
     LogUsage u; menuLogScanUsage(u);
-    menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
+    g_log.other_bytes = u.others; g_log.usage_bytes = u.total;
     if (u.total <= limitBytes || !u.oldest[0]) break;
     const uint32_t before = u.others;
     if (!LittleFS.remove(u.oldest)) break;
     LogUsage after; menuLogScanUsage(after);
     freed += before - after.others; ++removed;
-    menu_log_other_bytes = after.others; menu_log_usage_bytes = after.total;
+    g_log.other_bytes = after.others; g_log.usage_bytes = after.total;
     platformSerialPrintf("[LOG] removed old session %s to fit the %lu B log limit\n", u.oldest, (unsigned long)limitBytes);
   }
   if (removedOut) *removedOut = removed;
@@ -345,7 +351,7 @@ static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut) {
 }
 static void menuLogRefreshUsage() {
   LogUsage u; menuLogScanUsage(u);
-  menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
+  g_log.other_bytes = u.others; g_log.usage_bytes = u.total;
   flashguard::probe();
 }
 
@@ -361,7 +367,7 @@ static bool menuLogPersistRecordSetting(bool enabled) {
 }
 
 static bool menuLogSetWs(bool enabled) {
-  menu_log_ws_enabled = enabled;
+  g_log.ws_enabled = enabled;
   if (!menuLogEnsureDirectory()) return false;
   File f = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "w");
   if (!f) return false;
@@ -376,8 +382,8 @@ static bool menuLogSaveOptions() {
   if (!menuLogEnsureDirectory()) return false;
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
   if (!f) return false;
-  const uint16_t kb = LOG_LIMIT_KB[log_limit_index < LOG_LIMIT_COUNT ? log_limit_index : LOG_LIMIT_DEFAULT];
-  const uint8_t v[8] = {8U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
+  const uint16_t kb = LOG_LIMIT_KB[g_log.limit_index < LOG_LIMIT_COUNT ? g_log.limit_index : LOG_LIMIT_DEFAULT];
+  const uint8_t v[8] = {8U, (uint8_t)(log_enabled ? 1U : 0U), g_log.flush_index, log_category_mask,
                         (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8), logPx1WindowSetting(), logPx1TableSetting()};
   const bool ok = f.write(v, sizeof v) == sizeof v;
   f.flush();
@@ -397,17 +403,17 @@ static void menuLogLoadOptions() {
   // v8: the window may be Off (= its count + 1).
   if ((n == 6 && v[0] == 3U) || (n == 7 && v[0] == 4U) || (n == 8 && v[0] >= 5U && v[0] <= 8U)) {
     const uint8_t autoOk = v[0] >= 6U ? 1U : 0U, offOk = v[0] >= 8U ? 1U : 0U;
-    log_px1_window_index = (n >= 7 && v[6] < LOG_PX1_WINDOW_COUNT + autoOk + offOk) ? v[6] : LOG_PX1_WINDOW_DEFAULT;
+    g_log.px1_window_index = (n >= 7 && v[6] < LOG_PX1_WINDOW_COUNT + autoOk + offOk) ? v[6] : LOG_PX1_WINDOW_DEFAULT;
     const uint8_t t = (n == 8 && v[0] < 7U) ? (uint8_t)(v[7] + 1U) : v[7];
-    log_px1_table_index = (n == 8 && t <= LOG_PX1_TABLE_COUNT && (autoOk || t < LOG_PX1_TABLE_COUNT)) ? t : LOG_PX1_TABLE_DEFAULT;
+    g_log.px1_table_index = (n == 8 && t <= LOG_PX1_TABLE_COUNT && (autoOk || t < LOG_PX1_TABLE_COUNT)) ? t : LOG_PX1_TABLE_DEFAULT;
     log_enabled = v[1] != 0;
-    log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
+    g_log.flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
     log_category_mask = v[3];
     uint16_t kb = 0;
     kb = (uint16_t)(v[4] | (v[5] << 8));
     if (kb) {
-      log_limit_index = 0;
-      for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= kb) log_limit_index = i;
+      g_log.limit_index = 0;
+      for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= kb) g_log.limit_index = i;
     }
   }
   f.close();
@@ -419,38 +425,38 @@ static void menuLogLoadRecordSetting() {
     platformLog("[FLASH] LittleFS used %lu / %lu B, free %lu B (probe %lu us); log limit %lu B (max %lu B), log reserve %lu B, save floor %lu B\n",
                 (unsigned long)flashguard::state.used, (unsigned long)flashguard::state.total,
                 (unsigned long)flashguard::freeBytes(), (unsigned long)flashguard::state.lastProbeUs,
-                (unsigned long)logLimitBytes(log_limit_index), (unsigned long)LOG_LIMIT_KB[logLimitMaxIndex()] * 1024UL,
+                (unsigned long)logLimitBytes(g_log.limit_index), (unsigned long)LOG_LIMIT_KB[logLimitMaxIndex()] * 1024UL,
                 (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE,
                 (unsigned long)MINESPCLONE_FLASH_SAVE_FLOOR);
-  menu_log_ws_enabled = true;
+  g_log.ws_enabled = true;
   if (fs_ready && LittleFS.exists(MENU_LOG_WS_SETTING_PATH)) {
     File w = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "r");
-    if (w) { menu_log_ws_enabled = w.read() != 0; w.close(); }
+    if (w) { g_log.ws_enabled = w.read() != 0; w.close(); }
   }
-  menu_log_record_enabled = false;
+  g_log.record_enabled = false;
   if (!menuLogEnsureDirectory()) return;
   File f = LittleFS.open(MENU_LOG_SETTING_PATH, "r");
   if (f) {
-    menu_log_record_enabled = f.read() == 1;
+    g_log.record_enabled = f.read() == 1;
     f.close();
   }
-  if (menu_log_record_enabled && !menuLogStartSession())
-    menu_log_record_enabled = false;
+  if (g_log.record_enabled && !menuLogStartSession())
+    g_log.record_enabled = false;
 }
 
 static bool menuLogSetRecording(bool enabled) {
-  if (enabled == menu_log_record_enabled) return true;
+  if (enabled == g_log.record_enabled) return true;
   if (enabled) {
-    log_px1_suppressed = false;
+    g_log.px1_suppressed = false;
     if (!menuLogStartSession()) return false;
     if (!menuLogPersistRecordSetting(true)) {
       menuLogCloseRecorder();
       return false;
     }
-    menu_log_record_enabled = true;
+    g_log.record_enabled = true;
     return true;
   }
-  menu_log_record_enabled = false;
+  g_log.record_enabled = false;
   menuLogCloseRecorder();
   return menuLogPersistRecordSetting(false);
 }
@@ -462,44 +468,43 @@ static bool menuLogSetRecording(bool enabled) {
 // for hundreds of ms, so longer is faster. Index into LOG_FLUSH_SECONDS; default 15 s.
 struct LogTiming { uint32_t lines, serial_us, file_us, max_serial_us, max_file_us, flushes; };
 static LogTiming log_timing = {};
-static uint32_t menu_log_last_flush_ms = 0;
 static void menuLogAppend(const char* message) {
-  if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
+  if (!g_log.record_enabled || !g_log.record_file || !message || !*message) return;
   const size_t length = strlen(message);
   // Never let logs take the flash that saves need.
   if (!flashguard::logsAllowed()) {
-    if (!menu_log_reserve_paused) {
-      menu_log_reserve_paused = true; menu_log_reserve_probe_ms = millis();
+    if (!g_log.reserve_paused) {
+      g_log.reserve_paused = true; g_log.reserve_probe_ms = millis();
       menuLogRecordFlush();
       platformSerialPrintf("[LOG] flash log paused: free %lu B is under the %lu B reserve kept for saves\n",
                            (unsigned long)flashguard::freeBytes(), (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE);
     }
-    if ((uint32_t)(millis() - menu_log_reserve_probe_ms) < 30000UL) return;
-    menu_log_reserve_probe_ms = millis();
+    if ((uint32_t)(millis() - g_log.reserve_probe_ms) < 30000UL) return;
+    g_log.reserve_probe_ms = millis();
     flashguard::probe();
     if (!flashguard::logsAllowed()) return;
   }
-  if (menu_log_reserve_paused) {
-    menu_log_reserve_paused = false;
+  if (g_log.reserve_paused) {
+    g_log.reserve_paused = false;
     platformSerialPrintf("[LOG] flash log resumed: free %lu B\n", (unsigned long)flashguard::freeBytes());
   }
   menuLogRecordWrite((const uint8_t*)message, length);
   {
-    const uint32_t limit = logLimitBytes(log_limit_index);
-    if (menu_log_session_bytes >= limit / 2U) {
+    const uint32_t limit = logLimitBytes(g_log.limit_index);
+    if (g_log.session_bytes >= limit / 2U) {
       menuLogStartSession();                        // rotate: closes this file, opens the next, trims the oldest
       return;
     }
-    if (menu_log_other_bytes + menu_log_session_bytes > limit) menuLogTrimTo(limit, nullptr);
+    if (g_log.other_bytes + g_log.session_bytes > limit) menuLogTrimTo(limit, nullptr);
   }
   const uint32_t now = millis();
   const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
                       menuContainsIgnoreCase(message, "crash");
-  const uint32_t flush_ms = (uint32_t)LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5] * 1000UL;
-  if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= flush_ms) {
+  const uint32_t flush_ms = (uint32_t)LOG_FLUSH_SECONDS[g_log.flush_index < LOG_FLUSH_COUNT ? g_log.flush_index : 5] * 1000UL;
+  if (urgent || (uint32_t)(now - g_log.last_flush_ms) >= flush_ms) {
     ++log_timing.flushes;
     menuLogRecordFlush();
-    menu_log_last_flush_ms = now;
+    g_log.last_flush_ms = now;
   }
 }
 
@@ -595,7 +600,7 @@ static bool menuLogRemoveSessions() {
     if (!found) break;
     if (!LittleFS.remove(removePath)) return false;
   }
-  if (menu_log_record_enabled && !menuLogStartSession()) return false;
+  if (g_log.record_enabled && !menuLogStartSession()) return false;
   menuLogRefreshFiles();
   return true;
 }
@@ -688,7 +693,7 @@ static void platformLogImpl(const char* format, ...) {
   ++log_timing.lines; log_timing.serial_us += lt1 - lt0; log_timing.file_us += lt2 - lt1;
   if (lt1 - lt0 > log_timing.max_serial_us) log_timing.max_serial_us = lt1 - lt0;
   if (lt2 - lt1 > log_timing.max_file_us) log_timing.max_file_us = lt2 - lt1;
-  if (menu_log_ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
+  if (g_log.ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
 
   // SRAM hunt: keywords and colour codes in flash (were 165 B of DRAM).
   static const char RED_WORDS[] PROGMEM = "error\0fail\0blocked\0cannot\0unavailable\0refusing\0";
