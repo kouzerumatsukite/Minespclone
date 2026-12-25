@@ -1,3 +1,8 @@
+# V64ey — Render Lab shows step and loading time next to render time
+**Timestamp:** 2026-12-25 08:25 WITA (UTC+08:00)
+The Render Lab header now also shows the smoothed time of the engine step (physics plus chunk loading and streaming), so it can be compared with the render time. Web lab only, engine untouched.
+Details: [V64ey_lab-step-loading-ms.md](version_history/V64ey_lab-step-loading-ms.md)
+
 # V64ex — Refactor v2 Phase 6 - version-tag comments in app, log, net, usb, and shared rules
 **Timestamp:** 2026-12-24 23:08 WITA (UTC+08:00)
 Drops the version tag from 188 comments in src/app, src/log, src/net and src/usb and keeps the reason. Adds the new-comment rule to AGENTS.md, docs/HARDWARE_LESSONS.md and the Phase 6 progress rows. Firmware is comment-only.

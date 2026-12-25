@@ -1,7 +1,7 @@
----
-title: Render Lab shows step and loading time next to render time
-summary: The Render Lab header now also shows the smoothed time of the engine step (physics plus chunk loading and streaming), so it can be compared with the render time. Web lab only, engine untouched.
----
+# V64ey — Render Lab shows step and loading time next to render time
+
+**Timestamp:** 2026-12-25 08:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The viewport header reads `HDDA · 128×112 · 43.1 ms · step+loading 0.17 ms`. The first number is
 unchanged (one `lab.render` call). The new number is a 10 % smoothed average of one `lab.step` /
 `lab.stepAnalog` call, which runs physics and the per-tick chunk loading, eviction and residency work.
