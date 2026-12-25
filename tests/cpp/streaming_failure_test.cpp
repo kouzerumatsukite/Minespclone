@@ -128,11 +128,11 @@ static void failureInLoadedWorld() {
   CHECK(unloadSubChunk(p.cx + 1, p.sy, p.cz));
   failChunk(gxOf(p.cx + 1), p.sy, gzOf(p.cz), IO_ERR);
   const int res0 = countResident();
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   tick(300);
   std::fprintf(stderr, "[T]   resident %d->%d hits=%u evictions=%u free=%d\n", res0, countResident(),
-               g_rf.hits, (unsigned)(pool_diag_evictions - ev0), poolFreeCount());
-  CHECK(pool_diag_evictions == ev0);
+               g_rf.hits, (unsigned)(g_pool_diag.evictions - ev0), poolFreeCount());
+  CHECK(g_pool_diag.evictions == ev0);
   CHECK(countResident() == res0);
   CHECK(g_rf.hits >= 1 && g_rf.hits <= 12);
 }
@@ -145,14 +145,14 @@ static void decodeError() {
   const int gx = gxOf(p.cx + 1), gz = gzOf(p.cz);
   failChunk(gx, p.sy, gz, DECODE_ERR);
   const uint64_t before = dirHash();
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   tick(200);
   std::fprintf(stderr, "[T]   resident=%d/%d hits=%u evictions=%u\n", countResident(), totalSub(),
-               g_rf.hits, (unsigned)(pool_diag_evictions - ev0));
+               g_rf.hits, (unsigned)(g_pool_diag.evictions - ev0));
   CHECK(countResident() == totalSub());                 // the other 99 were not starved
   CHECK(residentGlobal(gx, p.sy, gz));                  // bad chunk regenerated
   CHECK(g_rf.hits >= 1 && g_rf.hits <= 3);              // bounded retries
-  CHECK(pool_diag_evictions == ev0);                    // a load failure never evicts
+  CHECK(g_pool_diag.evictions == ev0);                    // a load failure never evicts
   CHECK(getRingColumn(p.cx + 1, p.cz).dirty == 0);      // regenerated slab is clean
   CHECK(dirHash() == before);                           // stored record untouched: no flash writes
 }
@@ -185,11 +185,11 @@ static void realCorruptRecord() {
       regionstore::key(gx, p.sy, gz), probe);
   std::fprintf(stderr, "[T]   scan status of the crafted record = %d (expect -2)\n", status);
   const uint64_t before = dirHash();
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   tick(200);
   CHECK(countResident() == totalSub());                 // regenerated, nothing starved
   CHECK(residentGlobal(gx, p.sy, gz));
-  CHECK(pool_diag_evictions == ev0);
+  CHECK(g_pool_diag.evictions == ev0);
   CHECK(getRingColumn(cx, cz).dirty == 0);              // regenerated clean
   CHECK(dirHash() == before);                           // bad record still on flash, nothing written
   // The player edits the regenerated chunk; the save replaces the bad record for good.
@@ -209,14 +209,14 @@ static void storageError() {
   const Pos p = playerChunk();
   const int gx = gxOf(p.cx + 1), gz = gzOf(p.cz);
   failChunk(gx, p.sy, gz, IO_ERR);
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   tick(1200);                                           // 120 simulated seconds
   std::fprintf(stderr, "[T]   resident=%d/%d hits=%u evictions=%u\n", countResident(), totalSub(),
-               g_rf.hits, (unsigned)(pool_diag_evictions - ev0));
+               g_rf.hits, (unsigned)(g_pool_diag.evictions - ev0));
   CHECK(countResident() == totalSub() - 1);
   CHECK(!residentGlobal(gx, p.sy, gz));                 // never replaced by generated data
   CHECK(g_rf.hits >= 3 && g_rf.hits <= 12);             // exponential backoff, not one retry per tick
-  CHECK(pool_diag_evictions == ev0);
+  CHECK(g_pool_diag.evictions == ev0);
   g_rf.on = false; g_now += 31000; tick(1);             // storage repaired, cooldown expired
   CHECK(residentGlobal(gx, p.sy, gz));
 }
@@ -270,7 +270,7 @@ static void heapSoft() {
   tick(5);
   CHECK(chunkSubChunkIsResident(getRingColumn(0, 0), 0)); // loaded despite soft-low heap
   CHECK(g_test_heap_low_warnings == w0);                  // no pause warning in the soft band
-  CHECK(world_fail_count == 0);                           // retry lane stays idle in the soft band
+  CHECK(g_world_retry.fail_count == 0);                           // retry lane stays idle in the soft band
   g_heap = HEAP_OK;
 }
 
@@ -283,12 +283,12 @@ static void retrySetting() {
   stream_retry_per_tick = 0;
   tick(400);                                            // 40 s: way past every retry interval
   CHECK(g_stream_stats.steps_retry == 0);               // retries off: the failed chunk is never retried
-  CHECK(world_fail_count >= 1);
+  CHECK(g_world_retry.fail_count >= 1);
   stream_retry_per_tick = STREAM_RETRY_DEFAULT;
   g_rf.on = false;                                      // repaired
   tick(400);
   CHECK(g_stream_stats.steps_retry >= 1);               // retries on again: it comes back
-  CHECK(world_fail_count == 0);
+  CHECK(g_world_retry.fail_count == 0);
   CHECK(chunkSubChunkIsResident(getRingColumn(p.cx + 1, p.cz), p.sy));
   // Budget is never above the setting.
   stream_retry_per_tick = 1;
@@ -303,13 +303,13 @@ static void heapLow() {
   CHECK(countResident() == totalSub());
   CHECK(unloadSubChunk(0, 0, 0));                       // something pending, so loads would normally run
   const int res0 = countResident(), free0 = poolFreeCount();
-  const uint32_t ev0 = pool_diag_evictions, w0 = g_test_heap_low_warnings;
+  const uint32_t ev0 = g_pool_diag.evictions, w0 = g_test_heap_low_warnings;
   g_heap = HEAP_LOW;
   tick(300);                                            // 30 simulated seconds
   std::fprintf(stderr, "[T]   resident %d->%d free %d->%d evictions=%u warnings=%u\n", res0,
-               countResident(), free0, poolFreeCount(), (unsigned)(pool_diag_evictions - ev0),
+               countResident(), free0, poolFreeCount(), (unsigned)(g_pool_diag.evictions - ev0),
                (unsigned)(g_test_heap_low_warnings - w0));
-  CHECK(pool_diag_evictions == ev0);
+  CHECK(g_pool_diag.evictions == ev0);
   CHECK(countResident() == res0);
   CHECK(poolFreeCount() == free0);
   CHECK(!chunkSubChunkIsResident(getRingColumn(0, 0), 0)); // loads paused while heap is low
@@ -391,14 +391,14 @@ static void poolExhaustion() {
   CHECK(active_pool_slots <= 40);
   tick(200);
   player.x += 12.0f;                                    // working set moves; far slabs become victims
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   tick(200);
-  const uint32_t ev1 = pool_diag_evictions;
+  const uint32_t ev1 = g_pool_diag.evictions;
   tick(100);
   std::fprintf(stderr, "[T]   slots=%d evictions=%u (last 100 ticks: %u) free=%d\n", active_pool_slots,
-               (unsigned)(ev1 - ev0), (unsigned)(pool_diag_evictions - ev1), poolFreeCount());
+               (unsigned)(ev1 - ev0), (unsigned)(g_pool_diag.evictions - ev1), poolFreeCount());
   CHECK(ev1 > ev0);                                     // pool-driven eviction still happens
-  CHECK(pool_diag_evictions == ev1);                    // and settles, no churn
+  CHECK(g_pool_diag.evictions == ev1);                    // and settles, no churn
   CHECK(poolFreeCount() >= RESERVED_EDIT_SLOTS);        // edit reserve preserved
 }
 
@@ -428,7 +428,7 @@ static void stressRun(const char* label, int K, int mode, int status) {
   // Sim: 100 ms ticks. Report healthy-resident fraction over time and attempts spent on failures.
   const int checkpoints[] = {10, 50, 100, 300, 600, 3000};
   int tickNo = 0; int firstFull = -1;
-  const uint32_t ev0 = pool_diag_evictions;
+  const uint32_t ev0 = g_pool_diag.evictions;
   for (int cp : checkpoints) {
     tick(cp - tickNo); tickNo = cp;
     int healthyRes = 0; for (const C& c : all) if (!inFaultSet(c.gx, c.sy, c.gz) && residentGlobal(c.gx, c.sy, c.gz)) ++healthyRes;
@@ -438,13 +438,13 @@ static void stressRun(const char* label, int K, int mode, int status) {
   }
   int stillFailing = 0; for (const Key& k : g_fset) if (residentGlobal(k.gx, k.sy, k.gz)) ++stillFailing;
   std::fprintf(stderr, "[T]   -> healthy fully loaded at tick %d, evictions=%u, failing resident=%d\n", firstFull,
-               (unsigned)(pool_diag_evictions - ev0), stillFailing);
+               (unsigned)(g_pool_diag.evictions - ev0), stillFailing);
   const StreamStats& st = g_stream_stats;
   std::fprintf(stderr, "[T]   stats: fail peak=%u retry attempts=%u doublings=%u steps total=%u healthy=%u retry=%u\n",
                st.fail_peak, st.retry_attempts, st.backoff_doublings, st.steps_total, st.steps_healthy, st.steps_retry);
   CHECK(firstFull >= 0);                       // every healthy chunk eventually loads
   CHECK(st.steps_retry * 20U <= st.steps_total + 400U); // slow lane never takes a meaningful share of the budget
-  CHECK(pool_diag_evictions == ev0);           // failures never evict healthy chunks
+  CHECK(g_pool_diag.evictions == ev0);           // failures never evict healthy chunks
 }
 static void stressNearest8()  { stressRun("nearest-8 storage", 8, 0, IO_ERR); }
 static void stressNearest16() { stressRun("nearest-16 storage", 16, 0, IO_ERR); }
@@ -465,14 +465,14 @@ static void stressRepair() {
       if (worldRegionCoord(gxOf(cx)) == rx && worldRegionCoord(gzOf(cz)) == rz) g_fset.push_back({gxOf(cx), sy, gzOf(cz)});
   tick(900);                                            // 90 s with the whole region unreadable
   const unsigned hitsDown = g_fset_hits;
-  CHECK(world_fail_count == (int)g_fset.size());
+  CHECK(g_world_retry.fail_count == (int)g_fset.size());
   const int nFail = (int)g_fset.size();
   g_fset.clear();                                       // repaired
   int ticks = 0;
-  while (world_fail_count > 0 && ticks < 2000) { tick(1); ++ticks; }
+  while (g_world_retry.fail_count > 0 && ticks < 2000) { tick(1); ++ticks; }
   std::fprintf(stderr, "[T]   region of %d chunks: %u failed reads in 90 s outage; after repair all resident in %d ticks (%.1f s), pool free=%d\n",
                nFail, hitsDown, ticks, ticks * 0.1, poolFreeCount());
-  CHECK(world_fail_count == 0);
+  CHECK(g_world_retry.fail_count == 0);
   CHECK(countResident() == totalSub());
   CHECK(ticks <= 400);                                  // <= 30 s interval + drain
   CHECK(hitsDown <= (unsigned)nFail + 10U);             // one discovery read per chunk, then only slow retries (not thousands)
@@ -525,7 +525,7 @@ static void burstRecovery(int cols) {
   faultColumns(rc);                                      // cols * active_sub_y failing chunks
   tick(900);
   const int nFail = (int)g_fset.size();
-  CHECK(world_fail_count == nFail && recountFailBits() == nFail);
+  CHECK(g_world_retry.fail_count == nFail && recountFailBits() == nFail);
   // Pick a far healthy chunk to request during recovery.
   int hcx = -1, hsy = 0, hcz = -1;
   for (int cz = active_cols_xz - 1; cz >= 0 && hcx < 0; --cz) for (int cx = active_cols_xz - 1; cx >= 0 && hcx < 0; --cx)
@@ -535,7 +535,7 @@ static void burstRecovery(int cols) {
   CHECK(unloadSubChunk(hcx, 0, hcz));
   g_now += 31000;                                        // let the (backed-off) retry lane be due
   int maxRetryPerTick = 0, healthyAt = -1, ticks = 0, maxLoadsPerTick = 0;
-  while (world_fail_count > 0 && ticks < 2000) {
+  while (g_world_retry.fail_count > 0 && ticks < 2000) {
     const uint32_t r0 = g_stream_stats.steps_retry, h0 = g_stream_stats.steps_healthy;
     tick(1); ++ticks;
     maxRetryPerTick = std::max<int>(maxRetryPerTick, (int)(g_stream_stats.steps_retry - r0));
@@ -544,7 +544,7 @@ static void burstRecovery(int cols) {
   }
   std::fprintf(stderr, "[T]   %d failed chunks repaired together: all back in %d ticks (%.1f s); max retries/tick=%d, max load attempts/tick=%d; healthy chunk requested at repair loaded on tick %d\n",
                nFail, ticks, ticks * 0.1, maxRetryPerTick, maxLoadsPerTick, healthyAt);
-  CHECK(world_fail_count == 0 && recountFailBits() == 0);
+  CHECK(g_world_retry.fail_count == 0 && recountFailBits() == 0);
   CHECK(countResident() == totalSub());
   CHECK(maxRetryPerTick <= 2);                           // retry lane capped at half of a 4-step tick
   CHECK(maxLoadsPerTick <= 4);
@@ -561,7 +561,7 @@ static void multiShift() {
   const int n = active_cols_xz;
   faultColumns({{0,0},{1,0},{0,1},{2,2},{3,1},{n-1,n-1},{n-1,2},{2,n-1}});
   tick(100);
-  CHECK(world_fail_count == (int)g_fset.size() && recountFailBits() == world_fail_count);
+  CHECK(g_world_retry.fail_count == (int)g_fset.size() && recountFailBits() == g_world_retry.fail_count);
   const int shifts[4][2] = {{+1,+1},{-1,+1},{+1,-1},{-1,-1}};
   for (auto& sh : shifts) {
     const bool ok = shiftWorldRing(sh[0], sh[1]);
@@ -575,17 +575,17 @@ static void multiShift() {
       const int cx = k.gx - (stream_offset_x >> 3), cz = k.gz - (stream_offset_z >> 3);
       if ((unsigned)cx < (unsigned)n && (unsigned)cz < (unsigned)n) { ++inWindow; CHECK(!residentGlobal(k.gx, k.sy, k.gz)); }
     }
-    CHECK(world_fail_count == inWindow && recountFailBits() == world_fail_count);
+    CHECK(g_world_retry.fail_count == inWindow && recountFailBits() == g_world_retry.fail_count);
     // ...and every healthy chunk of the shifted window must be resident (incoming columns included).
     int healthyMissing = 0;
     for (int cz = 0; cz < n; ++cz) for (int cx = 0; cx < n; ++cx) for (int sy = 0; sy < active_sub_y; ++sy)
       if (!inFaultSet(gxOf(cx), sy, gzOf(cz)) && !residentGlobal(gxOf(cx), sy, gzOf(cz))) ++healthyMissing;
-    std::fprintf(stderr, "[T]   shift (%+d,%+d): failing in window=%d tracked=%d healthy missing=%d\n", sh[0], sh[1], inWindow, (int)world_fail_count, healthyMissing);
+    std::fprintf(stderr, "[T]   shift (%+d,%+d): failing in window=%d tracked=%d healthy missing=%d\n", sh[0], sh[1], inWindow, (int)g_world_retry.fail_count, healthyMissing);
     CHECK(healthyMissing == 0);
   }
   g_fset.clear(); g_now += 31000;                       // repair: everything must come back
   tick(300);
-  CHECK(world_fail_count == 0 && recountFailBits() == 0);
+  CHECK(g_world_retry.fail_count == 0 && recountFailBits() == 0);
   CHECK(countResident() == totalSub());
 }
 

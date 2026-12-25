@@ -47,25 +47,32 @@ static uint32_t saveBytesChecksum(const uint8_t* data, size_t n) {
 #ifndef MINESPCLONE_SAVE_BACKOFF_MS
 #define MINESPCLONE_SAVE_BACKOFF_MS 5000UL
 #endif
-static uint32_t save_backoff_until_ms = 0;
-static bool save_backoff_active = false;
-static uint32_t save_fail_count = 0;
+// Save scheduling, flash-full and save-screen state. The cancel flag is set from the web server, so it stays volatile.
+struct SaveState {
+  uint32_t backoff_until_ms = 0;
+  bool backoff_active = false;
+  uint32_t fail_count = 0;
+  bool flash_full = false;
+  uint32_t flash_full_probe_ms = 0;
+  bool quit_mode = false;
+  char ui_text[28];
+  SaveMapLayout progress_layout = {};
+  unsigned progress_overall = 0;
+  volatile bool compaction_cancel_requested = false;
+};
+static SaveState g_save;
 // Flash-full mode: entered when free flash drops under MINESPCLONE_FLASH_SAVE_FLOOR (or an append fails
 // with flash that low). Gameplay saves then fail fast without touching flash, ring shifts and evictions keep
 // dirty columns in RAM, and the HUD shows FLASH FULL. Free space is re-read every MINESPCLONE_FLASH_FULL_PROBE_MS;
-// the quit save (save_quit_mode) may use the space below the floor and compacts first to free overlays.
-static bool save_flash_full = false;
-static uint32_t save_flash_full_probe_ms = 0;
-static bool save_quit_mode = false;
-static bool saveFlashFull() { return save_flash_full; }
+// the quit save (g_save.quit_mode) may use the space below the floor and compacts first to free overlays.
+static bool saveFlashFull() { return g_save.flash_full; }
 // Fixed save-screen texts stay in flash; SAVE_UI_P copies one into this buffer right before it is drawn.
-static char save_ui_text[28];
-#define SAVE_UI_P(s) (platformFlashCopy(save_ui_text, sizeof save_ui_text, platformFlashP(s)), save_ui_text)
+#define SAVE_UI_P(s) (platformFlashCopy(g_save.ui_text, sizeof g_save.ui_text, platformFlashP(s)), g_save.ui_text)
 static void saveEnterFlashFull(const char* whyP) {   // whyP is a flash string (platformFlashP)
-  if (save_flash_full) return;
-  save_flash_full = true;
+  if (g_save.flash_full) return;
+  g_save.flash_full = true;
   char why[24]; platformFlashCopy(why, sizeof why, whyP);
-  save_flash_full_probe_ms = millis() + MINESPCLONE_FLASH_FULL_PROBE_MS;
+  g_save.flash_full_probe_ms = millis() + MINESPCLONE_FLASH_FULL_PROBE_MS;
   platformLog("[save] FLASH FULL (%s): free %lu B of %lu B, floor %lu B. Saves paused, edits kept in RAM, "
               "chunks with unsaved edits stay loaded. Quit to the menu to save and compact.\n",
               why, (unsigned long)flashguard::freeBytes(), (unsigned long)flashguard::state.total,
@@ -73,13 +80,13 @@ static void saveEnterFlashFull(const char* whyP) {   // whyP is a flash string (
 }
 // True when a gameplay save may write now. Cheap while full: one probe per MINESPCLONE_FLASH_FULL_PROBE_MS.
 static bool saveFlashGate() {
-  if (save_quit_mode) return true;
-  if (save_flash_full) {
-    if ((int32_t)(millis() - save_flash_full_probe_ms) < 0) return false;
-    save_flash_full_probe_ms = millis() + MINESPCLONE_FLASH_FULL_PROBE_MS;
+  if (g_save.quit_mode) return true;
+  if (g_save.flash_full) {
+    if ((int32_t)(millis() - g_save.flash_full_probe_ms) < 0) return false;
+    g_save.flash_full_probe_ms = millis() + MINESPCLONE_FLASH_FULL_PROBE_MS;
     flashguard::probe();
     if (!flashguard::savesAllowed()) return false;
-    save_flash_full = false;
+    g_save.flash_full = false;
     platformLog("[save] flash has room again (free %lu B), saves resumed\n", (unsigned long)flashguard::freeBytes());
     return true;
   }
@@ -112,9 +119,9 @@ static void saveClearDirty(ChunkColumn& col,int sy) {
 static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int selectedSy = -1) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!chunkColumnDirty(col)) return 0;
-  if (save_backoff_active) {
-    if ((int32_t)(millis() - save_backoff_until_ms) < 0) return -1;   // fail fast, no flash access
-    save_backoff_active = false;
+  if (g_save.backoff_active) {
+    if ((int32_t)(millis() - g_save.backoff_until_ms) < 0) return -1;   // fail fast, no flash access
+    g_save.backoff_active = false;
   }
   if (!saveFlashGate()) return -1;                                    // Flash full, no flash access
 #ifdef MINESPCLONE_TEST_HOOKS
@@ -154,14 +161,14 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int se
   const uint8_t *raw=hadSlot?snapshot:nullptr;
   if (!regionstore::append(path,regionstore::key(gx,sy,gz),raw,&storedBytes)) {
     size_t fsTotal, fsUsed; saveLogFsUsage(fsTotal, fsUsed);
-    ++save_fail_count;
-    save_backoff_active = true; save_backoff_until_ms = millis() + MINESPCLONE_SAVE_BACKOFF_MS;
+    ++g_save.fail_count;
+    g_save.backoff_active = true; g_save.backoff_until_ms = millis() + MINESPCLONE_SAVE_BACKOFF_MS;
     // A failure with flash (nearly) full is not a 5 s glitch: switch to flash-full mode.
-    if (!save_quit_mode && flashguard::probe() && !flashguard::savesAllowed()) saveEnterFlashFull(platformFlashP("append failed"));
+    if (!g_save.quit_mode && flashguard::probe() && !flashguard::savesAllowed()) saveEnterFlashFull(platformFlashP("append failed"));
     platformLog("[save] failed chunk %ld,%d,%ld region %ld,%ld reason=append stage=%s in %lu ms | flash used %lu / %lu B | fail #%lu, saves paused %lu s\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,regionstore::appendFailName(regionstore::lastAppendFail),
       (unsigned long)((platformMicros()-started)/1000UL),(unsigned long)fsUsed,(unsigned long)fsTotal,
-      (unsigned long)save_fail_count,(unsigned long)(MINESPCLONE_SAVE_BACKOFF_MS/1000UL));
+      (unsigned long)g_save.fail_count,(unsigned long)(MINESPCLONE_SAVE_BACKOFF_MS/1000UL));
     return -1;
   }
   flashguard::noteWritten(storedBytes);
@@ -382,9 +389,6 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
   return false;
 }
 
-static SaveMapLayout save_progress_layout = {};
-static unsigned save_progress_overall = 0;
-static volatile bool save_compaction_cancel_requested = false;
 static constexpr uint16_t SAVE_UI_RED = 0xF800;
 static constexpr uint16_t SAVE_UI_GREEN = 0x07E0;
 
@@ -405,14 +409,14 @@ static void saveDiscoveryVisitor(const char* p,void* context){
 
 static void saveProgressDraw(const char* label,unsigned percent,uint16_t color){
   if(percent>100)percent=100;
-  save_progress_overall=percent;
-  platformSaveUiProgress(label,percent,color,save_progress_layout.side);
+  g_save.progress_overall=percent;
+  platformSaveUiProgress(label,percent,color,g_save.progress_layout.side);
 }
 
 // Render a chunk-column status directly to the LCD. The screen itself retains
 // the previous image, so no packed current/previous 96x96 maps are required.
 static void saveProgressPaintChunkColumn(int32_t gx,int32_t gz,uint8_t status){
-  const SaveMapRect r=saveMapChunkColumnRect(save_progress_layout,gx,gz);
+  const SaveMapRect r=saveMapChunkColumnRect(g_save.progress_layout,gx,gz);
   if(r.visible)platformSaveUiPaintRect(r.x,r.y,r.w,r.h,status);
 }
 
@@ -451,12 +455,12 @@ static void saveMapBuildVisitor(const char* p,void* context){
 static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
   if(overall>100)overall=100;
   char label[32];platformSnprintf(label,sizeof(label),"Saving world... %u%%",overall);
-  save_progress_overall=overall;
+  g_save.progress_overall=overall;
   if(!redrawMap){
-    platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
+    platformSaveUiProgress(label,overall,SAVE_UI_GREEN,g_save.progress_layout.side);
     return;
   }
-  platformSaveUiClearMap(save_progress_layout.side);
+  platformSaveUiClearMap(g_save.progress_layout.side);
   char dir[16];regionstore::worldDir(dir,sizeof(dir),cfg.world_slot);
   platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
   // RAM-resident edits are red and remain visible over other stages when map
@@ -466,7 +470,7 @@ static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
   }
-  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
+  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,g_save.progress_layout.side);
 }
 static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx,int32_t rz,uint8_t color){
   int8_t states[64];
@@ -480,11 +484,11 @@ static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx
 }
 static void saveCompactionProgress(unsigned done,unsigned total,unsigned current,unsigned currentTotal,
                                    int32_t rx,int32_t rz,uint16_t completedColumnMask){
-  if(platformSavePollCancel(true))save_compaction_cancel_requested=true;
+  if(platformSavePollCancel(true))g_save.compaction_cancel_requested=true;
   const uint64_t fraction= currentTotal ? (uint64_t(current)*1000U)/currentTotal : 0U;
   const uint64_t units=uint64_t(done)*1000U+fraction;
   const unsigned overall=50U+(total?(unsigned)((units*49U)/(uint64_t(total)*1000U)):49U);
-  save_progress_overall=overall;
+  g_save.progress_overall=overall;
   if(currentTotal==0){
     // compact() passes this mask from its in-memory snapshot offset table only
     // after the base/dirty transaction has committed. Paint only occupied XZ
@@ -515,13 +519,13 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
 #if !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
   char label[32];platformSnprintf(label,sizeof(label),"Saving world... %u%%",overall);
   // Redraw the active region's yellow/green transition and the matching bar.
-  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
+  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,g_save.progress_layout.side);
 #endif
   platformYield();
 }
 static bool saveShouldStopCompaction(){
-  if(platformSavePollCancel(true))save_compaction_cancel_requested=true;
-  return save_compaction_cancel_requested;
+  if(platformSavePollCancel(true))g_save.compaction_cancel_requested=true;
+  return g_save.compaction_cancel_requested;
 }
 
 static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
@@ -562,18 +566,18 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
 static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush);
 // The quit save may use the flash below the gameplay floor and ignores the gameplay back-off.
 static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
-  save_quit_mode = release_world_memory_after_flush;
-  if (save_quit_mode) save_backoff_active = false;
+  g_save.quit_mode = release_world_memory_after_flush;
+  if (g_save.quit_mode) g_save.backoff_active = false;
   const bool ok = saveFullWorldStateToFlashImpl(release_world_memory_after_flush);
-  save_quit_mode = false;
-  if (ok && release_world_memory_after_flush) { save_flash_full = false; flashguard::probe(); }
+  g_save.quit_mode = false;
+  if (ok && release_world_memory_after_flush) { g_save.flash_full = false; flashguard::probe(); }
   return ok;
 }
 static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush) {
   if (!fs_ready) return false;
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_SAVE_PREPARE);
   platformSavePollCancel(false); // Discard any M buffered before save began.
-  save_compaction_cancel_requested=false;
+  g_save.compaction_cancel_requested=false;
 
   char dir_path[16];regionstore::worldDir(dir_path,sizeof(dir_path),cfg.world_slot);
   platformSaveUiReset();
@@ -583,8 +587,8 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   const int32_t playerChunkZ=(stream_offset_z>>3)+(int32_t)(player.z/8.0f);
   const int32_t playerRegionX=regionstore::regionCoord(playerChunkX);
   const int32_t playerRegionZ=regionstore::regionCoord(playerChunkZ);
-  save_progress_layout=saveMapLayout(playerRegionX,playerRegionZ,playerRegionX,playerRegionZ);
-  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,save_progress_layout.side);
+  g_save.progress_layout=saveMapLayout(playerRegionX,playerRegionZ,playerRegionX,playerRegionZ);
+  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,g_save.progress_layout.side);
 
   // Lightweight filename-only pass: count every candidate and find the dirty
   // region bounds. The next pass reads each file's map state exactly once.
@@ -604,8 +608,8 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     discovery.minX=discovery.maxX=playerRegionX;
     discovery.minZ=discovery.maxZ=playerRegionZ;
   }
-  save_progress_layout=saveMapLayout(discovery.minX,discovery.minZ,discovery.maxX,discovery.maxZ);
-  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,save_progress_layout.side);
+  g_save.progress_layout=saveMapLayout(discovery.minX,discovery.minZ,discovery.maxX,discovery.maxZ);
+  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,g_save.progress_layout.side);
 
   // Detailed scan: progressively populate orange overlay cells over the black
   // historical-snapshot background and advance the red preparation bar.
@@ -625,7 +629,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   // into its snapshot frees most of its space, so compact the on-disk overlays FIRST. Only on-disk state is
   // touched: RAM edits are flushed afterwards and get compacted in phase 3.
   if(release_world_memory_after_flush&&dirtyColumns&&flashguard::probe()&&
-     (save_flash_full||flashguard::freeBytes()<MINESPCLONE_FLASH_LOG_RESERVE)){
+     (g_save.flash_full||flashguard::freeBytes()<MINESPCLONE_FLASH_LOG_RESERVE)){
     const uint32_t before=flashguard::freeBytes();
     saveProgressDraw(SAVE_UI_P("Low flash: compacting..."),0,SAVE_UI_RED);
     uint32_t deferred=0;bool stopped=false;
@@ -655,7 +659,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
       const bool full=flashguard::probe()&&flashguard::freeBytes()<MINESPCLONE_FLASH_SAVE_FLOOR;
       if(full)platformLog("[save] quit save stopped: flash full (free %lu B). The game stays open with all edits in RAM.\n",
                           (unsigned long)flashguard::freeBytes());
-      platformSaveUiProgress(full?SAVE_UI_P("FLASH FULL - SAVE FAILED"):SAVE_UI_P("SAVE FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+      platformSaveUiProgress(full?SAVE_UI_P("FLASH FULL - SAVE FAILED"):SAVE_UI_P("SAVE FAILED - RETRY"),g_save.progress_overall,SAVE_UI_RED,g_save.progress_layout.side);
       return false;
     }
     const int32_t gx=(stream_offset_x>>3)+bestX,gz=(stream_offset_z>>3)+bestZ;
@@ -706,7 +710,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
                           metaSaved = writeSavedWorldMetaAtomic(meta));
   if(!metaSaved){
     platformSavePollCancel(false);
-    platformSaveUiProgress(SAVE_UI_P("META SAVE FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("META SAVE FAILED - RETRY"),g_save.progress_overall,SAVE_UI_RED,g_save.progress_layout.side);
     return false;
   }
   saved_world_exists=true;
@@ -729,25 +733,25 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
                           dirtyRegions = regionstore::dirtyRegionCount(dir_path));
   if(!dirtyRegions)saveProgressRefresh(99,false);
   bool compactionCancelled=false;
-  save_compaction_cancel_requested=false;
+  g_save.compaction_cancel_requested=false;
   static bool compacted=false;
   static uint32_t compactDeferred=0;
   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_COMPACT_WORLD,
     compacted = regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
                                           saveShouldStopCompaction,&compactionCancelled,&compactDeferred));
   if(!compacted){
-    platformSaveUiProgress(SAVE_UI_P("COMPACTION FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("COMPACTION FAILED - RETRY"),g_save.progress_overall,SAVE_UI_RED,g_save.progress_layout.side);
     return false;
   }
   if(compactionCancelled){
-    platformSaveUiProgress(SAVE_UI_P("Saved - compaction paused"),100,SAVE_UI_GREEN,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("Saved - compaction paused"),100,SAVE_UI_GREEN,g_save.progress_layout.side);
     return true;
   }
   if(compactDeferred){
     // The world is saved (overlays + metadata); only the clean-up of some regions waits for free space.
     platformLog("[save] saved; %lu region(s) not compacted: not enough free flash for the new snapshot (needed %lu B, free %lu B). They load normally and are retried at the next quit.\n",
                 (unsigned long)compactDeferred,(unsigned long)regionstore::lastCompactNeedBytes,(unsigned long)flashguard::freeBytes());
-    platformSaveUiProgress(SAVE_UI_P("Saved - low flash"),100,SAVE_UI_GREEN,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("Saved - low flash"),100,SAVE_UI_GREEN,g_save.progress_layout.side);
     return true;
   }
   saveProgressRefresh(100,false);

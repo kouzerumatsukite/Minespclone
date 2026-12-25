@@ -16,11 +16,14 @@ using WorldRetryIndex = uint32_t;
 #else
 using WorldRetryIndex = uint16_t;
 #endif
-static WorldRetryIndex world_fail_count = 0;          // number of failed sub-chunks across the window
-static uint32_t world_retry_next_ms = 0, world_retry_interval_ms = FAIL_RETRY_MIN_MS;
-static WorldRetryIndex world_retry_cursor = 0;
-static bool     world_victim_blocks = false;   // any FAILBIT_VICTIM set
-static uint32_t world_victim_expire_ms = 0;
+struct WorldRetryState {
+  WorldRetryIndex fail_count = 0;          // number of failed sub-chunks across the window
+  uint32_t retry_next_ms = 0, retry_interval_ms = FAIL_RETRY_MIN_MS;
+  WorldRetryIndex retry_cursor = 0;
+  bool     victim_blocks = false;          // any FAILBIT_VICTIM set
+  uint32_t victim_expire_ms = 0;
+};
+static WorldRetryState g_world_retry;
 
 static inline uint8_t &chunkFailByte(int cx, int cz, int sy=0) {
   int rx = (cx + ring_origin_cx) % active_cols_xz;
@@ -34,37 +37,37 @@ static inline void chunkFailSet(int cx, int sy, int cz) {
   uint8_t &f = chunkFailByte(cx, cz,sy);
   sy=chunkLocal(sy);
   if ((f >> sy) & 1U) return;
-  if (world_fail_count == 0) { world_retry_interval_ms = FAIL_RETRY_MIN_MS; world_retry_next_ms = worldNowMs() + world_retry_interval_ms; }
-  f |= (uint8_t)(1U << sy); ++world_fail_count; STREAM_STAT(fail_marked);
+  if (g_world_retry.fail_count == 0) { g_world_retry.retry_interval_ms = FAIL_RETRY_MIN_MS; g_world_retry.retry_next_ms = worldNowMs() + g_world_retry.retry_interval_ms; }
+  f |= (uint8_t)(1U << sy); ++g_world_retry.fail_count; STREAM_STAT(fail_marked);
 #ifdef MINESPCLONE_STREAM_STATS_ON
-  if (world_fail_count > g_stream_stats.fail_peak) g_stream_stats.fail_peak = world_fail_count;
+  if (g_world_retry.fail_count > g_stream_stats.fail_peak) g_stream_stats.fail_peak = g_world_retry.fail_count;
 #endif
 }
 static inline void chunkFailClear(int cx, int sy, int cz) {
   uint8_t &f = chunkFailByte(cx, cz,sy);
   sy=chunkLocal(sy);
   if (!((f >> sy) & 1U)) return;
-  f &= (uint8_t)~(1U << sy); --world_fail_count; STREAM_STAT(fail_cleared);
+  f &= (uint8_t)~(1U << sy); --g_world_retry.fail_count; STREAM_STAT(fail_cleared);
 }
 // Drop all failure state of one physical column (its chunks are being replaced by a ring shift).
 static inline void chunkFailDropColumn(int cx, int cz) {
-  for(int b=0;b<active_sub_y;b+=4){uint8_t &f=chunkFailByte(cx,cz,b);world_fail_count-=__builtin_popcount(f&15U);f=0;}
+  for(int b=0;b<active_sub_y;b+=4){uint8_t &f=chunkFailByte(cx,cz,b);g_world_retry.fail_count-=__builtin_popcount(f&15U);f=0;}
 }
-static inline bool chunkVictimBlocked(int cx, int cz) { return world_victim_blocks && (chunkFailByte(cx, cz) & FAILBIT_VICTIM); }
+static inline bool chunkVictimBlocked(int cx, int cz) { return g_world_retry.victim_blocks && (chunkFailByte(cx, cz) & FAILBIT_VICTIM); }
 static inline void chunkVictimBlock(int cx, int cz) {
-  if (!world_victim_blocks) { world_victim_blocks = true; world_victim_expire_ms = worldNowMs() + VICTIM_BLOCK_MS; }
+  if (!g_world_retry.victim_blocks) { g_world_retry.victim_blocks = true; g_world_retry.victim_expire_ms = worldNowMs() + VICTIM_BLOCK_MS; }
   chunkFailByte(cx, cz) |= FAILBIT_VICTIM;
 }
 // Victim blocks expire as a group, so M columns with a bad flush cost at most M save attempts per 30 s.
 static void chunkVictimExpire(uint32_t now) {
-  if (!world_victim_blocks || (int32_t)(now - world_victim_expire_ms) < 0) return;
+  if (!g_world_retry.victim_blocks || (int32_t)(now - g_world_retry.victim_expire_ms) < 0) return;
   for (int rz = 0; rz < active_cols_xz; ++rz) for (int rx = 0; rx < active_cols_xz; ++rx) world_fail[((rz)*active_cols_xz+rx)*(active_sub_y/4)] &= (uint8_t)~FAILBIT_VICTIM;
-  world_victim_blocks = false;
+  g_world_retry.victim_blocks = false;
 }
 static void chunkFailResetAll() {
   if (world_fail) memset(world_fail, 0, window_columns*world_window_banks);
-  world_fail_count = 0; world_retry_cursor = 0; world_retry_next_ms = 0; world_retry_interval_ms = FAIL_RETRY_MIN_MS;
-  world_victim_blocks = false;
+  g_world_retry.fail_count = 0; g_world_retry.retry_cursor = 0; g_world_retry.retry_next_ms = 0; g_world_retry.retry_interval_ms = FAIL_RETRY_MIN_MS;
+  g_world_retry.victim_blocks = false;
 }
 
 #ifdef MINESPCLONE_STREAM_STATS_ON
@@ -81,12 +84,12 @@ static void worldLoadProbe() {
 static void worldStreamStatsReport() {
   const StreamStats &t = g_stream_stats;
   platformSerialPrintf("[STREAM] fail now=%u peak=%lu marked=%lu cleared=%lu | loadfail storage=%lu decode=%lu gen=%lu | decode reread-ok=%lu regen=%lu\n",
-    (unsigned)world_fail_count, (unsigned long)t.fail_peak, (unsigned long)t.fail_marked, (unsigned long)t.fail_cleared,
+    (unsigned)g_world_retry.fail_count, (unsigned long)t.fail_peak, (unsigned long)t.fail_marked, (unsigned long)t.fail_cleared,
     (unsigned long)t.load_fail_storage, (unsigned long)t.load_fail_decode, (unsigned long)t.load_fail_gen,
     (unsigned long)t.decode_reread_ok, (unsigned long)t.regenerations);
   platformSerialPrintf("[STREAM] retry attempts=%lu ok=%lu backoff-doublings=%lu interval=%lu ms | evict pool-reserve=%lu load-fallback=%lu victim-save-fail=%lu victim-skips=%lu | heap-low-pauses=%lu | steps total=%lu healthy=%lu retry=%lu\n",
     (unsigned long)t.retry_attempts, (unsigned long)t.retry_success, (unsigned long)t.backoff_doublings,
-    (unsigned long)world_retry_interval_ms, (unsigned long)t.evict_pool_reserve, (unsigned long)t.evict_load_fallback,
+    (unsigned long)g_world_retry.retry_interval_ms, (unsigned long)t.evict_pool_reserve, (unsigned long)t.evict_load_fallback,
     (unsigned long)t.evict_blocked, (unsigned long)t.victim_skips, (unsigned long)t.heap_low_pauses,
     (unsigned long)t.steps_total, (unsigned long)t.steps_healthy, (unsigned long)t.steps_retry);
 #if MINESPCLONE_GEN_JOBS
@@ -142,7 +145,7 @@ static void worldPrintChunksStatus() {
   platformLog("[CHUNKS] surface-cap=%d surface-count=%u exception-records=%u\n",
     (int)world_surface_cap,surface_count,exception_count);
   platformLog("[CHUNKS] load-failed=%u retry-interval=%lu ms victim-blocks=%u\n",
-    (unsigned)world_fail_count,(unsigned long)world_retry_interval_ms,(unsigned)world_victim_blocks);
+    (unsigned)g_world_retry.fail_count,(unsigned long)g_world_retry.retry_interval_ms,(unsigned)g_world_retry.victim_blocks);
   resReport(false);
   worldStreamStatsReport();
 }

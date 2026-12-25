@@ -176,7 +176,7 @@ static void testRegions(){
   assert(loadSingleSubChunk(0,1,0));assert(worldSetVoxel(0,8,0,BLOCK_PLANKS));assert(saveColumnIfDirty(0,0));assert(unloadSubChunk(0,1,0));assert(loadSingleSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_PLANKS);
   assert(worldSetVoxel(0,8,0,BLOCK_STONE));regionstore::path(p,sizeof(p),cfg.world_slot,-1,-4);regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();
   failAt=0;mutation=0;assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);failAt=-1;files.clear();regionstore::invalidateCache();
-  save_backoff_active = false;  // End the injected failure before the next independent save test.
+  g_save.backoff_active = false;  // End the injected failure before the next independent save test.
   puts("Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed");
 }
 static void testNearestCompaction(){

@@ -364,27 +364,27 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
   (void)pcx; (void)psy; (void)pcz;
   const unsigned total = (unsigned)active_cols_xz * (unsigned)active_cols_xz * (unsigned)active_sub_y;
   int fcx = -1, fsy = -1, fcz = -1;
-  unsigned idx = world_retry_cursor % total;
+  unsigned idx = g_world_retry.retry_cursor % total;
   for (unsigned n = 0; n < total; ++n, idx = (idx + 1 == total) ? 0 : idx + 1) {
     const int sy = (int)(idx % (unsigned)active_sub_y);
     const unsigned col = idx / (unsigned)active_sub_y;
     const int cx = (int)(col % (unsigned)active_cols_xz), cz = (int)(col / (unsigned)active_cols_xz);
     if (chunkFailed(cx, sy, cz)) { fcx = cx; fsy = sy; fcz = cz; break; }
   }
-  if (fcx < 0) { world_fail_count = 0; return; } // counter drifted: nothing is actually failed
-  world_retry_cursor = (WorldRetryIndex)((idx + 1 == total) ? 0 : idx + 1);
+  if (fcx < 0) { g_world_retry.fail_count = 0; return; } // counter drifted: nothing is actually failed
+  g_world_retry.retry_cursor = (WorldRetryIndex)((idx + 1 == total) ? 0 : idx + 1);
   STREAM_STAT(retry_attempts);
   const LoadResult r = loadSubChunkResult(fcx, fsy, fcz, request_source); // re-marks itself on failure
   const uint32_t now = worldNowMs();
   if (r == LOAD_OK || r == LOAD_POOL_FULL || r == LOAD_BUSY || r == LOAD_QUEUED) {
     if (r != LOAD_BUSY && r != LOAD_QUEUED) chunkFailClear(fcx, fsy, fcz);   // A queued one clears on commit   // readable again (POOL_FULL is a pool matter, not a failure)
     STREAM_STAT(retry_success);
-    world_retry_interval_ms = FAIL_RETRY_MIN_MS;
-    world_retry_next_ms = now;                    // next failed chunk is due right away
+    g_world_retry.retry_interval_ms = FAIL_RETRY_MIN_MS;
+    g_world_retry.retry_next_ms = now;                    // next failed chunk is due right away
   } else {
-    if (world_retry_interval_ms < FAIL_RETRY_MAX_MS) { world_retry_interval_ms *= 2; STREAM_STAT(backoff_doublings); }
-    if (world_retry_interval_ms > FAIL_RETRY_MAX_MS) world_retry_interval_ms = FAIL_RETRY_MAX_MS;
-    world_retry_next_ms = now + world_retry_interval_ms;
+    if (g_world_retry.retry_interval_ms < FAIL_RETRY_MAX_MS) { g_world_retry.retry_interval_ms *= 2; STREAM_STAT(backoff_doublings); }
+    if (g_world_retry.retry_interval_ms > FAIL_RETRY_MAX_MS) g_world_retry.retry_interval_ms = FAIL_RETRY_MAX_MS;
+    g_world_retry.retry_next_ms = now + g_world_retry.retry_interval_ms;
   }
 }
 
@@ -611,7 +611,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
     // Slow retry lane: at most ONE failed chunk per retry interval, so failures cost the scheduler
     // a bounded, tiny share of the per-tick budget no matter how many chunks are failing.
-    if (world_fail_count && retry_budget > 0 && (int32_t)(worldNowMs() - world_retry_next_ms) >= 0) {
+    if (g_world_retry.fail_count && retry_budget > 0 && (int32_t)(worldNowMs() - g_world_retry.retry_next_ms) >= 0) {
 #ifdef MINESPCLONE_R55_LIVE_BATCH
       livePair.clear(); // retry may change the scheduler/storage state
 #endif
@@ -641,7 +641,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
         for (int sy = 0; sy < active_sub_y; sy++) {
           if (chunkSubChunkResidency(col, sy) == SUBCHUNK_UNLOADED) {
             // Failed chunks wait in the slow retry lane; they never compete for the fast path.
-            if (world_fail_count && chunkFailed(cx, sy, cz)) continue;
+            if (g_world_retry.fail_count && chunkFailed(cx, sy, cz)) continue;
             const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
             if (k == RES_CLASS_BURIED) continue;   // Skip Buried: never prefetched

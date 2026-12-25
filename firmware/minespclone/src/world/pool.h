@@ -172,11 +172,14 @@ struct PoolRecentEviction {
 };
 static PoolRecentEviction pool_recent_evictions[8] = {};
 static uint8_t pool_recent_eviction_next = 0;
-static uint32_t pool_diag_loads = 0;
-static uint32_t pool_diag_evictions = 0;
-static uint32_t pool_diag_recent_reloads = 0;
-static uint32_t pool_diag_window_reloads = 0;
-static uint32_t pool_diag_window_loads = 0;
+struct PoolDiag {
+  uint32_t loads = 0;
+  uint32_t evictions = 0;
+  uint32_t recent_reloads = 0;
+  uint32_t window_reloads = 0;
+  uint32_t window_loads = 0;
+};
+static PoolDiag g_pool_diag;
 
 // Per-slot short cooldown for chunks most recently loaded by physics. A compact
 // 16-bit 100 ms tick plus a validity bit costs about 308 B on ESP8266 and avoids
@@ -240,27 +243,27 @@ static bool worldSubChunkProtectsPlayer(int cx, int sy, int cz,
 }
 
 static void worldPoolDiagResetWindow() {
-  pool_diag_window_reloads = pool_diag_window_loads = 0;
+  g_pool_diag.window_reloads = g_pool_diag.window_loads = 0;
 }
 
 static void worldPoolDiagReset() {
   memset(pool_recent_evictions, 0, sizeof(pool_recent_evictions));
   pool_recent_eviction_next = 0;
-  pool_diag_loads = pool_diag_evictions = pool_diag_recent_reloads = 0;
+  g_pool_diag.loads = g_pool_diag.evictions = g_pool_diag.recent_reloads = 0;
   worldPoolDiagResetWindow();
 }
 
 static bool worldPoolDiagRecordLoad(int32_t gx, int sy, int32_t gz) {
-  ++pool_diag_loads;
-  ++pool_diag_window_loads;
+  ++g_pool_diag.loads;
+  ++g_pool_diag.window_loads;
   const uint32_t now = worldNowMs();   // The scheduler's clock (the same as millis() on the board)
   for (unsigned i = 0; i < sizeof(pool_recent_evictions)/sizeof(pool_recent_evictions[0]); ++i) {
     PoolRecentEviction &entry = pool_recent_evictions[i];
     if (entry.valid && entry.gx == gx && entry.gz == gz && entry.sy == sy &&
         (uint32_t)(now - entry.when_ms) <= 30000UL) {
       entry.valid = 0;
-      ++pool_diag_recent_reloads;
-      ++pool_diag_window_reloads;
+      ++g_pool_diag.recent_reloads;
+      ++g_pool_diag.window_reloads;
       return true;
     }
   }
@@ -271,7 +274,7 @@ static void worldPoolDiagRecordEviction(int32_t gx, int sy, int32_t gz) {
   PoolRecentEviction &entry = pool_recent_evictions[pool_recent_eviction_next++ & 7U];
   entry.gx = gx; entry.gz = gz; entry.sy = (int8_t)sy;
   entry.when_ms = worldNowMs(); entry.valid = 1;
-  ++pool_diag_evictions;
+  ++g_pool_diag.evictions;
 }
 
 static void worldStreamStatsReport();
@@ -302,14 +305,14 @@ static void worldStallReport() {
 
 static void resReport(bool reset_window = true);   // residency.h
 static void worldPoolDiagReport() {
-  const uint32_t loads = pool_diag_window_loads;
-  const uint32_t reloads = pool_diag_window_reloads;
+  const uint32_t loads = g_pool_diag.window_loads;
+  const uint32_t reloads = g_pool_diag.window_reloads;
   const unsigned thrash = loads ? (unsigned)((reloads * 100UL) / loads) : 0U;
   const int used = active_pool_slots - poolFreeCount();
   platformSerialPrintf("[POOL] used=%d free=%d/%d loads=%lu evictions=%lu recent-reloads=%lu interval-thrash=%u%%\n",
     used, poolFreeCount(), active_pool_slots,
-    (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
-    (unsigned long)pool_diag_recent_reloads, thrash);
+    (unsigned long)g_pool_diag.loads, (unsigned long)g_pool_diag.evictions,
+    (unsigned long)g_pool_diag.recent_reloads, thrash);
   resReport();
   worldStreamStatsReport();
   worldStallReport();
