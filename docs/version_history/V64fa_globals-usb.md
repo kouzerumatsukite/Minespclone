@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, usb globals in one struct
-summary: The USB host's loose file-scope variables are now one `usbhost::State g_usb`; no behaviour change. Host UI tests pass; nosdk8266 section sizes compared with main (IRAM -60 B, data +20 B, bss -24 B).
----
+# V64fa — Refactor Phase 5, usb globals in one struct
+
+**Timestamp:** 2026-12-25 10:17 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, first module (`src/usb/usb_host.h`). `mem`, `active`, `job`, `cap_status`, `cap_runs`,
 `bus_reset`, `job_ack_data`, `per_q8`, `cyc_ms`, `last_event`, `fail_logged`, `held_keys`, `isr_next`,
 `keepalive` and the two host-test mocks moved into `struct State` with one `static State g_usb`. The request

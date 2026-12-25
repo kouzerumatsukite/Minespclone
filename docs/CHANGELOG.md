@@ -1,3 +1,8 @@
+# V64fa — Refactor Phase 5, usb globals in one struct
+**Timestamp:** 2026-12-25 10:17 WITA (UTC+08:00)
+The USB host's loose file-scope variables are now one `usbhost::State g_usb`; no behaviour change. Host UI tests pass; nosdk8266 section sizes compared with main (IRAM -60 B, data +20 B, bss -24 B).
+Details: [V64fa_globals-usb.md](version_history/V64fa_globals-usb.md)
+
 # V64ez — Copy scene keeps the whole Render Lab view
 **Timestamp:** 2026-12-25 09:12 WITA (UTC+08:00)
 Scene codes now also store the chunk inspector view, ray plot pan/zoom, sky time and clouds, output metric (palette, range, gamma), trace source, view zoom, UI scale and panel visibility. Older codes still load and leave those untouched. Host tests and a headless-browser save/load round trip pass; not tried on hardware.

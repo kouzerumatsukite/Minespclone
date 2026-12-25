@@ -1,12 +1,12 @@
 # Code map tree
 
-Generated 2026-12-25 09:13:36 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `573ea2ff28b8` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-25 10:17:52 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `c24683c7583f` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
-- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1836 function bodies, 25394 edges, 84 indirect and 41 template-dependent calls left unresolved, 271 `#if` ranges not taken.
+- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1836 function bodies, 25410 edges, 84 indirect and 41 template-dependent calls left unresolved, 272 `#if` ranges not taken.
 - `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 740 function bodies, 10432 edges, 70 indirect and 46 template-dependent calls left unresolved, 126 `#if` ranges not taken.
-- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26312 edges, 81 indirect and 44 template-dependent calls left unresolved, 275 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/src/oled/grey_i2s.h:78, firmware/minespclone/src/oled/grey_i2s.h:79, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
+- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26332 edges, 81 indirect and 44 template-dependent calls left unresolved, 275 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/src/oled/grey_i2s.h:78, firmware/minespclone/src/oled/grey_i2s.h:79, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
 
 Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
 
@@ -2046,34 +2046,19 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/src/usb/usb_host.h` · 1 `#if` ranges not taken
 
-- `usbhost::mem` :39 (global) [device,esp8266] — **read by** memViewBuild, usbhost::begin, usbhost::capture, usbhost::end, usbhost::logEvent, usbhost::service, usbhost::state, usbhost::takeMouse, usbhost::takePresses, usbhost::tick · **written by** usbhost::begin, usbhost::end, usbhost::takeMouse, usbhost::takePresses
-- `usbhost::active` :40 (global) [device,esp8266] — **read by** usbhost::begin, usbhost::end, usbhost::keys, usbhost::service, usbhost::state · **written by** usbhost::begin, usbhost::end
-- `usbhost::cap_runs` :41 (global) [device,esp8266] — **read by** usbhost::service · **written by** usbhost::tick
-- `usbhost::cap_status` :41 (global) [device,esp8266] — **read by** usbhost::service · **written by** usbhost::tick
-- `usbhost::job` :41 (global) [device,esp8266] — **read by** usbhost::service, usbhost::tick · **written by** usbhost::begin, usbhost::end, usbhost::service, usbhost::tick
-- `usbhost::bus_reset` :42 (global) [device,esp8266] — **read by** usbhost::tick · **written by** usbhost::begin, usbhost::end, usbhost::service
-- `usbhost::job_ack_data` :42 (global) [device,esp8266] — **read by** usbhost::capture · **written by** usbhost::service
-- `usbhost::cyc_ms` :43 (global) [device,esp8266] — **read by** usbhost::begin, usbhost::tick · **written by** usbhost::begin
-- `usbhost::per_q8` :43 (global) [device,esp8266] — **read by** usbhost::capture, usbhost::sendLevels, usbhost::service · **written by** usbhost::begin
-- `usbhost::last_event` :44 (global) [device,esp8266] — **written by** usbhost::begin, usbhost::service
-- `usbhost::fail_logged` :45 (global) [device,esp8266] — **read by** usbhost::logEvent · **written by** usbhost::begin, usbhost::logEvent
-- `usbhost::held_keys` :46 (global) [device,esp8266] — **read by** usbhost::keys · **written by** usbhost::begin, usbhost::end, usbhost::service
-- `usbhost::mock_xfer` :50 (global) [device] — **read by** usbhost::service
-- `usbhost::mock_reset` :51 (global) [device] — **read by** usbhost::service
-- `usbhost::isr_next` :56 (global) [esp8266] — **read by** usbhost::begin, usbhost::tick · **written by** usbhost::begin, usbhost::tick
-- `usbhost::keepalive` :57 (global) [esp8266] — **read by** usbhost::tick
-- `usbhost::ccount` :59 [esp8266] — **called by** usbhost::begin, usbhost::capture, usbhost::sendLevels, usbhost::tick
-- `usbhost::sendLevels` :62 [esp8266] — **calls** usbhost::ccount · **reads** usbhost::per_q8 · **called by** usbhost::capture, usbhost::tick
-- `usbhost::capture` :76 [esp8266] — **calls** usbhost::ccount, usbhost::sendLevels · **reads** usbhost::job_ack_data, usbhost::mem, usbhost::per_q8 · **called by** usbhost::tick
-- `usbhost::tick` :97 [esp8266] — **calls** timer0_write, usbhost::capture, usbhost::ccount, usbhost::sendLevels · **reads** usbhost::bus_reset, usbhost::cyc_ms, usbhost::isr_next, usbhost::job, usbhost::keepalive, usbhost::mem · **writes** usbhost::cap_runs, usbhost::cap_status, usbhost::isr_next, usbhost::job
-- `usbhost::logEvent` :114 [device,esp8266] — **calls** platformLogImpl_P, usbls::Host::kindMask · **reads** usbhost::fail_logged, usbhost::mem · **writes** usbhost::fail_logged · **called by** usbhost::service
-- `usbhost::end` :134 [device,esp8266] — **calls** platformLogImpl_P, timer0_detachInterrupt, usbhost::Mem::~Mem · **reads** usbhost::active, usbhost::mem · **writes** usbhost::active, usbhost::bus_reset, usbhost::held_keys, usbhost::job, usbhost::mem · **called by** maExUsbHost
-- `usbhost::begin` :144 [device,esp8266] — **calls** MockEsp::getCpuFreqMHz, NosdkESP::getCpuFreqMHz, interrupts, millis, noInterrupts, pinMode, platformLogImpl_P, timer0_attachInterrupt, timer0_isr_init, timer0_write, usbhost::Mem::Mem, usbhost::ccount, usbls::Host::start, usbls::txHandshake, usbls::txIdle · **reads** ESP, usbhost::active, usbhost::cyc_ms, usbhost::isr_next, usbhost::mem · **writes** usbhost::active, usbhost::bus_reset, usbhost::cyc_ms, usbhost::fail_logged, usbhost::held_keys, usbhost::isr_next, usbhost::job, usbhost::last_event, usbhost::mem, usbhost::per_q8 · **takes address** usbhost::tick · **called by** appSetup, maExUsbHost
-- `usbhost::service` :175 [device,esp8266] — **calls** millis, usbhost::logEvent, usbls::Host::onResult, usbls::Host::running, usbls::Host::step, usbls::XResult::XResult, usbls::XResult::operator=, usbls::Xfer::Xfer, usbls::Xfer::operator=, usbls::buildXfer, usbls::classify, yield · **reads** usbhost::active, usbhost::cap_runs, usbhost::cap_status, usbhost::job, usbhost::mem, usbhost::mock_reset, usbhost::mock_xfer, usbhost::per_q8 · **writes** menu_dirty, usbhost::bus_reset, usbhost::held_keys, usbhost::job, usbhost::job_ack_data, usbhost::last_event · **takes address** usbls::XResult::operator=, usbls::Xfer::operator= · **indirect** via usbhost::mock_reset, usbhost::mock_xfer · **called by** appLoop
-- `usbhost::keys` :225 [device,esp8266] — **reads** usbhost::active, usbhost::held_keys · **called by** updateMenuInput, updatePlayer
-- `usbhost::takePresses` :226 [device,esp8266] — **reads** usbhost::mem · **writes** usbhost::mem · **called by** updateMenuInput, updatePlayer
-- `usbhost::takeMouse` :227 [device,esp8266] — **reads** usbhost::mem · **writes** usbhost::mem · **called by** updateMenuInput, updatePlayer
-- `usbhost::state` :232 [device,esp8266] — **calls** usbls::Host::kindMask, usbls::Host::running · **reads** usbhost::active, usbhost::mem · **called by** mvExUsbHost
+- `usbhost::g_usb` :60 (global) [device,esp8266] — **read by** memViewBuild, usbhost::begin, usbhost::capture, usbhost::end, usbhost::keys, usbhost::logEvent, usbhost::sendLevels, usbhost::service, usbhost::state, usbhost::takeMouse, usbhost::takePresses, usbhost::tick · **written by** usbhost::begin, usbhost::end, usbhost::logEvent, usbhost::service, usbhost::takeMouse, usbhost::takePresses, usbhost::tick
+- `usbhost::ccount` :65 [esp8266] — **called by** usbhost::begin, usbhost::capture, usbhost::sendLevels, usbhost::tick
+- `usbhost::sendLevels` :68 [esp8266] — **calls** usbhost::ccount · **reads** usbhost::g_usb · **called by** usbhost::capture, usbhost::tick
+- `usbhost::capture` :82 [esp8266] — **calls** usbhost::ccount, usbhost::sendLevels · **reads** usbhost::g_usb · **called by** usbhost::tick
+- `usbhost::tick` :103 [esp8266] — **calls** timer0_write, usbhost::capture, usbhost::ccount, usbhost::sendLevels · **reads** usbhost::g_usb · **writes** usbhost::g_usb
+- `usbhost::logEvent` :120 [device,esp8266] — **calls** platformLogImpl_P, usbls::Host::kindMask · **reads** usbhost::g_usb · **writes** usbhost::g_usb · **called by** usbhost::service
+- `usbhost::end` :140 [device,esp8266] — **calls** platformLogImpl_P, timer0_detachInterrupt, usbhost::Mem::~Mem · **reads** usbhost::g_usb · **writes** usbhost::g_usb · **called by** maExUsbHost
+- `usbhost::begin` :150 [device,esp8266] — **calls** MockEsp::getCpuFreqMHz, NosdkESP::getCpuFreqMHz, interrupts, millis, noInterrupts, pinMode, platformLogImpl_P, timer0_attachInterrupt, timer0_isr_init, timer0_write, usbhost::Mem::Mem, usbhost::ccount, usbls::Host::start, usbls::txHandshake, usbls::txIdle · **reads** ESP, usbhost::g_usb · **writes** usbhost::g_usb · **takes address** usbhost::tick · **called by** appSetup, maExUsbHost
+- `usbhost::service` :181 [device,esp8266] — **calls** millis, usbhost::logEvent, usbls::Host::onResult, usbls::Host::running, usbls::Host::step, usbls::XResult::XResult, usbls::XResult::operator=, usbls::Xfer::Xfer, usbls::Xfer::operator=, usbls::buildXfer, usbls::classify, yield · **reads** usbhost::g_usb · **writes** menu_dirty, usbhost::g_usb · **takes address** usbls::XResult::operator=, usbls::Xfer::operator= · **indirect** via usbhost::State::mock_reset, usbhost::State::mock_xfer · **called by** appLoop
+- `usbhost::keys` :231 [device,esp8266] — **reads** usbhost::g_usb · **called by** updateMenuInput, updatePlayer
+- `usbhost::takePresses` :232 [device,esp8266] — **reads** usbhost::g_usb · **writes** usbhost::g_usb · **called by** updateMenuInput, updatePlayer
+- `usbhost::takeMouse` :233 [device,esp8266] — **reads** usbhost::g_usb · **writes** usbhost::g_usb · **called by** updateMenuInput, updatePlayer
+- `usbhost::state` :238 [device,esp8266] — **calls** usbls::Host::kindMask, usbls::Host::running · **reads** usbhost::g_usb · **called by** mvExUsbHost
 
 ## `firmware/minespclone/src/usb/usb_ls.h`
 
