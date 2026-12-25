@@ -3,12 +3,12 @@
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
 // Device builds profile V-Sweep with the CPU cycle counter (a few cycles per call, ~1 ms per frame in total; reported
 // with OLED gameplay): shade = texture/fog colour of hit pixels, sky = sky fill, yield = platformYield() in the renderer.
-// Compiled into every device build, counted only while the game is on the OLED (output_on_oled).
+// Compiled into every device build, counted only while the game is on the OLED (g_display.output_on_oled).
 #if MINESPCLONE_SSD1306_MENU_ONLY || defined(ESP8266) || defined(ESP32)
 struct RenderProf { uint32_t shade_cyc, sky_cyc, yield_cyc, dither_cyc, hits; };
 static RenderProf render_prof = {};
-#define RPROF_T0(v) const uint32_t v = output_on_oled ? ESP.getCycleCount() : 0u
-#define RPROF_ADD(v, field) do { if (output_on_oled) render_prof.field += ESP.getCycleCount() - (v); } while (0)
+#define RPROF_T0(v) const uint32_t v = g_display.output_on_oled ? ESP.getCycleCount() : 0u
+#define RPROF_ADD(v, field) do { if (g_display.output_on_oled) render_prof.field += ESP.getCycleCount() - (v); } while (0)
 #else
 #define RPROF_T0(v) ((void)0)
 #define RPROF_ADD(v, field) ((void)0)

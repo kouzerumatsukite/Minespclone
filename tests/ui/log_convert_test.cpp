@@ -41,7 +41,7 @@ int main() {
   const std::string t1 = text(1, 300), t2 = text(2, 40), t3 = text(3, 900);
   writeTxt(1, t1); writeTxt(2, t2); writeTxt(3, t3);
   // The open session (id 9) must never be converted.
-  platformSnprintf(menu_log_record_path, sizeof menu_log_record_path, "/logs/session_000009.txt");
+  platformSnprintf(g_menu.log_record_path, sizeof g_menu.log_record_path, "/logs/session_000009.txt");
   writeTxt(9, "open session\n");
 
   // 1. Compress all: three .txt -> .px1, text identical, totals add up.
@@ -82,20 +82,20 @@ int main() {
   // 4. A picked file only (from Saved logs in pick mode): compresses session 2, leaves 1 and 3 as they are.
   app_state = STATE_MENU_LOG_CONVERT; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_LOG_COMPRESS_PICK);
   handleMenuAction(0, 0, true); CHECK(app_state == STATE_MENU_LOG_FILES && log_pick_mode);
-  int row = -1; for (unsigned i = 0; i < menu_log_file_count; ++i) if (strcmp(menu_log_files[i], "session_000002.txt") == 0) row = (int)i;
+  int row = -1; for (unsigned i = 0; i < g_menu.log_file_count; ++i) if (strcmp(g_menu.log_files[i], "session_000002.txt") == 0) row = (int)i;
   CHECK(row >= 0);
   menu_cursor = (int8_t)row; handleMenuAction(0, 0, true);
   CHECK(logconv::running() && logconv::st.single && logconv::st.filesTotal == 1);
-  display_mode = DISPLAY_TFT; menu_dirty = true; renderMenuScreen();              // progress screen on the TFT
-  display_mode = DISPLAY_OLED; menu_dirty = true; renderMenuScreen();             // and the OLED
+  g_display.mode = DISPLAY_TFT; menu_dirty = true; renderMenuScreen();              // progress screen on the TFT
+  g_display.mode = DISPLAY_OLED; menu_dirty = true; renderMenuScreen();             // and the OLED
   runToEnd();
   CHECK(has("session_000002.px1") && has("session_000001.txt") && has("session_000003.txt"));
   CHECK(readLog("session_000002.px1") == t2);
   menu_dirty = true; renderMenuScreen();                                         // result screen
   handleMenuAction(0, 0, true); CHECK(!logconv::visible() && app_state == STATE_MENU_LOG_FILES);
-  menu_cursor = (int8_t)menu_log_file_count; handleMenuAction(0, 0, true);        // Back from the pick list
+  menu_cursor = (int8_t)g_menu.log_file_count; handleMenuAction(0, 0, true);        // Back from the pick list
   CHECK(!log_pick_mode && app_state == STATE_MENU_LOG_CONVERT && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_LOG_COMPRESS_PICK);
-  display_mode = DISPLAY_TFT;
+  g_display.mode = DISPLAY_TFT;
 
   // 5. Cancel mid-file from the progress screen: the original stays, no temp file, a STOPPED result to close.
   CHECK(logconv::start(logconv::OP_COMPRESS));
@@ -107,10 +107,10 @@ int main() {
   handleMenuAction(0, 0, true); CHECK(!logconv::visible());
 
   // 6. From Memory view > Log, Select menu > Compress all: the view closes and the job runs.
-  app_state = STATE_MENU_OTHERS; menuOpenMemDiag(); mem_view_page = 2;
-  handleMenuAction(0, 0, true); CHECK(mem_view_menu);
+  app_state = STATE_MENU_OTHERS; menuOpenMemDiag(); g_menu.mem_view_page = 2;
+  handleMenuAction(0, 0, true); CHECK(g_menu.mem_view_menu);
   handleMenuAction(0, 0, true);                                                  // first item: Compress all
-  CHECK(!menu_show_mem_diag && logconv::visible());
+  CHECK(!g_menu.show_mem_diag && logconv::visible());
   runToEnd(); CHECK(logconv::st.phase == logconv::DONE);
   CHECK(readLog("session_000001.px1") == t1 && readLog("session_000003.px1") == t3);
   handleMenuAction(0, 0, true);

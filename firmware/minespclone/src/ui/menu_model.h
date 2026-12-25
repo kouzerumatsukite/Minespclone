@@ -12,26 +12,35 @@ struct DeviceMenuItem {
   bool tftDescriptionInProgmem;
 };
 
-static MenuConsole menu_console;
-static bool menu_console_dirty = true;
-static bool menu_status_dirty = true;
-static int8_t menu_scroll_direction = 0;   // last move: +1 down, -1 up, 0 none yet on this page
-static unsigned menu_history_scroll = 0;
-static bool menu_show_log = false;
-static bool menu_show_file_log = false;
-static char menu_log_record_path[40] = {};
-static char menu_log_view_path[40] = {};
-static unsigned menu_saved_log_scroll = 0;
-static unsigned menu_saved_log_total_rows = 0;
-static char menu_log_files[7][32] = {};
-static unsigned menu_log_file_count = 0;
-static bool menu_status_snapshot_valid = false;
-static char menu_last_sta[20] = {};
-static char menu_last_ap[20] = {};
-static unsigned menu_last_free_kb = 0xFFFFFFFFU;
-static unsigned menu_last_ws_clients = 0xFFFFFFFFU;
-static int menu_live_console_top = 60;
-static unsigned menu_live_console_rows = 6;
+struct MenuState {
+  MenuConsole console;
+  bool console_dirty = true;
+  bool status_dirty = true;
+  int8_t scroll_direction = 0;                 // last move: +1 down, -1 up, 0 none yet on this page
+  unsigned history_scroll = 0;
+  bool show_log = false;
+  bool show_file_log = false;
+  char log_record_path[40] = {};
+  char log_view_path[40] = {};
+  unsigned saved_log_scroll = 0;
+  unsigned saved_log_total_rows = 0;
+  char log_files[7][32] = {};
+  unsigned log_file_count = 0;
+  bool status_snapshot_valid = false;
+  char last_sta[20] = {};
+  char last_ap[20] = {};
+  unsigned last_free_kb = 0xFFFFFFFFU;
+  unsigned last_ws_clients = 0xFFFFFFFFU;
+  int live_console_top = 60;
+  unsigned live_console_rows = 6;
+  bool show_mem_diag = false;
+  bool mem_diag_dirty = false;                 // TFT: repaint the values only (no header, no flicker)
+  uint8_t mem_view_page = 0, mem_view_top = 0, mem_view_menu_cursor = 0;   // device_mem_view.h: page, first row, Select menu cursor
+  bool mem_view_menu = false;
+  int tft_status_page = 0;
+  uint32_t tft_status_page_ms = 0;
+};
+static MenuState g_menu;
 
 // The menu is on the OLED whenever one was found (OLED only or dual), or in the TFT preview build.
 static inline bool menuOnOled() { return displayHasOled() || MINESPCLONE_OLED_MENU_PREVIEW; }
@@ -42,11 +51,7 @@ static inline bool menuOnOled() { return displayHasOled() || MINESPCLONE_OLED_ME
 // Memory diag (Others). Free heap, largest free block and the lowest free heap seen, as bars against the most
 // free heap seen (peak), refreshed 4 times a second. memDiagTrack runs every loop (menu and gameplay), so the lowest
 // value also catches dips while playing. Left/Right reset peak and lowest to the current value.
-static bool menu_show_mem_diag = false;
-static bool mem_diag_dirty = false;                    // TFT: repaint the values only (no header, no flicker)
 // Memory view pages (device_mem_view.h): page, first visible row, the Select menu and its cursor.
-static uint8_t mem_view_page = 0, mem_view_top = 0, mem_view_menu_cursor = 0;
-static bool mem_view_menu = false;
 static bool memDiagTick(uint32_t now);                 // device_mem_view.h (included later)
 static void menuOpenMemDiag();                         // same
 
@@ -55,13 +60,11 @@ static bool tftNameLinkOk() {
   return g_net.dns_running || (g_net.mdns_running && ws_ctrl.sta_connected);
 }
 static const uint32_t TFT_STATUS_PAGE_MS = 4000U;
-static int tft_status_page = 0;
-static uint32_t tft_status_page_ms = 0;
 static bool tftStatusPageTick(uint32_t now) {
-  if (tft_status_page_ms == 0) tft_status_page_ms = now;
-  if ((uint32_t)(now - tft_status_page_ms) < TFT_STATUS_PAGE_MS) return false;
-  tft_status_page_ms += TFT_STATUS_PAGE_MS;
-  tft_status_page ^= 1;
+  if (g_menu.tft_status_page_ms == 0) g_menu.tft_status_page_ms = now;
+  if ((uint32_t)(now - g_menu.tft_status_page_ms) < TFT_STATUS_PAGE_MS) return false;
+  g_menu.tft_status_page_ms += TFT_STATUS_PAGE_MS;
+  g_menu.tft_status_page ^= 1;
   return true;
 }
 
@@ -73,27 +76,27 @@ static bool menuStatusSync() {
     static uint32_t conv_ms = 0;
     if (logConvVisible() && (uint32_t)(millis() - conv_ms) >= 200U) { conv_ms = millis(); menu_dirty = true; }
   }
-  if (menu_show_mem_diag && memDiagTick(millis())) {   // Live values
-    if (menuOnOled()) menu_dirty = true; else mem_diag_dirty = true;
+  if (g_menu.show_mem_diag && memDiagTick(millis())) {   // Live values
+    if (menuOnOled()) menu_dirty = true; else g_menu.mem_diag_dirty = true;
   }
   static bool last_link_ok = false;
   const bool link_ok = tftNameLinkOk();
-  if (link_ok != last_link_ok) { last_link_ok = link_ok; menu_status_dirty = true; }   // Repaint the URL line
-  if (tftStatusPageTick(millis())) menu_status_dirty = true;   // Footer page flips every 4 s
+  if (link_ok != last_link_ok) { last_link_ok = link_ok; g_menu.status_dirty = true; }   // Repaint the URL line
+  if (tftStatusPageTick(millis())) g_menu.status_dirty = true;   // Footer page flips every 4 s
   const unsigned free_kb = ESP.getFreeHeap() / 1024U;
   const unsigned clients = (unsigned)ws_ctrl.client_count;
-  const bool changed = !menu_status_snapshot_valid ||
-      strcmp(menu_last_sta, ws_ctrl.sta_ip_str) != 0 ||
-      strcmp(menu_last_ap, ws_ctrl.ap_ip_str) != 0 ||
-      menu_last_free_kb != free_kb || menu_last_ws_clients != clients;
+  const bool changed = !g_menu.status_snapshot_valid ||
+      strcmp(g_menu.last_sta, ws_ctrl.sta_ip_str) != 0 ||
+      strcmp(g_menu.last_ap, ws_ctrl.ap_ip_str) != 0 ||
+      g_menu.last_free_kb != free_kb || g_menu.last_ws_clients != clients;
   if (!changed) return false;
-  platformSnprintf(menu_last_sta, sizeof(menu_last_sta), "%s", ws_ctrl.sta_ip_str);
-  platformSnprintf(menu_last_ap, sizeof(menu_last_ap), "%s", ws_ctrl.ap_ip_str);
-  menu_last_free_kb = free_kb;
-  menu_last_ws_clients = clients;
-  menu_status_snapshot_valid = true;
-  menu_status_dirty = true;
-  if (menu_show_log) menu_dirty = true;
+  platformSnprintf(g_menu.last_sta, sizeof(g_menu.last_sta), "%s", ws_ctrl.sta_ip_str);
+  platformSnprintf(g_menu.last_ap, sizeof(g_menu.last_ap), "%s", ws_ctrl.ap_ip_str);
+  g_menu.last_free_kb = free_kb;
+  g_menu.last_ws_clients = clients;
+  g_menu.status_snapshot_valid = true;
+  g_menu.status_dirty = true;
+  if (g_menu.show_log) menu_dirty = true;
   if (menuOnOled()) menu_dirty = true;
   return true;
 }
@@ -191,8 +194,8 @@ static MenuItemId menuTftItemIdForIndex(int index) {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return menuPageItemAt(def, index); }
   switch (app_state) {
     case STATE_MENU_LOG_FILES:
-      if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
-      return index < (int)menu_log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
+      if (!g_menu.log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
+      return index < (int)g_menu.log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
     case STATE_MENU_OLED2_SETTINGS: {                 // The shown tuning rows, then Apply and Back
       const int n = oled2::menuRowCount();            // A plane's page ends with its own Back row instead
       if (index < n) return MENU_ITEM_OLED2_SET_ROW;
@@ -374,7 +377,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
     window[i - base].tftDescription = menuTftDescriptionForId(id);
     window[i - base].tftDescriptionInProgmem = window[i - base].tftDescription != nullptr;
     // The empty log-list state has its own concise runtime context.
-    if (app_state == STATE_MENU_LOG_FILES && !menu_log_file_count && i == 0)
+    if (app_state == STATE_MENU_LOG_FILES && !g_menu.log_file_count && i == 0)
       window[i - base].tftDescription = menu_desc_log_empty;
   }
 }
@@ -382,7 +385,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
 
 static int menuItemCountForState() {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return def.count; }
-  if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
+  if (app_state == STATE_MENU_LOG_FILES) return g_menu.log_file_count ? (int)g_menu.log_file_count + 1 : 2;
   if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);
   return 0;
 }

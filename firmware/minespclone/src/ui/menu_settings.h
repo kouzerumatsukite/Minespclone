@@ -247,18 +247,18 @@ MENU_ACT(maRnPacket) {
   lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 // Display
-MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
+MENU_VAL(mvDpOutput) { outputModeName(g_output.output_mode, b, (unsigned)n); return b; }
 MENU_ACT(maDpOutput) {
-  output_mode = (uint8_t)((output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
+  g_output.output_mode = (uint8_t)((g_output.output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
   applyOutputMode(); lcd_interlace_phase = 0; saveConfig(); menuRedraw();
   oled_game_clear_pending = true;
 }
 MENU_VAL(mvDpInterlace) { return cfg.interlaced_lcd ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maDpInterlace) { (void)in; cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menuRedraw(); }
-MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)oled_brightness); }
-MENU_ACT(maDpBright) { int v = (int)oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
-MENU_VAL(mvDpInvert) { return oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
-MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)g_output.oled_brightness); }
+MENU_ACT(maDpBright) { int v = (int)g_output.oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; g_output.oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpInvert) { return g_output.oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
+MENU_ACT(maDpInvert) { (void)in; g_output.oled_invert = !g_output.oled_invert; saveConfig(); menuRedraw(); }
 // Wi-Fi
 MENU_VAL(mvWfMode) { return cfg.wifi_mode == 0 ? MENU_STR("AP+STA") : (cfg.wifi_mode == 1 ? MENU_STR("AP Only") : MENU_STR("STA Only")); }
 // The mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray
@@ -294,8 +294,8 @@ MENU_ACT(maWfReconnect) { if (in.select) { applyWifiConfig(); menuRedraw(); } }
 // Logs
 MENU_ACT(maLgShow) {
   if (!in.select) return;
-  menu_show_log = true;
-  menu_history_scroll = 0;
+  g_menu.show_log = true;
+  g_menu.history_scroll = 0;
   menuRedraw();
 }
 // Log to Flash: OFF, Instant, 1s .. 60s (flush interval while recording). Position 0 = OFF, k = LOG_FLUSH_SECONDS[k-1].
@@ -363,12 +363,12 @@ MENU_ACT(maLgWs) {
 // Log conversion. "Compress selected" opens Saved logs in pick mode: Select on a file converts it.
 static bool log_pick_mode = false;
 static void menuLogConvert(uint8_t op) {
-  menu_show_mem_diag = false; mem_view_menu = false;      // the progress screen replaces Memory view
+  g_menu.show_mem_diag = false; g_menu.mem_view_menu = false;      // the progress screen replaces Memory view
   logconv::start((logconv::Op)op);
   menuRedraw();
 }
 static void menuLogPickStart() {
-  menu_show_mem_diag = false; mem_view_menu = false;
+  g_menu.show_mem_diag = false; g_menu.mem_view_menu = false;
   log_pick_mode = true;
   menuEnterPage(MENU_PAGE_LOG_FILES);
 }
@@ -714,19 +714,19 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   if (menu_cursor < 0) menu_cursor = 0;
   menu_window_base = menuWindowBaseFor(count);
   if (app_state == STATE_MENU_LOG_FILES) {
-    if (!menu_log_file_count) {
+    if (!g_menu.log_file_count) {
       platformFlashCopy(menu_label_pool[0], sizeof(menu_label_pool[0]), platformFlashP("No Saved Logs"));
       menuSetItem(items[0], menu_label_pool[0], nullptr);
       menuSetItem(items[1], menuLabelForRow(1), nullptr);
     } else {
-      for (unsigned i = 0; i < menu_log_file_count; ++i) {
-        const char* digits = menu_log_files[i] + 8;
-        const size_t nl = strlen(menu_log_files[i]);   // The extension shows which logs are compressed
-        platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? menu_log_files[i] + nl - 3 : "");
+      for (unsigned i = 0; i < g_menu.log_file_count; ++i) {
+        const char* digits = g_menu.log_files[i] + 8;
+        const size_t nl = strlen(g_menu.log_files[i]);   // The extension shows which logs are compressed
+        platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? g_menu.log_files[i] + nl - 3 : "");
         platformFlashCopy(menu_label_pool[i & 7], sizeof(menu_label_pool[0]), platformFlashP("Session"));
         menuSetItem(items[i], menu_label_pool[i & 7], values[i]);
       }
-      menuSetItem(items[menu_log_file_count], menuLabelForRow((int)menu_log_file_count), nullptr);
+      menuSetItem(items[g_menu.log_file_count], menuLabelForRow((int)g_menu.log_file_count), nullptr);
     }
     return;
   }

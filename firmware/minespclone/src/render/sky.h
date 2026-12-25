@@ -11,7 +11,7 @@ static inline uint16_t skyColor(int32_t slope) {
 }
 // Sky colour for a ray that leaves the world; non-texture output modes use black.
 static inline uint16_t renderSky(int32_t slope) {
-  return render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
+  return g_output.render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
 }
 
 // Sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
@@ -90,7 +90,7 @@ static inline void cloudDriftStep(float dt) {
   cloud_drift_x = (cloud_drift_x + (int32_t)(dt * (float)CLOUD_DRIFT_Q20_PER_S)) & CLOUD_PERIOD_MASK;
 }
 
-static inline bool cloudsActive() { return sky_cloud_mode != CLOUD_OFF && render_style == RS_TEXTURE; }
+static inline bool cloudsActive() { return sky_cloud_mode != CLOUD_OFF && g_output.render_style == RS_TEXTURE; }
 static inline void cloudFrameSetup() {
   cloud_origin_x = (((stream_offset_x & 127) << FP_SHIFT) - cloud_drift_x) & CLOUD_PERIOD_MASK;
   cloud_origin_z = (stream_offset_z & 127) << FP_SHIFT;

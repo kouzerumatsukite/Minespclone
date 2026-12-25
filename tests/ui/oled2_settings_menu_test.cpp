@@ -30,8 +30,8 @@ static bool fileExists(const char* p) { File f = LittleFS.open(p, "r"); const bo
 int main() {
   g_fs_root = "/tmp/mock_fs_oled2_settings"; system("rm -rf /tmp/mock_fs_oled2_settings && mkdir -p /tmp/mock_fs_oled2_settings");
   setDefaultConfig(); fs_ready = true;
-  display_mode = DISPLAY_OLED; display_wiring = WIRING_I2C_DEFAULT; output_on_oled = true;
-  display_oled_sda = MINESPCLONE_OLED_I2C_SDA; display_oled_scl = MINESPCLONE_OLED_I2C_SCL;
+  g_display.mode = DISPLAY_OLED; g_display.wiring = WIRING_I2C_DEFAULT; g_display.output_on_oled = true;
+  g_display.oled_sda = MINESPCLONE_OLED_I2C_SDA; g_display.oled_scl = MINESPCLONE_OLED_I2C_SCL;
   CHECK(oledMenuAttachPanel());
   app_state = STATE_MENU_EXPERIMENTAL;
   selectRow(MENU_ITEM_EXP_OLED_SPECIAL);
@@ -77,9 +77,9 @@ int main() {
     CHECK(menu_window_base == 9);
   }
   {  // TFT rendering of a long page (dual / TFT builds draw the same page model)
-    const uint8_t dm = display_mode; display_mode = DISPLAY_TFT;
+    const uint8_t dm = g_display.mode; g_display.mode = DISPLAY_TFT;
     for (int c = 0; c < n0 + 2; ++c) { menu_cursor = (int8_t)c; menu_dirty = true; renderMenuScreenTft(); }
-    display_mode = dm;
+    g_display.mode = dm;
   }
   // Up from the first row wraps to Back, down from Back to the first row.
   menu_cursor = 0; handleMenuAction(-1, 0, false); CHECK(menu_cursor == n0 + 1);

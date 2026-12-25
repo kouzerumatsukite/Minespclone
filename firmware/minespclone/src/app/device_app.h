@@ -46,7 +46,7 @@ static void appSetup() {
 #if MINESPCLONE_SSD1306_MENU
   displayDetect();                                   // OLED on the SPI header, OLED beside a TFT, or TFT only
 #endif
-  output_on_oled = displayOledOnly();
+  g_display.output_on_oled = displayOledOnly();
   outputModeSelectForDisplay();                      // the saved output mode of this display kind
 #if MINESPCLONE_SSD1306_MENU
   if (displayHasOled()) {
@@ -332,7 +332,7 @@ static void appLoop() {
 #endif
     MinespcloneDiag::trackAppState((uint8_t)app_state);
 
-    const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
+    const bool menuRenderPending = menu_dirty || g_menu.status_dirty || g_menu.console_dirty;
     if (menuRenderPending) {
       // Logged only for real redraws. A console/status-only render stays quiet, so a trace line cannot
       // cause the render that logs the next trace line.

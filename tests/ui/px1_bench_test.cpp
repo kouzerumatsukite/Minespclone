@@ -36,7 +36,7 @@ int main() {
   CHECK(menuLogStartSession());
   std::string logged;
   for (int i = 0; i < 400; ++i) { char l[80]; snprintf(l, sizeof l, "[chunk] generated %d,%d,%d region %d in %d us\n", i % 9, i % 4, i % 7, i % 3, i * 37 % 9000); menuLogAppend(l); logged += l; }
-  const std::string firstSession = menu_log_record_path;
+  const std::string firstSession = g_menu.log_record_path;
 
   // 1. The row is first on the Experimental page, idle value "Run".
   app_state = STATE_MENU_EXPERIMENTAL; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_PX1_BENCH);
@@ -63,7 +63,7 @@ int main() {
   CHECK(count(res, " ok\n") == 20 && res.find("MISMATCH") == std::string::npos);
   CHECK(res.find("2048 scan   : ") != std::string::npos && res.find(" 256 256 B  : ") != std::string::npos);
   CHECK(!has(px1bench::path(px1bench::P_SRC)) && !has(px1bench::path(px1bench::P_OUT)) && !has(px1bench::path(px1bench::P_RAW)));
-  CHECK(g_log.record_enabled && log_px1 && firstSession != menu_log_record_path);
+  CHECK(g_log.record_enabled && log_px1 && firstSession != g_menu.log_record_path);
   // The results also went into the new session through platformLog.
   CHECK(menuLogStartSession());
   { LogReader r; std::string prev = "/logs/session_000002.px1"; CHECK(r.open(prev.c_str())); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;

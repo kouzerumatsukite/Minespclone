@@ -499,7 +499,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               }
               if(block) {
                 const int axis=lanes.axis[i];
-                const bool glass_cutout=(block==BLOCK_GLASS && render_style==RS_TEXTURE);
+                const bool glass_cutout=(block==BLOCK_GLASS && g_output.render_style==RS_TEXTURE);
                 bool skipGlass=false;
                 if(glass_cutout) {
                   const int dir_sign=axis==1?sy:((axis==0)==xm?sm:lanes.sn[i]);
@@ -859,7 +859,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               }
               if(block) {
                 const int axis=a.axis;
-                const bool glass_cutout=(block==BLOCK_GLASS && render_style==RS_TEXTURE);
+                const bool glass_cutout=(block==BLOCK_GLASS && g_output.render_style==RS_TEXTURE);
                 bool skipGlass=false;
                 if(glass_cutout) {
                   const int dir_sign=axis==1?sy:((axis==0)==xm?sm:a.sn);

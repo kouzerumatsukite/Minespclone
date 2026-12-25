@@ -78,7 +78,7 @@ static bool deviceBenchWidthAllowed(unsigned mode, unsigned width) {
 }
 // The two outline display styles still use the classic tracer internally.
 static void deviceRenderViewport() {
-  if (render_style < RS_VBOUND) { engineRenderViewport(); return; }
+  if (g_output.render_style < RS_VBOUND) { engineRenderViewport(); return; }
   const uint8_t selected = renderer_mode;
   const bool selected_sweep = vertical_sweep;
   renderer_mode = 0;
@@ -223,17 +223,17 @@ static void loadConfig() {
     const uint8_t sb = EEPROM.read(sizeof(DeviceConfigV1)+15);
     if ((sb & 0xF0) == 0xA0 && (sb & 0x0F) < STREAM_BUDGET_COUNT) stream_budget_index = sb & 0x0F;
   }
-  output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
-  output_mode_saved_oled = 0xFF; output_mode_saved_tft = 0xFF;
+  g_output.output_mode = OUTPUT_MODE_DEFAULT; g_output.oled_brightness = 0; g_output.oled_invert = false;
+  g_output.output_mode_saved_oled = 0xFF; g_output.output_mode_saved_tft = 0xFF;
   const uint8_t dmark = EEPROM.read(sizeof(DeviceConfigV1)+14);
   if (dmark == 0x5D || dmark == 0x5E) {                 // display settings saved (bytes +11..+13)
     const uint8_t om = EEPROM.read(sizeof(DeviceConfigV1)+11), br = EEPROM.read(sizeof(DeviceConfigV1)+12);
     // byte +11 holds the OLED mode (it was once the only one); 0x5D = the list with 8x8 Bayer
-    output_mode_saved_oled = dmark == 0x5D ? outputModeFromV1(om) : om;
-    if (br <= 8) oled_brightness = (int8_t)br - 4;
-    oled_invert = EEPROM.read(sizeof(DeviceConfigV1)+13) == 1;
+    g_output.output_mode_saved_oled = dmark == 0x5D ? outputModeFromV1(om) : om;
+    if (br <= 8) g_output.oled_brightness = (int8_t)br - 4;
+    g_output.oled_invert = EEPROM.read(sizeof(DeviceConfigV1)+13) == 1;
   }
-  if (EEPROM.read(sizeof(DeviceConfigV1)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(DeviceConfigV1)+16);
+  if (EEPROM.read(sizeof(DeviceConfigV1)+17) == 0x5F) g_output.output_mode_saved_tft = EEPROM.read(sizeof(DeviceConfigV1)+16);
   {  // Portal + DNS switch, high nibble 0xC0 marks it as written; default on
     const uint8_t pb = EEPROM.read(sizeof(DeviceConfigV1)+18);
     g_net.portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
@@ -323,9 +323,9 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+9,stream_retry_per_tick);
   EEPROM.write(sizeof(DeviceConfigV1)+10,0x5B);
   // One output mode per display kind, so swapping the panel keeps each one's choice.
-  if (output_on_oled) output_mode_saved_oled = output_mode; else output_mode_saved_tft = output_mode;
-  EEPROM.write(sizeof(DeviceConfigV1)+11,output_mode_saved_oled == 0xFF ? (uint8_t)1 : output_mode_saved_oled);   // 4x4 Bayer
-  EEPROM.write(sizeof(DeviceConfigV1)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
+  if (g_display.output_on_oled) g_output.output_mode_saved_oled = g_output.output_mode; else g_output.output_mode_saved_tft = g_output.output_mode;
+  EEPROM.write(sizeof(DeviceConfigV1)+11,g_output.output_mode_saved_oled == 0xFF ? (uint8_t)1 : g_output.output_mode_saved_oled);   // 4x4 Bayer
+  EEPROM.write(sizeof(DeviceConfigV1)+16,g_output.output_mode_saved_tft == 0xFF ? (uint8_t)0 : g_output.output_mode_saved_tft);
   EEPROM.write(sizeof(DeviceConfigV1)+17,0x5F);
   EEPROM.write(sizeof(DeviceConfigV1)+18,(uint8_t)(0xC0 | (g_net.portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
@@ -337,8 +337,8 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_BYTE25)));
   EEPROM.write(sizeof(DeviceConfigV1)+35,(uint8_t)(0x70 | ((res_features & RES_F_SWAP) ? 1 : 0) |   // Swap Guard
                  ((res_features & RES_F_NEAR) ? 0 : 2) | ((res_features & RES_F_BURIED) ? 0 : 4)));   // Off bits
-  EEPROM.write(sizeof(DeviceConfigV1)+12,(uint8_t)(oled_brightness + 4));
-  EEPROM.write(sizeof(DeviceConfigV1)+13,oled_invert ? 1 : 0);
+  EEPROM.write(sizeof(DeviceConfigV1)+12,(uint8_t)(g_output.oled_brightness + 4));
+  EEPROM.write(sizeof(DeviceConfigV1)+13,g_output.oled_invert ? 1 : 0);
   EEPROM.write(sizeof(DeviceConfigV1)+14,0x5E);           // OLED mode list without 8x8 Bayer
   EEPROM.write(sizeof(DeviceConfigV1)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
   EEPROM.put(0, encodeDeviceConfig(cfg));

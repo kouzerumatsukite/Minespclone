@@ -65,25 +65,25 @@ static unsigned menuLogScrollClamp(unsigned scroll, int step, unsigned maxOffset
   return (unsigned)v;
 }
 
-// Open the saved session at `index` of menu_log_files[] in the full-screen viewer (TFT and OLED).
+// Open the saved session at `index` of g_menu.log_files[] in the full-screen viewer (TFT and OLED).
 static void menuLogOpenSaved(unsigned index) {
-  platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[index]);
-  menu_saved_log_scroll = 0;
-  LogReader selectedLog; selectedLog.open(menu_log_view_path);
-  menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
+  platformSnprintf(g_menu.log_view_path, sizeof(g_menu.log_view_path), "/logs/%s", g_menu.log_files[index]);
+  g_menu.saved_log_scroll = 0;
+  LogReader selectedLog; selectedLog.open(g_menu.log_view_path);
+  g_menu.saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
   if (selectedLog) selectedLog.close();
-  menu_show_file_log = true;
+  g_menu.show_file_log = true;
   menu_dirty = true; menu_sync_req = true;
 }
 
 // Fetch `rows` visual rows of the open saved log, `scroll` rows back from the end, as trimmed text.
 // Rows containing error/fail/crash set `alert`. Returns false when the file cannot be opened.
 static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* alert, unsigned& scroll, unsigned& maxOffset) {
-  LogReader file; file.open(menu_log_view_path);
+  LogReader file; file.open(g_menu.log_view_path);
   for (unsigned r = 0; r < rows; ++r) { lines[r][0] = '\0'; alert[r] = false; }
   maxOffset = 0;
   if (!file) return false;
-  const unsigned total = menu_saved_log_total_rows ? menu_saved_log_total_rows : menuLogCountVisualRows(file);
+  const unsigned total = g_menu.saved_log_total_rows ? g_menu.saved_log_total_rows : menuLogCountVisualRows(file);
   maxOffset = total > rows ? total - rows : 0U;
   if (scroll > maxOffset) scroll = maxOffset;
   const unsigned first = total > rows + scroll ? total - rows - scroll : 0U;
@@ -233,7 +233,7 @@ static const char menu_about_text[] PROGMEM =
   "(Select returns)\n";
 static const char* menuVirtualText(const char* path) { return strcmp(path, MENU_ABOUT_PATH) == 0 ? menu_about_text : nullptr; }
 static const bool menu_virtual_text_hooked = (log_virtual_text = menuVirtualText, true);
-static inline bool menuViewingAbout() { return menu_show_file_log && strcmp(menu_log_view_path, MENU_ABOUT_PATH) == 0; }
+static inline bool menuViewingAbout() { return g_menu.show_file_log && strcmp(g_menu.log_view_path, MENU_ABOUT_PATH) == 0; }
 // Two more About marker rows besides the "@S<id><k>" sprites. "@L<k>" (k = 0..3) is one slice of the splash
 // grass block (TFT) / splash cube (OLED, drawn 2x), four rows tall; "@T<text>" draws <text> centred in the bigger
 // Nx8 font (both displays). Returns -1 / nullptr for any other row.
@@ -247,13 +247,13 @@ static inline const char* menuAboutTitle(const char* line) {
   return line && line[0] == '@' && line[1] == 'T' && line[2] ? line + 2 : nullptr;
 }
 static void menuOpenAbout() {
-  platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "%s", MENU_ABOUT_PATH);
-  LogReader r; r.open(menu_log_view_path);
-  menu_saved_log_total_rows = r ? menuLogCountVisualRows(r) : 0U;
+  platformSnprintf(g_menu.log_view_path, sizeof(g_menu.log_view_path), "%s", MENU_ABOUT_PATH);
+  LogReader r; r.open(g_menu.log_view_path);
+  g_menu.saved_log_total_rows = r ? menuLogCountVisualRows(r) : 0U;
   r.close();
   const unsigned rows = menuLogViewRows();
-  menu_saved_log_scroll = menu_saved_log_total_rows > rows ? menu_saved_log_total_rows - rows : 0U;   // the top
-  menu_show_file_log = true;
+  g_menu.saved_log_scroll = g_menu.saved_log_total_rows > rows ? g_menu.saved_log_total_rows - rows : 0U;   // the top
+  g_menu.show_file_log = true;
   menu_dirty = true; menu_sync_req = true;
 }
 

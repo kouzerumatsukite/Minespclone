@@ -16,7 +16,7 @@ static int fails = 0;
 static int oledTop(int count, int cursor) {
   static uint8_t fb[OLED_MENU_FB_SIZE]; OledMenuCanvas c(fb);
   OledMenuItem items[8]; for (int i = 0; i < 8; ++i) items[i] = {"ROW", nullptr};
-  return renderOledMenu(c, "T", "", items, count, cursor, "", "", "", "", menu_scroll_direction, true, true);
+  return renderOledMenu(c, "T", "", items, count, cursor, "", "", "", "", g_menu.scroll_direction, true, true);
 }
 
 int main() {
@@ -30,14 +30,14 @@ int main() {
       MenuDescriptor d = {};
       if (!menuDescriptorForId(menuTftItemIdForIndex(i), d) || d.action != MENU_ACTION_ENTER_MENU) continue;
       // Arrive on row i by moving up (the case that used to leave the highlight on the top row).
-      app_state = (AppState)st; menu_cursor = (int8_t)(i + 1); menu_scroll_direction = 0;
+      app_state = (AppState)st; menu_cursor = (int8_t)(i + 1); g_menu.scroll_direction = 0;
       handleMenuAction(-1, 0, false);
-      CHECK(menu_cursor == i && menu_scroll_direction == -1);
+      CHECK(menu_cursor == i && g_menu.scroll_direction == -1);
       CHECK(oledTop(count, i) == (count <= 3 ? 0 : (i > count - 3 ? count - 3 : i)));   // moving up: top row (unchanged), list end clamps
       handleMenuAction(0, 0, true);                         // enter the submenu
-      CHECK(app_state != st && menu_scroll_direction == 0);
+      CHECK(app_state != st && g_menu.scroll_direction == 0);
       menuLeavePage(parent);                                // and back
-      CHECK(app_state == st && menu_cursor == i && menu_scroll_direction == 0);
+      CHECK(app_state == st && menu_cursor == i && g_menu.scroll_direction == 0);
       const int top = oledTop(count, i);
       CHECK(top == (count <= 3 ? 0 : (i - 1 > count - 3 ? count - 3 : i - 1)));   // centred unless the list ends
       ++checked;
