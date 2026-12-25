@@ -33,38 +33,43 @@ static AsyncWebServer http_server(80);
 // HTTP requests for any other host name get the landing page (links to /, /files, /admin) from the existing router,
 // so no route is added (the route table is nearly full).
 static const char* NET_HOSTNAME = MINESPCLONE_HOSTNAME;
-static bool net_portal_enabled = true;
-static DNSServer net_dns;
-static bool net_dns_running = false, net_mdns_running = false;
+// Portal, DNS and console-capture state of the web server (written from loop() and the menus; the AsyncTCP
+// callbacks only read them).
+struct NetState {
+  bool portal_enabled = true;
+  DNSServer dns;
+  bool dns_running = false, mdns_running = false;
+  bool ws_console_capture = false;
+};
+static NetState g_net;
 static void netPortalApply() {
   const bool apUp = ((int)WiFi.getMode() & (int)WIFI_AP) != 0;
-  if (net_portal_enabled && apUp && !net_dns_running) {
-    net_dns.setErrorReplyCode(DNSReplyCode::NoError);
-    net_dns_running = net_dns.start(53, "*", WiFi.softAPIP());
-  } else if ((!net_portal_enabled || !apUp) && net_dns_running) {
-    net_dns.stop();
-    net_dns_running = false;
+  if (g_net.portal_enabled && apUp && !g_net.dns_running) {
+    g_net.dns.setErrorReplyCode(DNSReplyCode::NoError);
+    g_net.dns_running = g_net.dns.start(53, "*", WiFi.softAPIP());
+  } else if ((!g_net.portal_enabled || !apUp) && g_net.dns_running) {
+    g_net.dns.stop();
+    g_net.dns_running = false;
   }
-  if (net_portal_enabled && !net_mdns_running) {
-    net_mdns_running = MDNS.begin(NET_HOSTNAME);
-    if (net_mdns_running) MDNS.addService("http", "tcp", 80);
-  } else if (!net_portal_enabled && net_mdns_running) {
+  if (g_net.portal_enabled && !g_net.mdns_running) {
+    g_net.mdns_running = MDNS.begin(NET_HOSTNAME);
+    if (g_net.mdns_running) MDNS.addService("http", "tcp", 80);
+  } else if (!g_net.portal_enabled && g_net.mdns_running) {
     MDNS.end();
-    net_mdns_running = false;
+    g_net.mdns_running = false;
   }
-  platformLog("[WIFI] Portal + DNS %s | AP DNS %s | mDNS %s.local %s\n", net_portal_enabled ? "on" : "off",
-              net_dns_running ? "running" : "off", NET_HOSTNAME, net_mdns_running ? "running" : "off");
+  platformLog("[WIFI] Portal + DNS %s | AP DNS %s | mDNS %s.local %s\n", g_net.portal_enabled ? "on" : "off",
+              g_net.dns_running ? "running" : "off", NET_HOSTNAME, g_net.mdns_running ? "running" : "off");
   platformHeapTrace("portal: after apply");
 }
 static void netPortalService() {
-  if (net_dns_running) net_dns.processNextRequest();
+  if (g_net.dns_running) g_net.dns.processNextRequest();
 #if !defined(ESP32)
-  if (net_mdns_running) MDNS.update();
+  if (g_net.mdns_running) MDNS.update();
 #endif
 }
 
 static AsyncWebSocket ws_server("/ws");
-static bool ws_console_capture = false;
 struct WsControlState {
   volatile uint16_t key_mask;
   volatile uint8_t  client_count;
@@ -90,7 +95,7 @@ static WsControlState ws_ctrl = {
 // True for a request addressed to a name that is not this device (an OS connectivity check, any site typed while
 // joined to the AP). Only while the portal DNS is answering.
 static bool netPortalForeignHost(AsyncWebServerRequest* r) {
-  if (!net_dns_running) return false;
+  if (!g_net.dns_running) return false;
   char host[48];
   const String h = r->host();
   platformSnprintf(host, sizeof(host), "%s", h.c_str());
@@ -650,16 +655,20 @@ static portMUX_TYPE adminMux=portMUX_INITIALIZER_UNLOCKED;
 #define ADMIN_UNLOCK() do{}while(0)
 #endif
 struct AdminCommand {uint8_t action,slot,mode,cache,pool,wifi,preset;uint32_t seed;char ssid[32],pass[32];};
-static AdminCommand adminPending={};
-static bool adminBusy=false;
-static char adminStatus[256]="Booting";
-static const char* adminResult="Ready";
-static bool queueAdmin(const AdminCommand& c){ADMIN_LOCK();bool ok=!adminBusy&&!adminPending.action;if(ok)adminPending=c;ADMIN_UNLOCK();return ok;}
+// Mailbox between the HTTP callbacks (queueAdmin) and loop() (serviceAdmin); ADMIN_LOCK guards pending, busy, status.
+struct AdminState {
+  AdminCommand pending = {};
+  bool busy = false;
+  char status[256] = "Booting";
+  const char* result = "Ready";
+};
+static AdminState g_admin;
+static bool queueAdmin(const AdminCommand& c){ADMIN_LOCK();bool ok=!g_admin.busy&&!g_admin.pending.action;if(ok)g_admin.pending=c;ADMIN_UNLOCK();return ok;}
 static void serviceAdmin(){
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_MAILBOX_TAKE);
  MinespcloneDiag::recordAdminHeapSnapshot(
      MinespcloneDiag::STAGE_ADMIN_MAILBOX_TAKE, true);
- AdminCommand c={};ADMIN_LOCK();if(adminPending.action){c=adminPending;adminPending={};adminBusy=true;}ADMIN_UNLOCK();
+ AdminCommand c={};ADMIN_LOCK();if(g_admin.pending.action){c=g_admin.pending;g_admin.pending={};g_admin.busy=true;}ADMIN_UNLOCK();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_MAILBOX_READY);
  if(c.action){
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_COMMAND_BEGIN);
@@ -688,16 +697,16 @@ static void serviceAdmin(){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_TOGGLE_WORLD);
    ok=app_state==STATE_PLAYING?stopWorldFromMenu():startWorldFromMenu();
   }
-  adminResult=ok?"Completed":"Failed or unavailable in current state";menu_dirty=true;menu_sync_req=true;
-  ADMIN_LOCK();adminBusy=false;ADMIN_UNLOCK();
+  g_admin.result=ok?"Completed":"Failed or unavailable in current state";menu_dirty=true;menu_sync_req=true;
+  ADMIN_LOCK();g_admin.busy=false;ADMIN_UNLOCK();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_COMMAND_DONE);
  }
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_THROTTLE);
  static uint32_t lastStatus=0;if(!c.action&&millis()-lastStatus<250)return;lastStatus=millis();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_FORMAT);
- char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,viewRequestedPool(),regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
+ char buf[sizeof(g_admin.status)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",g_admin.result,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,viewRequestedPool(),regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_PUBLISH);
- ADMIN_LOCK();memcpy(adminStatus,buf,strlen(buf)+1);ADMIN_UNLOCK();
+ ADMIN_LOCK();memcpy(g_admin.status,buf,strlen(buf)+1);ADMIN_UNLOCK();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_DONE);
 }
 static const char ADMIN_HTML[] PROGMEM=R"ADMIN(<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone V59i Administration</title><style>body{background:#101827;color:#e2e8f0;font:16px system-ui;max-width:680px;margin:auto;padding:16px}section{border:1px solid #475569;border-radius:8px;padding:12px;margin:12px 0}label{display:block;margin:10px 0}input,select,button{font:inherit;padding:7px;margin:4px;max-width:95%}pre{white-space:pre-wrap}a{color:#93c5fd}</style><h1>Minespclone V59i</h1><a href="/">Remote controls</a> · <a href="/bench">Benchmark</a> · <a href="/files">Files</a><pre id="status">Loading...</pre><p id="result" role="status"></p><section><h2>World</h2><label>Slot <select id="slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label><label>Mode <select id="mode"><option value="0">LCD local</option><option value="1">Server (stats only for now)</option><option value="2">Server + LCD (sync pending)</option></select></label><label>Terrain for new slots <select id="preset"><option value="0">Plains</option><option value="1">Hills</option><option value="2">Mountains</option><option value="3">Superflat</option><option value="4">Riverlands</option><option value="5">Desert</option><option value="6">Snowlands</option><option value="7">Ocean</option><option value="8">Mixed</option></select></label><label>New world seed <input id="seed" type="number" min="0" max="4294967295" value="0"></label><button onclick="el('seed').value=Math.floor(Math.random()*4294967296)">Random seed</button><button onclick="cmd('start',['slot','mode','preset','seed'])">Start / continue</button><button onclick="cmd('save',[])">Save</button><button onclick="cmd('stop',[])">Save &amp; stop</button></section><section><h2>Engine (world stopped)</h2><label>Pool slots (0 = Auto) <input id="pool" type="number" min="0" max="252" value="0"></label><label>Region cache (0 = no reuse, 1 scratch index) <input id="cache" type="number" min="0" max="16" value="2"></label><button onclick="cmd('engine',['pool','cache'])">Apply</button></section><section><h2>Wi-Fi (world stopped)</h2><label>Mode <select id="wifi"><option value="0">AP + STA</option><option value="1">AP</option><option value="2">STA (AP fallback)</option></select></label><label>Station SSID <input id="ssid" maxlength="31" autocomplete="off"></label><label>Station password <input id="pass" type="password" maxlength="31" autocomplete="new-password"></label><p>Existing credentials are never returned. Enter both values to replace them. Blank password means an open network. Changing Wi-Fi may disconnect this page.</p><button onclick="cmd('wifi',['wifi','ssid','pass'])">Apply network</button></section><script>const el=id=>document.getElementById(id);async function poll(){try{let r=await fetch('/admin/status',{cache:'no-store'});if(r.ok){const t=await r.text();el('status').textContent=t.includes('State:')&&!t.includes('<html')?t:'Invalid status response';}}catch(e){el('status').textContent='Disconnected; reconnect to ESP or its fallback AP.'}}async function cmd(action,fields){let b=new URLSearchParams({action});for(let f of fields)b.set(f,el(f).value);try{let r=await fetch('/admin/command',{method:'POST',headers:{'X-Minespclone-Admin':'1'},body:b});el('result').textContent=await r.text();if(action==='wifi'&&r.ok)el('pass').value='';}catch(e){el('result').textContent='Connection lost; check network and status.'}poll()}poll();setInterval(poll,1500);</script></html>)ADMIN";
@@ -709,7 +718,7 @@ static bool adminSeed(AsyncWebServerRequest* r,uint32_t& out){
  uint32_t n=0;for(unsigned i=0;i<v.length();++i){if(v[i]<'0'||v[i]>'9')return false;unsigned d=v[i]-'0';if(n>(0xffffffffu-d)/10u)return false;n=n*10+d;}out=n;return true;
 }
 static void adminRoutes(){
- MSC_ROUTE("/admin/status", HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
+ MSC_ROUTE("/admin/status", HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(g_admin.status)];ADMIN_LOCK();memcpy(b,g_admin.status,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
  MSC_ROUTE("/admin/command", HTTP_POST,[](AsyncWebServerRequest*r){
   if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send_P(400, "text/plain", platformFlashP("Invalid command"));return;}
   String a=r->getParam("action",true)->value();AdminCommand c={};bool ok=true;

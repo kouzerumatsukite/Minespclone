@@ -52,7 +52,7 @@ static void menuOpenMemDiag();                         // same
 
 // The http://<host>.local line is only true while the name resolves: DNS catch-all on the AP, or mDNS on STA.
 static bool tftNameLinkOk() {
-  return net_dns_running || (net_mdns_running && ws_ctrl.sta_connected);
+  return g_net.dns_running || (g_net.mdns_running && ws_ctrl.sta_connected);
 }
 static const uint32_t TFT_STATUS_PAGE_MS = 4000U;
 static int tft_status_page = 0;

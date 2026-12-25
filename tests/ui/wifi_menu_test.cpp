@@ -66,13 +66,13 @@ int main() {
     app_state = STATE_MENU_WIFI; }
 
   // 5. Portal + DNS: DNS answers every name with the AP address while the AP is up; mDNS name in every mode.
-  CHECK(net_portal_enabled);
-  CHECK(net_dns.running && net_dns.port == 53 && net_dns.domain == "*" && net_dns.ip == IPAddress(192, 168, 4, 1));
-  CHECK(net_dns.err == DNSReplyCode::NoError);
+  CHECK(g_net.portal_enabled);
+  CHECK(g_net.dns.running && g_net.dns.port == 53 && g_net.dns.domain == "*" && g_net.dns.ip == IPAddress(192, 168, 4, 1));
+  CHECK(g_net.dns.err == DNSReplyCode::NoError);
   CHECK(MDNS.running && MDNS.name == MINESPCLONE_HOSTNAME && MDNS.services.size() == 1 && MDNS.services[0] == "http/tcp");
-  cfg.wifi_mode = 2; applyWifiConfig(); CHECK(!net_dns.running && MDNS.running);   // STA only: no AP, no DNS
-  cfg.wifi_mode = 0; applyWifiConfig(); CHECK(net_dns.running);
-  { const long p0 = net_dns.polls, u0 = MDNS.updates; netPortalService(); CHECK(net_dns.polls == p0 + 1 && MDNS.updates == u0 + 1); }
+  cfg.wifi_mode = 2; applyWifiConfig(); CHECK(!g_net.dns.running && MDNS.running);   // STA only: no AP, no DNS
+  cfg.wifi_mode = 0; applyWifiConfig(); CHECK(g_net.dns.running);
+  { const long p0 = g_net.dns.polls, u0 = MDNS.updates; netPortalService(); CHECK(g_net.dns.polls == p0 + 1 && MDNS.updates == u0 + 1); }
 
   // 6. HTTP: other host names get the landing page (OS connectivity checks), this device's names get the routes.
   { auto r = request("connectivitycheck.gstatic.com", "/generate_204");
@@ -89,13 +89,13 @@ int main() {
   // 7. The switch: off stops DNS and mDNS (foreign names then get 404), on starts them again; saved in EEPROM.
   app_state = STATE_MENU_WIFI; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_WIFI_PORTAL);
   handleMenuAction(0, +1, false);
-  CHECK(!net_portal_enabled && !net_dns.running && !MDNS.running);
+  CHECK(!g_net.portal_enabled && !g_net.dns.running && !MDNS.running);
   { auto r = request("connectivitycheck.gstatic.com", "/generate_204"); CHECK(r.sentCode == 404); }
-  loadConfig(); CHECK(!net_portal_enabled);                                              // persisted off
+  loadConfig(); CHECK(!g_net.portal_enabled);                                              // persisted off
   handleMenuAction(0, -1, false);
-  CHECK(net_portal_enabled && net_dns.running && MDNS.running);
-  loadConfig(); CHECK(net_portal_enabled);
-  EEPROM.write(sizeof(DeviceConfigV1) + 18, 0xFF); EEPROM.commit(); loadConfig(); CHECK(net_portal_enabled);   // older EEPROM: on
+  CHECK(g_net.portal_enabled && g_net.dns.running && MDNS.running);
+  loadConfig(); CHECK(g_net.portal_enabled);
+  EEPROM.write(sizeof(DeviceConfigV1) + 18, 0xFF); EEPROM.commit(); loadConfig(); CHECK(g_net.portal_enabled);   // older EEPROM: on
 
   // 9. V63ci: names come from net_names.h (run.sh also builds this test with another AP name and host name).
   CHECK(WiFi.ap_ssid == MINESPCLONE_AP_SSID && WiFi.ap_pass == MINESPCLONE_AP_PASS);

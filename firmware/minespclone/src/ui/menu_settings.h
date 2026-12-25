@@ -281,10 +281,10 @@ MENU_ACT(maWfMode0) { if (in.select) menuWifiModePick(0); }
 MENU_ACT(maWfMode1) { if (in.select) menuWifiModePick(1); }
 MENU_ACT(maWfMode2) { if (in.select) menuWifiModePick(2); }
 // Captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
-MENU_VAL(mvWfPortal) { return net_portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
+MENU_VAL(mvWfPortal) { return g_net.portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maWfPortal) {
   (void)in;
-  net_portal_enabled = !net_portal_enabled;
+  g_net.portal_enabled = !g_net.portal_enabled;
   saveConfig();
   netPortalApply();
   menuRedraw();
