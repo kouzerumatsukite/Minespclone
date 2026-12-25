@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, world save, pool-diagnostics and retry globals in structs
-summary: World save state is now `SaveState g_save`, pool load counters `PoolDiag g_pool_diag` and the failed-chunk retry state `WorldRetryState g_world_retry`; no behaviour change. Host tests pass, Arduino IRAM unchanged.
----
+# V64fn — Refactor Phase 5, world save, pool-diagnostics and retry globals in structs
+
+**Timestamp:** 2026-12-25 17:37 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, world module (part 1). In `world/storage.h`, ten variables (save backoff and fail count, flash-full mode
 and probe time, quit-save flag, save-screen text buffer, progress layout and overall count, and the web-set
 `volatile` compaction-cancel flag) moved into `struct SaveState` / `g_save`. In `world/pool.h`, the five `pool_diag_*`

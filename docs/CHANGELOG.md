@@ -1,3 +1,8 @@
+# V64fn — Refactor Phase 5, world save, pool-diagnostics and retry globals in structs
+**Timestamp:** 2026-12-25 17:37 WITA (UTC+08:00)
+World save state is now `SaveState g_save`, pool load counters `PoolDiag g_pool_diag` and the failed-chunk retry state `WorldRetryState g_world_retry`; no behaviour change. Host tests pass, Arduino IRAM unchanged.
+Details: [V64fn_globals-world.md](version_history/V64fn_globals-world.md)
+
 # V64fm — Unknown chunks default to Fog
 **Timestamp:** 2026-12-25 16:29 WITA (UTC+08:00)
 Rays now stop at the first unloaded subchunk and draw sky by default (Settings > Engine > Chunk Loading > Unknown chunks). Boards that saved the old Air default switch to Fog once; a choice saved after this build sticks. Settled frame time is unchanged in 32-block worlds; 64-block worlds are about 5 % slower in espemu.

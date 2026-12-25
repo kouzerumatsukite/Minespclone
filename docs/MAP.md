@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-25 16:30:00 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `4f2520a7770f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-25 17:37:36 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `e3765a07b383` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -49,14 +49,14 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/core/engine.h` | 589 | 24 | Single-translation-unit include order for the engine core. |
 | `firmware/minespclone/src/world/generator.h` | 17032 | 327 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
 | `firmware/minespclone/src/world/world.h` | 587 | 20 | World core entry (Refactor v2 Phase 4): includes the six parts below in order. |
-| `firmware/minespclone/src/world/pool.h` | 40054 | 865 | World part: subchunk pool, eviction diagnostics, chunk/voxel record access. |
-| `firmware/minespclone/src/world/world_console.h` | 17714 | 316 | World part: chunk-fail state, stream stats, console commands. |
+| `firmware/minespclone/src/world/pool.h` | 40059 | 868 | World part: subchunk pool, eviction diagnostics, chunk/voxel record access. |
+| `firmware/minespclone/src/world/world_console.h` | 17934 | 319 | World part: chunk-fail state, stream stats, console commands. |
 | `firmware/minespclone/src/world/voxels.h` | 9989 | 216 | World part: worldGetVoxel/worldSetVoxel, residency queries, region log, unloadSubChunk. |
 | `firmware/minespclone/src/world/gen_jobs.h` | 9990 | 180 | World part: LoadResult, worldCommitGenerated, terrain generation jobs. |
-| `firmware/minespclone/src/world/streaming.h` | 41542 | 749 | World part: loadSingleSubChunk, evictFarthestSubChunk, stream order, update3DChunkStreaming. |
+| `firmware/minespclone/src/world/streaming.h` | 41654 | 749 | World part: loadSingleSubChunk, evictFarthestSubChunk, stream order, update3DChunkStreaming. |
 | `firmware/minespclone/src/world/pool_lifecycle.h` | 22411 | 488 | World part: pool window allocation, view distance, resetPoolAndGrid, initNewWorld, shiftWorldRing. |
 | `firmware/minespclone/src/world/region.h` | 29696 | 516 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
-| `firmware/minespclone/src/world/storage.h` | 44672 | 853 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
+| `firmware/minespclone/src/world/storage.h` | 44845 | 857 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/src/world/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/src/world/physics.h` | 7241 | 155 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/src/render/renderer.h` | 4494 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
@@ -67,7 +67,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/render/vertical_sweep.h` | 27072 | 510 | Vertical sweep renderer (split from renderer.h). |
 | `firmware/minespclone/src/render/plane_sweep.h` | 50897 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
 | `firmware/minespclone/src/app/device_platform.h` | 34033 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/src/app/device_session.h` | 22893 | 412 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/src/app/device_session.h` | 22895 | 412 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/src/app/device_app.h` | 23330 | 491 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/src/ui/device_ui.h` | 13550 | 261 | UI entry (Refactor v2 Phase 4): includes the menu parts in order and keeps the pinned-status helpers, splash, caret blink, renderMenuScreen and renderFrame. |
 | `firmware/minespclone/src/ui/menu_model.h` | 21784 | 405 | UI part: menu item record, menu/status state, TFT status footer, page/state maps, descriptions, pool/view hints. |
@@ -113,7 +113,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `desktop/native_platform.h` | 6836 | 169 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6492 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 3371 | 88 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 62655 | 813 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 62663 | 813 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 17368 | 402 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 68261 | 1645 | Map / volumetric inspector logic (inside one IIFE). |
@@ -124,7 +124,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
 | `web/doc.html` | 13912 | 261 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `web/index.html` | 250 | 12 | Web entry page. |
-| `tests/cpp/streaming_failure_test.cpp` | 34473 | 631 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
+| `tests/cpp/streaming_failure_test.cpp` | 34635 | 631 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17031 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 22370 | 326 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
 | `tests/ui/run.sh` | 13047 | 157 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
@@ -143,7 +143,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `tests/ui/mock/ESPAsyncWebServer.h` | 5993 | 88 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
 | `tests/ui/mock/LovyanGFX.hpp` | 6107 | 91 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
 | `tests/files/page_test.js` | 11314 | 86 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
-| `tests/cpp/native_test.cpp` | 28648 | 400 | Main native engine regression suite. |
+| `tests/cpp/native_test.cpp` | 28650 | 400 | Main native engine regression suite. |
 | `scripts/build-wasm.sh` | 2743 | 91 | Build the WASM simulator. |
 | `scripts/run-webserver.bat` | 102 | 4 | Serve the web/ folder locally. |
 
@@ -161,17 +161,17 @@ EngineConfig:17, DeviceConfigV1:38, decodeDeviceConfig:47 (T516), encodeDeviceCo
 
 fieldSeed:17 (T2010), riverDistance:25 (T2011), coastInfluence:35 (T2016), desertSuitability:40 (T2017), climateAt:48 (T2018), riverAvailability:59 (T2019), carveRegionalRiver:68 (T2020), terrainHeight:80 (T2022), shoreType:131 (T2023), terrainCave:153 (T2024), generateTrees:164 (T2028), cactusAllowed:202 (T2029), cactusHeightAt:208 (T2030), generateCacti:216 (T2031), LavaChamber:244, terrainLavaChamber:245 (T2032), terrainLavaMaterial:268 (T2033), generateSubchunk:277 (T2034), applyWorldPreset:320 (T2035)
 
-### `firmware/minespclone/src/world/pool.h` (865 lines)
+### `firmware/minespclone/src/world/pool.h` (868 lines)
 
-WorldPoolPlacement:57, worldPsramFreeBytes:61 (T2059), worldPsramLargestBlock:68 (T2060), worldNowMs:87 (T2063), DirtySaveBatch:104, dirtyBatchEdited:110 (T2066), worldFreeHeap:120 (T2067), StreamStats:132, PoolRecentEviction:167, worldPoolRecordPhysicsRequest:188 (T2083), worldPoolSlotRecentlyRequestedByPhysics:196 (T2085), worldPlayerProtectionBounds:208 (T2087), worldSubChunkProtectsPlayer:227 (T2088), worldPoolDiagResetWindow:242 (T2089), worldPoolDiagReset:246 (T2090), worldPoolDiagRecordLoad:253 (T2091), worldPoolDiagRecordEviction:270 (T2092), WorldStallKind:280, worldStallNote:285 (T2096), worldStallReport:293 (T2097), worldPoolDiagReport:304 (T2098), poolTake:328 (T2101), poolRelease:343 (T2102), poolSplitSlots:349 (T2104), poolHalfFree:356 (T2106), poolHalfTake:362 (T2107), poolHalfRelease:381 (T2108), poolResetFree:393 (T2109), poolHalfBytes:427 (T2121), __attribute__:430, subchunkGetVoxel:443 (T2123), subchunkSetVoxelRaw:448 (T2125), subchunkRebuildPyramid:454 (T2126), rawVoxelAt:458 (T2127), subchunkRebuildPyramidRaw:464 (T2128), subchunkUnpack:481 (T2129), subchunkMatchesRaw:489 (T2130), rawKinds:494 (T2131), subchunkStore:508 (T2132), poolReleaseSub:541 (T2133), poolTakeFor:548 (T2135), worldHalfCodecEnabled:566 (T2139), inlineSlabEncode:570 (T2140), inlineSlabVoxel:573 (T2141), inlineSlabMask:576 (T2142), inlineSlabFind:579 (T2143), chunkWriteInline:593 (T2144), alignas:596, binaryStoreFrom:605 (T2145), binaryStore:614 (T2146), binaryVoxel:618 (T2147), binaryVertical:623 (T2148), chunkHalf:629 (T2149), binaryHalf:632 (T2150), chunkBinary:635 (T2151), chunkFull:638 (T2152), chunkVoxel:641 (T2153), chunkYMask:654 (T2154), chunkVertical:666 (T2155), chunkCoarse:678 (T2156), chunkExtended:695 (T2157), chunkUnpack:698 (T2158), chunkMatchesRaw:719 (T2159), chunkBumpRevision:735 (T2160), chunkWriteBinary:744 (T2162), chunkChooseHalf:752 (T2163), chunkTakeRecord:757 (T2164), chunkReleaseRecord:773 (T2165), chunkReplaceRecordImpl:784 (T2166), chunkReplaceRecord:832 (T2167), chunkColumnDirty:858 (T2170), chunkColumnNonempty:861 (T2171)
+WorldPoolPlacement:57, worldPsramFreeBytes:61 (T2059), worldPsramLargestBlock:68 (T2060), worldNowMs:87 (T2063), DirtySaveBatch:104, dirtyBatchEdited:110 (T2066), worldFreeHeap:120 (T2067), StreamStats:132, PoolRecentEviction:167, PoolDiag:175, worldPoolRecordPhysicsRequest:191 (T2079), worldPoolSlotRecentlyRequestedByPhysics:199 (T2081), worldPlayerProtectionBounds:211 (T2083), worldSubChunkProtectsPlayer:230 (T2084), worldPoolDiagResetWindow:245 (T2085), worldPoolDiagReset:249 (T2086), worldPoolDiagRecordLoad:256 (T2087), worldPoolDiagRecordEviction:273 (T2088), WorldStallKind:283, worldStallNote:288 (T2092), worldStallReport:296 (T2093), worldPoolDiagReport:307 (T2094), poolTake:331 (T2097), poolRelease:346 (T2098), poolSplitSlots:352 (T2100), poolHalfFree:359 (T2102), poolHalfTake:365 (T2103), poolHalfRelease:384 (T2104), poolResetFree:396 (T2105), poolHalfBytes:430 (T2117), __attribute__:433, subchunkGetVoxel:446 (T2119), subchunkSetVoxelRaw:451 (T2121), subchunkRebuildPyramid:457 (T2122), rawVoxelAt:461 (T2123), subchunkRebuildPyramidRaw:467 (T2124), subchunkUnpack:484 (T2125), subchunkMatchesRaw:492 (T2126), rawKinds:497 (T2127), subchunkStore:511 (T2128), poolReleaseSub:544 (T2129), poolTakeFor:551 (T2131), worldHalfCodecEnabled:569 (T2135), inlineSlabEncode:573 (T2136), inlineSlabVoxel:576 (T2137), inlineSlabMask:579 (T2138), inlineSlabFind:582 (T2139), chunkWriteInline:596 (T2140), alignas:599, binaryStoreFrom:608 (T2141), binaryStore:617 (T2142), binaryVoxel:621 (T2143), binaryVertical:626 (T2144), chunkHalf:632 (T2145), binaryHalf:635 (T2146), chunkBinary:638 (T2147), chunkFull:641 (T2148), chunkVoxel:644 (T2149), chunkYMask:657 (T2150), chunkVertical:669 (T2151), chunkCoarse:681 (T2152), chunkExtended:698 (T2153), chunkUnpack:701 (T2154), chunkMatchesRaw:722 (T2155), chunkBumpRevision:738 (T2156), chunkWriteBinary:747 (T2158), chunkChooseHalf:755 (T2159), chunkTakeRecord:760 (T2160), chunkReleaseRecord:776 (T2161), chunkReplaceRecordImpl:787 (T2162), chunkReplaceRecord:835 (T2163), chunkColumnDirty:861 (T2166), chunkColumnNonempty:864 (T2167)
 
-### `firmware/minespclone/src/world/world_console.h` (316 lines)
+### `firmware/minespclone/src/world/world_console.h` (319 lines)
 
-chunkFailByte:25 (T2465), chunkFailSet:33 (T2467), chunkFailClear:43 (T2468), chunkFailDropColumn:50 (T2469), chunkVictimBlock:54 (T2471), chunkVictimExpire:59 (T2472), chunkFailResetAll:64 (T2473), worldLoadProbe:71, worldStreamStatsReport:81 (T2474), worldPrintChunksStatus:109 (T2475), worldCommandTokenEq:150 (T2476), worldPrintCommandHelp:165 (T2477), worldHandleConsoleCommand:188 (T2478)
+WorldRetryState:19, chunkFailByte:28 (T2447), chunkFailSet:36 (T2449), chunkFailClear:46 (T2450), chunkFailDropColumn:53 (T2451), chunkVictimBlock:57 (T2453), chunkVictimExpire:62 (T2454), chunkFailResetAll:67 (T2455), worldLoadProbe:74, worldStreamStatsReport:84 (T2456), worldPrintChunksStatus:112 (T2457), worldCommandTokenEq:153 (T2458), worldPrintCommandHelp:168 (T2459), worldHandleConsoleCommand:191 (T2460)
 
 ### `firmware/minespclone/src/world/voxels.h` (216 lines)
 
-rebuildRenderYBounds:6 (T2440), worldGetVoxel:30 (T2441), worldSubChunkResidency:51 (T2442), worldSubChunkIsKnown:58 (T2443), worldSetVoxel:65 (T2444), worldShiftLineLo:125 (T2445), worldShiftLineHi:129 (T2446), WorldRegionLogEntry:137, worldRegionFileBytes:140 (T2449), worldLogRegionAccess:145 (T2450), worldLogSlotEvent:165 (T2451), releaseWorldMemoryAfterSave:175 (T2453), subchunkDistSq3D:192 (T2454), unloadSubChunk:200 (T2455)
+rebuildRenderYBounds:6 (T2427), worldGetVoxel:30 (T2428), worldSubChunkResidency:51 (T2429), worldSubChunkIsKnown:58 (T2430), worldSetVoxel:65 (T2431), worldShiftLineLo:125 (T2432), worldShiftLineHi:129 (T2433), WorldRegionLogEntry:137, worldRegionFileBytes:140 (T2436), worldLogRegionAccess:145 (T2437), worldLogSlotEvent:165 (T2438), releaseWorldMemoryAfterSave:175 (T2440), subchunkDistSq3D:192 (T2441), unloadSubChunk:200 (T2442)
 
 ### `firmware/minespclone/src/world/gen_jobs.h` (180 lines)
 
@@ -179,19 +179,19 @@ LoadResult:7, worldCommitGenerated:24 (T1999), GenJobState:65, GenJob:66, GenSta
 
 ### `firmware/minespclone/src/world/streaming.h` (749 lines)
 
-loadSubChunkResult:15 (T2409), loadSubChunkResultImpl:25 (T2410), loadSingleSubChunk:146 (T2411), worldPreloadSpawnArea:165 (T2416), evictFarthestSubChunk:286 (T2417), worldHeapLowWarn:347 (T2418), streamRetryOneFailed:363 (T2419), StreamOrder:405, resNearRadius:413 (T2420), streamOrderPrepare:419 (T2421), streamOrderClass:462 (T2422), evictForLoad:502 (T2423), update3DChunkStreamingImpl:568 (T2424), update3DChunkStreaming:730 (T2425), update3DChunkStreamingTick:738 (T2426)
+loadSubChunkResult:15 (T2396), loadSubChunkResultImpl:25 (T2397), loadSingleSubChunk:146 (T2398), worldPreloadSpawnArea:165 (T2403), evictFarthestSubChunk:286 (T2404), worldHeapLowWarn:347 (T2405), streamRetryOneFailed:363 (T2406), StreamOrder:405, resNearRadius:413 (T2407), streamOrderPrepare:419 (T2408), streamOrderClass:462 (T2409), evictForLoad:502 (T2410), update3DChunkStreamingImpl:568 (T2411), update3DChunkStreaming:730 (T2412), update3DChunkStreamingTick:738 (T2413)
 
 ### `firmware/minespclone/src/world/pool_lifecycle.h` (488 lines)
 
-worldPoolWindowLimit:7 (T2175), worldInternalAllocate:12 (T2176), tryAllocatePoolBuffer:19 (T2177), worldWindowBytes:42 (T2178), worldAllocateWindow:53 (T2179), worldFreeWindow:60 (T2180), worldInstallWindow:67 (T2181), worldReleaseWindow:80 (T2182), WorldViewDistance:93, worldApplyViewDistance:100 (T2183), WorldViewPlan:125, worldPlanViewDistance:131 (T2184), worldAllocationFailed:156 (T2185), resetPoolAndGrid:164 (T2186), worldRegrowPoolForSpawn:303 (T2187), worldPreloadSpawnWithRetry:315 (T2188), initNewWorld:325 (T2189), continueSavedWorld:379 (T2190), shiftWorldRingImpl:437 (T2191), shiftWorldRing:481 (T2192)
+worldPoolWindowLimit:7 (T2171), worldInternalAllocate:12 (T2172), tryAllocatePoolBuffer:19 (T2173), worldWindowBytes:42 (T2174), worldAllocateWindow:53 (T2175), worldFreeWindow:60 (T2176), worldInstallWindow:67 (T2177), worldReleaseWindow:80 (T2178), WorldViewDistance:93, worldApplyViewDistance:100 (T2179), WorldViewPlan:125, worldPlanViewDistance:131 (T2180), worldAllocationFailed:156 (T2181), resetPoolAndGrid:164 (T2182), worldRegrowPoolForSpawn:303 (T2183), worldPreloadSpawnWithRetry:315 (T2184), initNewWorld:325 (T2185), continueSavedWorld:379 (T2186), shiftWorldRingImpl:437 (T2187), shiftWorldRing:481 (T2188)
 
 ### `firmware/minespclone/src/world/region.h` (516 lines)
 
-regionstore:7, path:13 (T2199), parseRegionPath:18 (T2201), CacheEntry:44, CacheStats:47, resizeCache:59 (T2210), RegionReadScratch:83, RegionScratchLock:87 (T2221), CompactWorkspace:100, CompactWorkspaceLease:111 (T2224), indexDirty:126 (T2227), dirtyLookup:166 (T2228), ScanSource:176, ScanStatus:179, ScanInfo:180, scanDetailedImpl:181 (T2232), scanDetailed:204 (T2234), snapshotMapStatuses:211 (T2236), mapFileStatuses:227 (T2237), mapRecordStatus:240 (T2238), compact:248 (T2246), appendFailName:253 (T2242), append:258 (T2243), compactColumnMaskFromTable:289 (T2245), DirtyCountContext:377, countDirtyVisitor:378 (T2247), NearestDirtyContext:382, nearestDirtyVisitor:383 (T2249), nextDirtyNearest:391 (T2250), DirtyRegionRef:398, regionDistanceSquared:399 (T2251), dirtyRegionLess:405 (T2252), dirtyRegionSiftDown:411 (T2253), sortDirtyRegionRefs:419 (T2254), DirtyRegionCollectContext:426, collectDirtyRegionVisitor:427 (T2255), compactOneRegion:433 (T2256), compactWorld:447 (T2257)
+regionstore:7, path:13 (T2195), parseRegionPath:18 (T2197), CacheEntry:44, CacheStats:47, resizeCache:59 (T2206), RegionReadScratch:83, RegionScratchLock:87 (T2217), CompactWorkspace:100, CompactWorkspaceLease:111 (T2220), indexDirty:126 (T2223), dirtyLookup:166 (T2224), ScanSource:176, ScanStatus:179, ScanInfo:180, scanDetailedImpl:181 (T2228), scanDetailed:204 (T2230), snapshotMapStatuses:211 (T2232), mapFileStatuses:227 (T2233), mapRecordStatus:240 (T2234), compact:248 (T2242), appendFailName:253 (T2238), append:258 (T2239), compactColumnMaskFromTable:289 (T2241), DirtyCountContext:377, countDirtyVisitor:378 (T2243), NearestDirtyContext:382, nearestDirtyVisitor:383 (T2245), nextDirtyNearest:391 (T2246), DirtyRegionRef:398, regionDistanceSquared:399 (T2247), dirtyRegionLess:405 (T2248), dirtyRegionSiftDown:411 (T2249), sortDirtyRegionRefs:419 (T2250), DirtyRegionCollectContext:426, collectDirtyRegionVisitor:427 (T2251), compactOneRegion:433 (T2252), compactWorld:447 (T2253)
 
-### `firmware/minespclone/src/world/storage.h` (853 lines)
+### `firmware/minespclone/src/world/storage.h` (857 lines)
 
-getMetaFilePath:17 (T2362), refreshSavedWorldFlag:21 (T2363), PendingVerify:35, saveBytesChecksum:40 (T2365), saveEnterFlashFull:64 (T2374), saveFlashGate:75 (T2375), saveLogFsUsage:92 (T2376), saveClearDirty:101 (T2377), saveOneDirtySubChunk:112 (T2378), saveColumnIfDirty:218 (T2379), verifyPendingSave:238 (T2382), saveQueueEdgeColumn:280 (T2383), serviceDirtySaveQueue:302 (T2384), SaveDiscoveryContext:391, saveDiscoveryVisitor:396 (T2388), saveProgressDraw:406 (T2389), saveProgressPaintChunkColumn:414 (T2390), SaveMapBuildContext:419, saveMapBuildVisitor:420 (T2391), saveProgressRefresh:451 (T2392), saveMapPaintRegionRecords:471 (T2393), saveCompactionProgress:481 (T2394), saveShouldStopCompaction:522 (T2395), writeSavedWorldMetaAtomic:527 (T2396), saveFullWorldStateToFlash:564 (T2397), saveFullWorldStateToFlashImpl:572 (T2398), deleteSavedWorldSlot:757 (T2399), SavedMetaStatus:768, inspectSavedWorldMeta:769 (T2400), readSavedWorldMetaCandidate:784 (T2401), readSavedWorldMeta:787 (T2402), finishTallMetaRecovery:831 (T2403), readStoredSubchunk:844 (T2404)
+getMetaFilePath:17 (T2358), refreshSavedWorldFlag:21 (T2359), PendingVerify:35, saveBytesChecksum:40 (T2361), SaveState:51, saveEnterFlashFull:71 (T2364), saveFlashGate:82 (T2365), saveLogFsUsage:99 (T2366), saveClearDirty:108 (T2367), saveOneDirtySubChunk:119 (T2368), saveColumnIfDirty:225 (T2369), verifyPendingSave:245 (T2372), saveQueueEdgeColumn:287 (T2373), serviceDirtySaveQueue:309 (T2374), SaveDiscoveryContext:395, saveDiscoveryVisitor:400 (T2375), saveProgressDraw:410 (T2376), saveProgressPaintChunkColumn:418 (T2377), SaveMapBuildContext:423, saveMapBuildVisitor:424 (T2378), saveProgressRefresh:455 (T2379), saveMapPaintRegionRecords:475 (T2380), saveCompactionProgress:485 (T2381), saveShouldStopCompaction:526 (T2382), writeSavedWorldMetaAtomic:531 (T2383), saveFullWorldStateToFlash:568 (T2384), saveFullWorldStateToFlashImpl:576 (T2385), deleteSavedWorldSlot:761 (T2386), SavedMetaStatus:772, inspectSavedWorldMeta:773 (T2387), readSavedWorldMetaCandidate:788 (T2388), readSavedWorldMeta:791 (T2389), finishTallMetaRecovery:835 (T2390), readStoredSubchunk:848 (T2391)
 
 ### `firmware/minespclone/src/world/physics.h` (155 lines)
 
