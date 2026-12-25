@@ -1,3 +1,8 @@
+# V64fh — Flash chunk cache prototype
+**Timestamp:** 2026-12-25 13:48 WITA (UTC+08:00)
+Prototype flash chunk cache read through the memory-mapped window, plus an off-by-default nosdk8266 option (MINESPCLONE_FLASH_CACHE) that reads mirrored chunks from flash; host tests and espemu only.
+Details: [V64fh_flash-chunk-cache-prototype.md](version_history/V64fh_flash-chunk-cache-prototype.md)
+
 # V64fg — Refactor Phase 5, ui menu and Wi-Fi globals in structs
 **Timestamp:** 2026-12-25 13:47 WITA (UTC+08:00)
 The menu model and Wi-Fi manager globals are now `MenuState g_menu` and `WifiUiState g_wifi_ui`; no behaviour change. Host tests pass, IRAM unchanged, espemu gameplay frame time unchanged.

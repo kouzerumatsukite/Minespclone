@@ -1,7 +1,7 @@
----
-title: Flash chunk cache prototype
-summary: Prototype flash chunk cache read through the memory-mapped window, plus an off-by-default nosdk8266 option (MINESPCLONE_FLASH_CACHE) that reads mirrored chunks from flash; host tests and espemu only.
----
+# V64fh — Flash chunk cache prototype
+
+**Timestamp:** 2026-12-25 13:48 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Adds `firmware/minespclone/src/world/flash_cache.h`, a header-only cache that stores 120-byte half records in reserved flash sectors and reads them back with 32-bit loads through the flash window, like PROGMEM. Nothing includes it yet. Design and open hardware questions: `docs/FLASH_CHUNK_CACHE.md`.
 
 `MINESPCLONE_FLASH_CACHE=1` (nosdk8266 only, compile error elsewhere, off by default) adds `world/flash_mirror.h` and `/set chunks flash test|snap|off|status`: a ring-cache self test on the real window, and a snapshot that copies the pool's binary half records into flash after the app image and reads them back through the window in `chunkVoxel`, `chunkYMask`, `chunkVertical` and `chunkCoarse`. The RAM pool is kept, so it measures read speed only. The region starts at the first sector after the app image and is checked to stay inside the 1 MiB window, so it cannot overlap the app or LittleFS. `EXTRA_CXXFLAGS` is now passed through by `build-nosdk.sh`. `tools/espemu_flash_cache_bench.py` runs the A/B.

@@ -1,5 +1,5 @@
 #pragma once
-// PROTOTYPE (VNEXT): decoded half records parked in spare SPI flash and read back through the memory-mapped flash
+// PROTOTYPE (V64fh): decoded half records parked in spare SPI flash and read back through the memory-mapped flash
 // window (0x40200000..0x402FFFFF on ESP8266), the way PROGMEM is read. Not wired into the engine yet: nothing in
 // the firmware includes this file. See docs/FLASH_CHUNK_CACHE.md for the plan and the open hardware questions.
 //
