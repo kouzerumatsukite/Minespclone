@@ -1077,7 +1077,7 @@ function run(all) {
   }
 }
 
-let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
+let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null, stepMs = 0;
 const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Lava','Snow','Ice','Glass','Cactus'];
 
 // Local WASM console. Remote-device transport remains a separate backend in the
@@ -1910,7 +1910,8 @@ function refreshLive() {
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×${activeHeight()}×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
     (output?(nativeOutput?names[m]+(m!==0?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m !== 0 ? ' ' + w : '')) +
-    ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
+    ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms'
+    + (stepMs ? ' · step+loading ' + stepMs.toFixed(2) + ' ms' : '');
 }
 
 const limitIds = ['maxSteps','maxSlots','worldCols'];
@@ -1969,8 +1970,10 @@ function tick(t) {
     }
   }
   try {
+    const stepStart = performance.now();
     if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;else if(touchSprint.active)mask|=FORWARD_SPRINT_BIT;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,forwardId!==null?1:joyF,joyS); }
     else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
+    stepMs = stepMs ? stepMs * 0.9 + (performance.now() - stepStart) * 0.1 : performance.now() - stepStart;
     if(actions&4)syncBlock();
     dx = dy = actions = 0;
     refreshLive();
