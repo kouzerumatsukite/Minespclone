@@ -37,6 +37,16 @@ static const uint8_t STREAM_BUDGET_DEFAULT = 3;                          // 15 m
 static uint8_t stream_budget_index = STREAM_BUDGET_DEFAULT;
 static uint32_t stream_budget_cuts = 0;                                  // ticks ended early by the budget
 
+// Flash chunk cache speed experiment (flash_mirror.h, off by default): a write to a pool half drops its flash copy.
+#ifndef MINESPCLONE_FLASH_CACHE
+#define MINESPCLONE_FLASH_CACHE 0
+#endif
+#if MINESPCLONE_FLASH_CACHE
+static inline void flashMirrorInvalidate(uint16_t hi);
+#define FLASH_MIRROR_INVALIDATE(hi) flashMirrorInvalidate(hi)
+#else
+#define FLASH_MIRROR_INVALIDATE(hi) ((void)0)
+#endif
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
 // Placement is selected before world initialization. Ordinary free() also
@@ -354,6 +364,7 @@ static uint16_t poolHalfTake() {
     const int h = (pool_half_used_words[0][i] >> bit) & 1U;   // half 0 taken: use half 1
     pool_half_used_words[h][i] |= 1U << bit;
     ++pool_halves_used;
+    FLASH_MIRROR_INVALIDATE((uint16_t)(((i * 32 + bit) << 1) + h + 1));
     return (uint16_t)(((i * 32 + bit) << 1) + h + 1);
   }
   const PoolSlot slot = poolTake();
@@ -361,12 +372,14 @@ static uint16_t poolHalfTake() {
   pool_split_words[slot >> 5] |= 1U << (slot & 31);
   pool_half_used_words[0][slot >> 5] |= 1U << (slot & 31);
   ++pool_halves_used;
+  FLASH_MIRROR_INVALIDATE((uint16_t)((slot << 1) + 1));
   return (uint16_t)((slot << 1) + 1);
 }
 static void poolHalfRelease(uint16_t hi) {
   if (!hi) return;
   const unsigned unit = hi - 1U, slot = unit >> 1, h = unit & 1U;
   const uint32_t bit = 1U << (slot & 31);
+  FLASH_MIRROR_INVALIDATE(hi);
   if (slot >= (unsigned)active_pool_slots || !(pool_split_words[slot >> 5] & bit)) return;
   if (pool_half_used_words[h][slot >> 5] & bit) { pool_half_used_words[h][slot >> 5] &= ~bit; --pool_halves_used; }
   if (!((pool_half_used_words[0][slot >> 5] | pool_half_used_words[1][slot >> 5]) & bit)) {
@@ -608,6 +621,7 @@ static inline uint8_t binaryVertical(const BinarySubChunk &b,int x,int z) {
   if(b.pal[0] && b.pal[1]) return 255;
   return b.pal[0] ? (uint8_t)~b.bits[z*8+x] : b.bits[z*8+x];
 }
+#include "flash_mirror.h"
 static inline uint16_t chunkHalf(const ChunkColumn& c,int sy) {
   return (uint16_t)(2U*chunkSlot(c,sy)+chunkBinaryTag(c,sy));
 }
@@ -622,20 +636,32 @@ static inline const SubChunk& chunkFull(const ChunkColumn& c,int sy) {
 }
 static inline uint8_t chunkVoxel(const ChunkColumn& c,int sy,int x,int y,int z) {
   if(chunkInline(c,sy))return inlineSlabVoxel((uint8_t)chunkSlot(c,sy),y);
+#if MINESPCLONE_FLASH_CACHE
+  if(chunkBinaryTag(c,sy)) { if(const uint32_t *m=flashMirrorRec(chunkHalf(c,sy))) return flashMirrorVoxel(m,x,y,z); }
+#endif
   return chunkBinaryTag(c,sy) ? binaryVoxel(chunkBinary(c,sy),x,y,z)
                               : subchunkGetVoxel(&chunkFull(c,sy),x,y,z);
 }
 static inline uint8_t chunkYMask(const ChunkColumn& c,int sy) {
   if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
+#if MINESPCLONE_FLASH_CACHE
+  if(chunkBinaryTag(c,sy)) { if(const uint32_t *m=flashMirrorRec(chunkHalf(c,sy))) return flashcache::mappedByte(m,84); }
+#endif
   return chunkBinaryTag(c,sy)?chunkBinary(c,sy).y_summary:chunkFull(c,sy).y_summary;
 }
 static inline uint8_t chunkVertical(const ChunkColumn& c,int sy,int x,int z) {
   if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
+#if MINESPCLONE_FLASH_CACHE
+  if(chunkBinaryTag(c,sy)) { if(const uint32_t *m=flashMirrorRec(chunkHalf(c,sy))) return flashMirrorVertical(m,x,z); }
+#endif
   return chunkBinaryTag(c,sy)?binaryVertical(chunkBinary(c,sy),x,z):chunkFull(c,sy).vertical_mask[z*8+x];
 }
 static inline uint8_t chunkCoarse(const ChunkColumn& c,int sy,int size,int x,int z) {
   if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
   if(chunkBinaryTag(c,sy)) {
+#if MINESPCLONE_FLASH_CACHE
+    if(const uint32_t *m=flashMirrorRec(chunkHalf(c,sy))) return flashMirrorCoarse(m,size,x,z);
+#endif
     const auto &b=chunkBinary(c,sy);
     return size==8?b.y_summary:size==4?b.y4[(z>>2)*2+(x>>2)]:b.y2[(z>>1)*4+(x>>1)];
   }
@@ -668,6 +694,7 @@ static bool chunkMatchesRaw(const ChunkColumn& c,int sy,const uint8_t raw[256]) 
 }
 static inline void chunkBumpRevision(PoolSlot slot) {
   hsInvalidateSlot(slot);
+  FLASH_MIRROR_INVALIDATE((uint16_t)(2U*slot+1U)); FLASH_MIRROR_INVALIDATE((uint16_t)(2U*slot+2U));
 #if defined(ENGINE_BROWSER_LIMITS)
   planeSlotRevision[slot]=++planeNextSlotRevision; // conservative: invalidates both siblings
 #else
@@ -675,6 +702,7 @@ static inline void chunkBumpRevision(PoolSlot slot) {
 #endif
 }
 static inline void chunkWriteBinary(ChunkColumn &col,int sy,uint16_t half,const uint8_t raw[256],const SurfacePoolChoice &choice) {
+  FLASH_MIRROR_INVALIDATE(half);
   if(!choice.surface && !choice.count) binaryStore(*binaryHalf(half),raw,choice.a,choice.b);
   else surfacePoolStore(*binaryHalf(half),raw,choice);
   chunkSlot(col,sy)=(PoolSlot)((half-1)>>1);

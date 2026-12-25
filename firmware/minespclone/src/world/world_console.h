@@ -211,6 +211,16 @@ static void worldHandleConsoleCommand(char *line) {
     else {platformLog("[CMD] ERR expected off, 0, 3 or full\n");return;}
     platformLog("[CMD] OK surface cap=%d (new loads/edits; existing records remain valid)\n",(int)world_surface_cap);return;
   }
+#if MINESPCLONE_FLASH_CACHE
+  if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"flash")) {
+    if(worldCommandTokenEq(t3,"snap")) flashMirrorSnapshot();
+    else if(worldCommandTokenEq(t3,"off")) { flashMirrorOff(); platformLog("[FCACHE] off, reading RAM\n"); }
+    else if(worldCommandTokenEq(t3,"status")) flashMirrorStatus();
+    else if(worldCommandTokenEq(t3,"test")) flashCacheSelfTest();
+    else platformLog("[CMD] ERR expected snap, off, status or test\n");
+    return;
+  }
+#endif
   if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"inline")) {
     if(worldCommandTokenEq(t3,"true")) world_inline_pool_enabled=true;
     else if(worldCommandTokenEq(t3,"false")) world_inline_pool_enabled=false;

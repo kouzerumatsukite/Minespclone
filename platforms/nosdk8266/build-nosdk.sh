@@ -56,6 +56,7 @@ echo "[nosdk8266] Compiling main.cpp (real firmware + bare-metal shims)..."
   -fno-exceptions \
   -fno-rtti \
   -fno-threadsafe-statics \
+  ${EXTRA_CXXFLAGS:-} \
   -I"$NOSDK_DIR/shim" \
   -I"$ROOT_DIR/firmware/minespclone" \
   -c "$NOSDK_DIR/main.cpp" \
