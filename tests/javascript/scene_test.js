@@ -39,6 +39,16 @@ for(const h of [64,128]){
  const a=await S.decode(S.binaryArchive(await S.encode(tall,lab,{archive:{x0:-5,x1:-5,z0:-3,z1:-3}})),wasm,createLab);assert.equal(a.chunks.size,h/8);assert(S.equal(a.chunks.get(S.key(-5,top,-3)),edit));
 }
 console.log('PASS: 64/128 block portable scenes, explicit air, upper-bank edits, archives and actual engine Continue');
+// V64ez: Render Lab view state ("lab") round-trips; codes without it still decode and leave the page alone.
+{
+ const labView={night:1,clouds:2,heat:true,metricMax:77,metricAuto:false,metricGamma:2.5,rayTrace:'plane',viewZoom:'fit',plot:false,chunks:true,uiScale:85,rayPlot:{scale:9.5,auto:false,panX:-12,panY:30},inspector:{yaw:null,pitch:.4,dist:50,panX:3,panZ:-2,follow:true,renderer:'2d',fills:false,edges:true,blocks:true,grid:false,cut:'plane',cutAxis:'x',cutIndex:4,hidden:{unknown:true}}};
+ const withView={...scene,settings:{...scene.settings,lab:labView}};
+ const back=await S.decode((await S.encode(withView,lab)).code,wasm,createLab);assert.deepEqual(back.settings.lab,labView);
+ assert.deepEqual(S.toLegacy(back,lab).lab,labView);
+ assert.equal((await S.decode((await S.encode(scene,lab)).code,wasm,createLab)).settings.lab,undefined);
+ for(const bad of [{night:2},{metricGamma:9},{viewZoom:0},{rayTrace:'x'},{inspector:{cut:'diag'}},{rayPlot:{scale:99}}])assert.throws(()=>S.settings({lab:bad}));
+ console.log('PASS: Render Lab view state in scene codes, old codes unchanged');
+}
 S.configure(lab,scene.world);
 const bad=structuredClone(legacy),p=Object.keys(bad.files).find(x=>x.endsWith('.r55')),b=Buffer.from(bad.files[p],'base64');for(let i=4;i<260;i+=4)if(b.readUInt32LE(i)){b.writeUInt32LE(261,i);break;}bad.files[p]=b.toString('base64');await assert.rejects(S.fromLegacy(bad,wasm,createLab),/offset table/);
 const r=await S.encode(scene,lab,{force:'xor4'}),payload=zlib.gunzipSync(r.bytes);payload[payload.length-1]^=1;await assert.rejects(S.decode(S.PREFIX+zlib.gzipSync(payload).toString('base64url'),wasm,createLab),/checksum/);console.log('PASS malformed legacy offset table and reconstructed checksum rejection');
