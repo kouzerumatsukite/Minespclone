@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, render config globals in structs
-summary: The display and output-mode globals are now `DisplayState g_display` and `OutputState g_output`; no behaviour change. Host tests pass, nosdk8266 and Arduino IRAM unchanged, espemu gameplay frame time unchanged.
----
+# V64ff — Refactor Phase 5, render config globals in structs
+
+**Timestamp:** 2026-12-25 13:47 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, render module (part 1). `display_mode`, `display_oled_addr`, `display_oled_sda/scl`,
 `display_wiring` and `output_on_oled` (`render/display_mode.h`) moved into `struct DisplayState` / `g_display`
 (`mode`, `oled_addr`, `oled_sda`, `oled_scl`, `wiring`, `output_on_oled`). `render_style`, `oled_dither`,

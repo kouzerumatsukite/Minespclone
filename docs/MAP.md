@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-25 13:46:42 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `d20f73aa98f0` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-25 13:48:03 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `363d469d69db` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -59,32 +59,32 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/world/storage.h` | 44672 | 853 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/src/world/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/src/world/physics.h` | 7241 | 155 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/src/render/renderer.h` | 4464 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
+| `firmware/minespclone/src/render/renderer.h` | 4494 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
 | `firmware/minespclone/src/render/atlas.h` | 11682 | 208 | Texture atlas tables, palette LUT, texel cache (split from renderer.h). |
-| `firmware/minespclone/src/render/sky.h` | 14219 | 197 | Sky colour and clouds (split from renderer.h). |
+| `firmware/minespclone/src/render/sky.h` | 14237 | 197 | Sky colour and clouds (split from renderer.h). |
 | `firmware/minespclone/src/render/palette.h` | 3774 | 68 | Strip buffer, RGB565 palette, initTexturesAndPalette (split from renderer.h). |
-| `firmware/minespclone/src/render/hdda.h` | 22989 | 525 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
-| `firmware/minespclone/src/render/vertical_sweep.h` | 27054 | 510 | Vertical sweep renderer (split from renderer.h). |
-| `firmware/minespclone/src/render/plane_sweep.h` | 50875 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
-| `firmware/minespclone/src/app/device_platform.h` | 33943 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/src/app/device_session.h` | 22555 | 408 | App states, config load/save, start/stop world from menu. |
-| `firmware/minespclone/src/app/device_app.h` | 23210 | 491 | appSetup / appLoop and camera command handling. |
-| `firmware/minespclone/src/ui/device_ui.h` | 13445 | 261 | UI entry (Refactor v2 Phase 4): includes the menu parts in order and keeps the pinned-status helpers, splash, caret blink, renderMenuScreen and renderFrame. |
-| `firmware/minespclone/src/ui/menu_model.h` | 21815 | 402 | UI part: menu item record, menu/status state, TFT status footer, page/state maps, descriptions, pool/view hints. |
-| `firmware/minespclone/src/ui/log_viewer.h` | 8761 | 260 | UI part: saved-log viewer (visual rows, scroll, file window) and the About screen. |
-| `firmware/minespclone/src/ui/menu_settings.h` | 39362 | 759 | UI part: MenuInput/MenuSetting, per-row value and action functions, menu_settings[] table, menuBuildItems. |
-| `firmware/minespclone/src/ui/wifi_manager.h` | 11217 | 248 | UI part: Wi-Fi manager state, scan polling, connect, password keyboard actions, page input. |
-| `firmware/minespclone/src/ui/menu_input.h` | 21710 | 458 | UI part: page enter/leave, descriptor actions, handleMenuAction, serial remote, updateMenuInput. |
-| `firmware/minespclone/src/ui/device_ui_tft.h` | 36652 | 742 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
-| `firmware/minespclone/src/ui/device_ui_oled.h` | 26659 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
-| `firmware/minespclone/src/log/device_log.h` | 35494 | 724 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
+| `firmware/minespclone/src/render/hdda.h` | 23034 | 525 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
+| `firmware/minespclone/src/render/vertical_sweep.h` | 27072 | 510 | Vertical sweep renderer (split from renderer.h). |
+| `firmware/minespclone/src/render/plane_sweep.h` | 50893 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
+| `firmware/minespclone/src/app/device_platform.h` | 34033 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/src/app/device_session.h` | 22745 | 408 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/src/app/device_app.h` | 23224 | 491 | appSetup / appLoop and camera command handling. |
+| `firmware/minespclone/src/ui/device_ui.h` | 13520 | 261 | UI entry (Refactor v2 Phase 4): includes the menu parts in order and keeps the pinned-status helpers, splash, caret blink, renderMenuScreen and renderFrame. |
+| `firmware/minespclone/src/ui/menu_model.h` | 21784 | 405 | UI part: menu item record, menu/status state, TFT status footer, page/state maps, descriptions, pool/view hints. |
+| `firmware/minespclone/src/ui/log_viewer.h` | 8803 | 260 | UI part: saved-log viewer (visual rows, scroll, file window) and the About screen. |
+| `firmware/minespclone/src/ui/menu_settings.h` | 39479 | 759 | UI part: MenuInput/MenuSetting, per-row value and action functions, menu_settings[] table, menuBuildItems. |
+| `firmware/minespclone/src/ui/wifi_manager.h` | 11690 | 250 | UI part: Wi-Fi manager state, scan polling, connect, password keyboard actions, page input. |
+| `firmware/minespclone/src/ui/menu_input.h` | 21796 | 458 | UI part: page enter/leave, descriptor actions, handleMenuAction, serial remote, updateMenuInput. |
+| `firmware/minespclone/src/ui/device_ui_tft.h` | 36911 | 742 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
+| `firmware/minespclone/src/ui/device_ui_oled.h` | 26891 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
+| `firmware/minespclone/src/log/device_log.h` | 35558 | 724 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
 | `firmware/minespclone/src/ui/device_player.h` | 9524 | 233 | Gameplay input to engineStepPhysics (V63cs). |
-| `firmware/minespclone/src/log/device_px1_bench.h` | 17248 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
+| `firmware/minespclone/src/log/device_px1_bench.h` | 17254 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/src/oled/device_oled_2bit.h` | 3649 | 68 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
 | `firmware/minespclone/src/oled/device_oled_2bit_impl.h` | 2890 | 53 | Includes grey_spi.h, grey_i2s.h, grey_session.h, grey_demo.h. OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) / I2S / I2S Async (SLC DMA) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
 | `firmware/minespclone/src/oled/grey_spi.h` | 15327 | 306 | OLED grey piece of device_oled_2bit_impl.h (Refactor v2 Phase 4): wiring, session globals, SPI FIFO + Timer1 and ESP32 DMA transports. |
 | `firmware/minespclone/src/oled/grey_i2s.h` | 12099 | 235 | OLED grey piece of device_oled_2bit_impl.h: I2S + SLC DMA transport (ESP8266). |
-| `firmware/minespclone/src/oled/grey_session.h` | 30732 | 499 | OLED grey piece of device_oled_2bit_impl.h: transport dispatch, panel commands, streams, session start/stop, present, /oled2.cfg. |
+| `firmware/minespclone/src/oled/grey_session.h` | 30752 | 499 | OLED grey piece of device_oled_2bit_impl.h: transport dispatch, panel commands, streams, session start/stop, present, /oled2.cfg. |
 | `firmware/minespclone/src/oled/grey_demo.h` | 19303 | 358 | OLED grey piece of device_oled_2bit_impl.h: SPI probe, gameplay body, tuning demo and lab. |
 | `firmware/minespclone/src/oled/oled_2bit_core.h` | 2245 | 46 | OLED grey core (V63ea, host-tested): shared preamble; includes the four pieces below in order. |
 | `firmware/minespclone/src/oled/phase_encoder.h` | 13609 | 211 | OLED grey core piece: FlashText helpers and the I2C phase encoder for the SPI FIFO. |
@@ -126,7 +126,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `web/index.html` | 250 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 34473 | 631 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17031 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
-| `tests/ui/ui_harness.cpp` | 22102 | 326 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
+| `tests/ui/ui_harness.cpp` | 22310 | 326 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
 | `tests/ui/run.sh` | 13047 | 157 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tools/paths.py` | 367 | 11 | Repository-relative firmware directory and version header for tools and workflows. |
 | `tools/release_bump.py` | 10030 | 256 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
@@ -233,9 +233,9 @@ worldGenTask:13, worldGenWorkerStart:17, appSetup:25 (T268), clearCameraInput:11
 
 menuLogSelectionHint:40 (T1545), menuTitleForState:88 (T1546), menuRenderDiagFinish:119 (T1547), drawSplashScreen:142 (T1548), wifiCaretBlinkTick:195 (T1549), renderMenuScreen:213 (T1550), renderFrame:251 (T1551)
 
-### `firmware/minespclone/src/ui/menu_model.h` (402 lines)
+### `firmware/minespclone/src/ui/menu_model.h` (405 lines)
 
-DeviceMenuItem:8, tftNameLinkOk:54 (T1784), tftStatusPageTick:60 (T1787), menuStatusSync:71 (T1788), menuContainsIgnoreCase:101 (T1789), menuSetItem:127 (T1791), menuPageForState:137 (T1792), menuStateForPage:163 (T1793), menuTftItemIdForIndex:189 (T1794), menuSetTftDescription:207 (T1795), menuPx1Hint:216 (T1797), menuPx1BenchHint:254 (T1798), menuPoolCapacity:279 (T1799), menuPoolHint:294 (T1800), menuViewHint:315 (T1801), menuViewLocked:329 (T1802), menuViewSave:336 (T1803), menuWindowBaseFor:346 (T1805), menuAssignTftDescriptions:352 (T1806), menuItemCountForState:383 (T1807), menuRowOfItem:390 (T1808), menuLabelForRow:398 (T1810)
+DeviceMenuItem:8, MenuState:15, tftNameLinkOk:59 (T1784), tftStatusPageTick:63 (T1787), menuStatusSync:74 (T1788), menuContainsIgnoreCase:104 (T1789), menuSetItem:130 (T1791), menuPageForState:140 (T1792), menuStateForPage:166 (T1793), menuTftItemIdForIndex:192 (T1794), menuSetTftDescription:210 (T1795), menuPx1Hint:219 (T1797), menuPx1BenchHint:257 (T1798), menuPoolCapacity:282 (T1799), menuPoolHint:297 (T1800), menuViewHint:318 (T1801), menuViewLocked:332 (T1802), menuViewSave:339 (T1803), menuWindowBaseFor:349 (T1805), menuAssignTftDescriptions:355 (T1806), menuItemCountForState:386 (T1807), menuRowOfItem:393 (T1808), menuLabelForRow:401 (T1810)
 
 ### `firmware/minespclone/src/ui/log_viewer.h` (260 lines)
 
@@ -245,9 +245,9 @@ menuLogReadVisualRow:8 (T1689), menuLogCountVisualRows:29 (T1690), menuLogViewRo
 
 MenuInput:20, MenuSetting:21, menuResFeatureFlip:196 (T1868), menuWifiModePick:266 (T1902), menuLogToggleCategory:339 (T1918), menuLogConvert:365 (T1936), menuLogPickStart:370 (T1937), menuLogApplyLimit:388 (T1944), menuEraseAndRestart:474 (T1958), menuSettingFor:699 (T1983), menuBuildItems:711 (T1984)
 
-### `firmware/minespclone/src/ui/wifi_manager.h` (248 lines)
+### `firmware/minespclone/src/ui/wifi_manager.h` (250 lines)
 
-wifiManagerStartScan:35 (T2015), wifiManagerPollScan:55 (T2016), wifiManagerBeginPassword:88 (T2017), wifiManagerConnectCandidate:107 (T2018), wifiKeyboardNavigate:141 (T2020), wifiKeyboardType:147 (T2022), wifiManagerKeyboardAction:151 (T2023), wifiManagerHandleInput:208 (T2024)
+WifiUiState:8, wifiManagerStartScan:37 (T2015), wifiManagerPollScan:57 (T2016), wifiManagerBeginPassword:90 (T2017), wifiManagerConnectCandidate:109 (T2018), wifiKeyboardNavigate:143 (T2020), wifiKeyboardType:149 (T2022), wifiManagerKeyboardAction:153 (T2023), wifiManagerHandleInput:210 (T2024)
 
 ### `firmware/minespclone/src/ui/menu_input.h` (458 lines)
 

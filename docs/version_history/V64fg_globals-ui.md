@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, ui menu and Wi-Fi globals in structs
-summary: The menu model and Wi-Fi manager globals are now `MenuState g_menu` and `WifiUiState g_wifi_ui`; no behaviour change. Host tests pass, IRAM unchanged, espemu gameplay frame time unchanged.
----
+# V64fg — Refactor Phase 5, ui menu and Wi-Fi globals in structs
+
+**Timestamp:** 2026-12-25 13:47 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, ui module (part 1). In `ui/menu_model.h`, 28 file-scope variables (menu console, dirty flags,
 log paths and file list, status snapshot, live console rows, memory-diag and memory-view page state, TFT status page)
 moved into `struct MenuState` / `g_menu`. In `ui/wifi_manager.h`, 18 variables (scan state, results, keyboard and

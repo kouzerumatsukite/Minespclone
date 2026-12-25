@@ -1,3 +1,13 @@
+# V64fg — Refactor Phase 5, ui menu and Wi-Fi globals in structs
+**Timestamp:** 2026-12-25 13:47 WITA (UTC+08:00)
+The menu model and Wi-Fi manager globals are now `MenuState g_menu` and `WifiUiState g_wifi_ui`; no behaviour change. Host tests pass, IRAM unchanged, espemu gameplay frame time unchanged.
+Details: [V64fg_globals-ui.md](version_history/V64fg_globals-ui.md)
+
+# V64ff — Refactor Phase 5, render config globals in structs
+**Timestamp:** 2026-12-25 13:47 WITA (UTC+08:00)
+The display and output-mode globals are now `DisplayState g_display` and `OutputState g_output`; no behaviour change. Host tests pass, nosdk8266 and Arduino IRAM unchanged, espemu gameplay frame time unchanged.
+Details: [V64ff_globals-render.md](version_history/V64ff_globals-render.md)
+
 # V64fe — Optional 80 MHz flash build for the Arduino ESP8266 firmware
 **Timestamp:** 2026-12-25 13:46 WITA (UTC+08:00)
 New PlatformIO env esp8266_160mhz_flash80 (flash read at 80 MHz); defaults stay at 40 MHz. In espemu Plane AoS runs 4.9 -> 5.5 fps, Vertical Sweep 12.5 -> 13.9 fps, HDDA 4.7 -> 4.9 fps. Not flashed.
