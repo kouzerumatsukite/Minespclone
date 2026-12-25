@@ -41,7 +41,7 @@ for ln in p.stdout:
         buf += bytes.fromhex(ev['d']).decode('latin1')
         while '\n' in buf:
             l, buf = buf.split('\n', 1)
-            if '[FCACHE]' in l or '[CHUNKS] residency' in l or '[FCACHE] tier' in l: lines.append((round(vt, 1), l)); log.write(f"{vt:8.3f} ! {l}\n")
+            if '[FCACHE]' in l or '[CHUNKS] residency' in l: lines.append((round(vt, 1), l)); log.write(f"{vt:8.3f} ! {l}\n")
             if state == 'boot' and '| page Minespclone' in l: state = 'main'; at(vt + 0.4, 'rx 0 0d')
             elif state == 'main' and '| page PLAY GAME' in l: state = 'play'; at(vt + 0.4, 'rx 0 0d')
             elif state == 'play' and '| page NEW WORLD' in l: state = 'nw'; downs = 0
@@ -63,6 +63,7 @@ for ln in p.stdout:
                 # stationary A/B at the end of the walk: same camera, chunks read from flash, then moved back into RAM
                 e0 = w0 + walk + 3.0
                 at(e0 - 1.0, cmd('/set chunks flash tstat'))
+                if mode == 'tier': at(e0 - 0.5, cmd('/set chunks flash check'))
                 at(e0 + 2.0, lambda: (globals().__setitem__('seg', []), globals().__setitem__('measuring', True)))
                 at(e0 + 10.0, lambda: (globals().__setitem__('measuring', False), segs.append(('end state', list(seg)))))
                 if mode == 'tier':

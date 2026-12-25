@@ -83,6 +83,27 @@ Wear estimate from that rate: 17 erases/min over 4 sectors is about 4 per sector
 
 ### Not done
 - Full pool slots (`SubChunk`, 240 B, plus a 120 B overflow half when it has more than 4 kinds). In the espemu world about 125 of 183 used slots are full or packed records (~30 KB) against 115 binary halves (~14 KB), so this is where most of the RAM is. It needs 256 B (two-entry) records and word-load versions of `subchunkGetVoxel` and the summaries. Inline slabs need no pool space (the reference is in the column), so there is nothing to move.
-- Promote-before-recycle: a sector recycle currently unloads still-needed chunks; with 128 entries the walk above unloaded 174 of 572 moved chunks early.
 - Hardware run; real erase time and IRQ-masked stall.
 - Plane sweep proof keys (`MINESPCLONE_YSWEEP_REGION_PROOF`) name inline records by value and are not flash-tier safe.
+
+## Promote before recycle (`MINESPCLONE_FLASH_TIER_RECYCLE`, default 1 when the option is on)
+When the ring comes back to a sector, the entries still in use are saved before the erase, in this order:
+1. **Promote**: unpack and put the chunk back in the RAM pool, while the pool keeps `MINESPCLONE_FLASH_TIER_PROMOTE_FREE_HALVES` (24) halves free.
+2. **Forward**: hold the entry in RAM across the erase (up to `MINESPCLONE_FLASH_TIER_FORWARD_MAX` = 8, 128 B each) and program it again into the first entries of the fresh sector. The erase happens anyway, so no extra erase, but the next erase comes sooner because those entries are taken.
+3. **Unload** (the old behaviour) for the rest.
+`/set chunks flash check` verifies every flash-resident chunk against its entry (live bit, owner, key, check word) and every live entry against a chunk.
+
+Same 60 s sprint flight in espemu (emulator only; different builds, so the chunk sets are not identical):
+
+| | PR 207 (unload) | promote + forward (default) | forward only (promote off) |
+|---|---|---|---|
+| chunks moved to flash | 572 | 416 | 494 |
+| promoted back to RAM | 0 | 69-76 | 0 |
+| forwarded across an erase | 0 | 0 | 102 |
+| unloaded early | 174 | 0 | 79 |
+| sector erases in the flight (after setup) | 17 | 11-12 | 17 |
+| average frame time | 65.2 ms | 62.6 ms | 64.6 ms |
+| live entries at the end, pool free slots | 81-92, 39-48 | 87-89, 40-51 | 88, 4-18 |
+| `check` | not run | refs=live, bad=0 | refs=live, bad=0 |
+
+Promotion needs free pool halves, so with a full pool (the forward-only column) forwarding takes over and the early unloads drop from 174 to 79 at the cost of the same number of erases per move.
