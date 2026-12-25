@@ -28,14 +28,14 @@ static void pump(uint32_t ms) { for (uint32_t i = 0; i < ms; ++i) { ++g_mock_mil
 
 int main() {
   setDefaultConfig();
-  usbhost::mock_xfer = fakeXfer; usbhost::mock_reset = fakeReset;
+  usbhost::g_usb.mock_xfer = fakeXfer; usbhost::g_usb.mock_reset = fakeReset;
   g_mock_millis = 1000;
 
   // 1. Off by default; the row says OFF; Select turns it on and saves 0xD1 at EEPROM +19.
   app_state = STATE_MENU_EXPERIMENTAL; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_USB_HOST);
   CHECK(!usb_host_enabled && usbhost::state() == 0 && usbValue() == "OFF");
   handleMenuAction(0, 0, true);
-  CHECK(usb_host_enabled && usbhost::active && usbhost::state() == 1 && usbValue() == "ON");
+  CHECK(usb_host_enabled && usbhost::g_usb.active && usbhost::state() == 1 && usbValue() == "ON");
   CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 19) == 0xD1);
 
   // 2. The simulated keyboard+mouse is reset, enumerated and polled: the row says KB+MS.
@@ -65,7 +65,7 @@ int main() {
 
   // 5. Turned off: freed, keys read 0, 0xD0 saved; a saved "on" is picked up by loadConfig.
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_USB_HOST); handleMenuAction(0, 0, true);
-  CHECK(!usb_host_enabled && !usbhost::active && usbhost::mem == nullptr && usbhost::keys() == 0 && usbValue() == "OFF");
+  CHECK(!usb_host_enabled && !usbhost::g_usb.active && usbhost::g_usb.mem == nullptr && usbhost::keys() == 0 && usbValue() == "OFF");
   CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 19) == 0xD0);
   EEPROM.write(sizeof(DeviceConfigV1) + 19, 0xD1); loadConfig(); CHECK(usb_host_enabled);
   EEPROM.write(sizeof(DeviceConfigV1) + 19, 0xFF); loadConfig(); CHECK(!usb_host_enabled);   // erased = off
