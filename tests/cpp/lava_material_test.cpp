@@ -10,7 +10,7 @@ int main(){
   setDefaultConfig();applyWorldPreset(3);initTexturesAndPalette();
   fs_ready=true;worldSeed=11;generatorVersion=8;cfg.fog_enabled=false;
   cfg.show_crosshair=false;cfg.interlaced_lcd=false;sky_cloud_mode=CLOUD_OFF;
-  render_style=RS_TEXTURE;
+  g_output.render_style=RS_TEXTURE;
   assert(initNewWorld());
   assert(loadSingleSubChunk(2,0,2));assert(loadSingleSubChunk(2,1,2));
   for(int y=6;y<=9;y++)for(int z=18;z<=21;z++)assert(worldSetVoxel(22,y,z,BLOCK_LAVA));

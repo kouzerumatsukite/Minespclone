@@ -247,18 +247,18 @@ MENU_ACT(maRnPacket) {
   lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 // Display
-MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
+MENU_VAL(mvDpOutput) { outputModeName(g_output.output_mode, b, (unsigned)n); return b; }
 MENU_ACT(maDpOutput) {
-  output_mode = (uint8_t)((output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
+  g_output.output_mode = (uint8_t)((g_output.output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
   applyOutputMode(); lcd_interlace_phase = 0; saveConfig(); menuRedraw();
   oled_game_clear_pending = true;
 }
 MENU_VAL(mvDpInterlace) { return cfg.interlaced_lcd ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maDpInterlace) { (void)in; cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menuRedraw(); }
-MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)oled_brightness); }
-MENU_ACT(maDpBright) { int v = (int)oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
-MENU_VAL(mvDpInvert) { return oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
-MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)g_output.oled_brightness); }
+MENU_ACT(maDpBright) { int v = (int)g_output.oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; g_output.oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpInvert) { return g_output.oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
+MENU_ACT(maDpInvert) { (void)in; g_output.oled_invert = !g_output.oled_invert; saveConfig(); menuRedraw(); }
 // Wi-Fi
 MENU_VAL(mvWfMode) { return cfg.wifi_mode == 0 ? MENU_STR("AP+STA") : (cfg.wifi_mode == 1 ? MENU_STR("AP Only") : MENU_STR("STA Only")); }
 // The mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray

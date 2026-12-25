@@ -77,7 +77,7 @@ static void boot(int wiring, uint8_t addr) {
     panel[w].reset(); panel[w].on = (w == wiring) && PIN_SDA[w] >= 0; panel[w].addr = addr;
     panel[w].sda = PIN_SDA[w] < 0 ? 39 : PIN_SDA[w]; panel[w].scl = PIN_SCL[w] < 0 ? 38 : PIN_SCL[w];
   }
-  display_oled_sda = display_oled_scl = -1; display_oled_addr = 0x3C; cs_seen_low = cs_low_early = sck_moved = false;
+  g_display.oled_sda = g_display.oled_scl = -1; g_display.oled_addr = 0x3C; cs_seen_low = cs_low_early = sck_moved = false;
   for (int p = 0; p < 40; ++p) last_line[p] = mockPinLine(p);
   g_mock_pin_changed = onPins;
   displayDetect();
@@ -108,11 +108,11 @@ int main() {
       if (wantWiring != WIRING_DUAL) { wantWiring = WIRING_DUAL; sda = MINESPCLONE_SSD1306_SDA; scl = MINESPCLONE_SSD1306_SCL; wantAddr = 0x3C; }
 #endif
       std::printf("[DETECT] %-12s 0x%02X -> %-8s %-24s SDA %2d SCL %2d 0x%02X%s acks %d\n", w < 0 ? "nothing" : W_NAME[w], addr,
-                  displayModeName(), displayWiringName(display_wiring), (int)display_oled_sda, (int)display_oled_scl,
-                  (unsigned)display_oled_addr, displayOled2BitCapable() ? " 2-bit" : "", totalAcks());
-      CHECK(display_mode == want);
-      CHECK(display_wiring == wantWiring);
-      if (want != DISPLAY_TFT) { CHECK(display_oled_sda == sda); CHECK(display_oled_scl == scl); CHECK(display_oled_addr == wantAddr); }
+                  displayModeName(), displayWiringName(g_display.wiring), (int)g_display.oled_sda, (int)g_display.oled_scl,
+                  (unsigned)g_display.oled_addr, displayOled2BitCapable() ? " 2-bit" : "", totalAcks());
+      CHECK(g_display.mode == want);
+      CHECK(g_display.wiring == wantWiring);
+      if (want != DISPLAY_TFT) { CHECK(g_display.oled_sda == sda); CHECK(g_display.oled_scl == scl); CHECK(g_display.oled_addr == wantAddr); }
       CHECK(totalAcks() == (answers ? 1 : 0));                     // exactly the right panel answered, once
       CHECK(displayOled2BitCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_SPI_HEADER));
       CHECK(displayOledI2sCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_I2S_HEADER));   // V64ab
@@ -121,43 +121,43 @@ int main() {
   // D6/D4 is the dual pair swapped: no probe may make that panel answer, so the board falls back to TFT only.
   boot(W_SWAPPED, 0x3C); CHECK(totalAcks() == 0);
 #if MINESPCLONE_DISPLAY == 0
-  CHECK(display_wiring == WIRING_NONE && display_mode == DISPLAY_TFT);
+  CHECK(g_display.wiring == WIRING_NONE && g_display.mode == DISPLAY_TFT);
 #endif
-  boot(W_DUAL, 0x3C);   CHECK(panel[W_DUAL].acks == 1 && totalAcks() == 1 && display_wiring == WIRING_DUAL);
+  boot(W_DUAL, 0x3C);   CHECK(panel[W_DUAL].acks == 1 && totalAcks() == 1 && g_display.wiring == WIRING_DUAL);
 
   // Helper predicates.
-  display_mode = DISPLAY_OLED; CHECK(displayOledOnly() && displayHasOled() && !displayHasTft());
-  display_mode = DISPLAY_DUAL; CHECK(!displayOledOnly() && displayHasOled() && displayHasTft());
-  display_mode = DISPLAY_TFT;  CHECK(!displayOledOnly() && !displayHasOled() && displayHasTft());
+  g_display.mode = DISPLAY_OLED; CHECK(displayOledOnly() && displayHasOled() && !displayHasTft());
+  g_display.mode = DISPLAY_DUAL; CHECK(!displayOledOnly() && displayHasOled() && displayHasTft());
+  g_display.mode = DISPLAY_TFT;  CHECK(!displayOledOnly() && !displayHasOled() && displayHasTft());
 
   // One saved output mode per display kind: save on the OLED, then on the TFT, and each comes back.
   setDefaultConfig();
-  display_mode = DISPLAY_OLED; output_on_oled = true;  output_mode = 7; saveConfig();          // OLED: Grid
-  display_mode = DISPLAY_TFT;  output_on_oled = false; loadConfig(); CHECK(output_mode == 0);   // TFT never saved: Normal
-  output_mode = 4; saveConfig();                                                                  // TFT: Raysteps
-  output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
-  output_on_oled = false; loadConfig(); CHECK(output_mode == 4);
+  g_display.mode = DISPLAY_OLED; g_display.output_on_oled = true;  g_output.output_mode = 7; saveConfig();          // OLED: Grid
+  g_display.mode = DISPLAY_TFT;  g_display.output_on_oled = false; loadConfig(); CHECK(g_output.output_mode == 0);   // TFT never saved: Normal
+  g_output.output_mode = 4; saveConfig();                                                                  // TFT: Raysteps
+  g_display.output_on_oled = true;  loadConfig(); CHECK(g_output.output_mode == 7);
+  g_display.output_on_oled = false; loadConfig(); CHECK(g_output.output_mode == 4);
   // A V63br-era EEPROM (no TFT marker) keeps its OLED mode and gives the TFT the default.
   EEPROM.write(sizeof(DeviceConfigV1) + 17, 0xFF); EEPROM.commit();
-  output_on_oled = false; loadConfig(); CHECK(output_mode == 0);
-  output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
+  g_display.output_on_oled = false; loadConfig(); CHECK(g_output.output_mode == 0);
+  g_display.output_on_oled = true;  loadConfig(); CHECK(g_output.output_mode == 7);
   // V63fj: an EEPROM from before 8x8 Bayer was removed (marker 0x5D) is converted: 8x8 -> 4x4, later modes one down.
   CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 14) == 0x5E);
   for (int old = 0; old < 14; ++old) {
     EEPROM.write(sizeof(DeviceConfigV1) + 14, 0x5D); EEPROM.write(sizeof(DeviceConfigV1) + 11, (uint8_t)old); EEPROM.commit();
-    output_on_oled = true; loadConfig();
-    CHECK(output_mode == (old == 0 ? 0 : old == 1 ? 1 : old - 1));
+    g_display.output_on_oled = true; loadConfig();
+    CHECK(g_output.output_mode == (old == 0 ? 0 : old == 1 ? 1 : old - 1));
   }
-  { char nm[16]; output_mode = 1; outputModeName(1, nm, sizeof nm); CHECK(strcmp(nm, "4x4 Bayer") == 0);
+  { char nm[16]; g_output.output_mode = 1; outputModeName(1, nm, sizeof nm); CHECK(strcmp(nm, "4x4 Bayer") == 0);
     outputModeName(12, nm, sizeof nm); CHECK(strcmp(nm, "4x2 Bayer") == 0); CHECK(OUTPUT_MODE_COUNT == 13 && OUTPUT_MODE_DEFAULT == 1); }
 
   // Dual wiring: menus go to the SSD1306, the game to the TFT (full colour output list), and the OLED is left alone
   // while playing.
   {
     g_fs_root = "/tmp/mock_fs_detect"; system("rm -rf /tmp/mock_fs_detect && mkdir -p /tmp/mock_fs_detect/logs");
-    display_mode = DISPLAY_DUAL; display_wiring = WIRING_DUAL; display_oled_sda = MINESPCLONE_SSD1306_SDA; display_oled_scl = MINESPCLONE_SSD1306_SCL;
-    output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
-    CHECK(!output_on_oled && OUTPUT_MODE_COUNT == 9);
+    g_display.mode = DISPLAY_DUAL; g_display.wiring = WIRING_DUAL; g_display.oled_sda = MINESPCLONE_SSD1306_SDA; g_display.oled_scl = MINESPCLONE_SSD1306_SCL;
+    g_display.output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
+    CHECK(!g_display.output_on_oled && OUTPUT_MODE_COUNT == 9);
     CHECK(oledMenuAttachPanel());
     CHECK(oled.page != nullptr);
     setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;

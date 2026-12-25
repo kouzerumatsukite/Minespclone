@@ -40,7 +40,7 @@ static void testSeeThroughGlass() {
   cfg.show_crosshair = false;
   cfg.interlaced_lcd = false;
   sky_cloud_mode = CLOUD_OFF;
-  render_style = RS_TEXTURE;
+  g_output.render_style = RS_TEXTURE;
   CHECK(initNewWorld());
 
   // Preload the subchunks we edit (x=22 is cx=2, x=24 is cx=3; y=6..10 is sy=0..1; z=18..21 is cz=2).
@@ -115,13 +115,13 @@ static void testSeeThroughGlass() {
 
   // 4. Non-texture diagnostic style (RS_BLOCK_ID): glass remains opaque with its flat colour.
   player.x = 19.5f; player.y = 6.0f; player.z = 19.5f; player.yaw = 0.0f; player.pitch = 0.0f;
-  render_style = RS_BLOCK_ID;
+  g_output.render_style = RS_BLOCK_ID;
   const uint16_t glassFlat = styleBlockColor(BLOCK_GLASS, 255);
   for (int mode = 0; mode < 5; ++mode) {
     renderMode(mode);
     CHECK(native_framebuffer[cy * SCREEN_W + cx] == glassFlat);
   }
-  render_style = RS_TEXTURE;
+  g_output.render_style = RS_TEXTURE;
 
   // 5. Camera inside a glass block (noclip): sees straight out to the cactus wall in all 4 renderers.
   player.x = 22.5f;

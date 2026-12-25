@@ -67,8 +67,8 @@ static void uiTrace() {
   if (app_state == STATE_SPLASH) return;
   if (app_state == STATE_PLAYING) {
     char mode[20];
-    outputModeName(output_mode, mode, sizeof(mode));
-    platformLog("[UI] " MINESPCLONE_VERSION " gameplay started, shown on %s screen, output mode %u %s\n", UI_GAME_SCREEN, (unsigned)output_mode, mode);
+    outputModeName(g_output.output_mode, mode, sizeof(mode));
+    platformLog("[UI] " MINESPCLONE_VERSION " gameplay started, shown on %s screen, output mode %u %s\n", UI_GAME_SCREEN, (unsigned)g_output.output_mode, mode);
     seen_play = true;
     return;
   }

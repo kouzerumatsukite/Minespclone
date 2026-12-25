@@ -32,7 +32,7 @@ static bool i2c_parked = false;                         // I2C Park state (time 
 static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
-  const uint8_t addr = display_oled_addr;
+  const uint8_t addr = g_display.oled_addr;
   phaseTiming(transportI2s(cur.transport) ? 1000000UL : spiClockHz(cur.spi_clock));   // I2S frames do their own timing: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // Mirrored planes for the C8h scan
   stream.show_mask = showMaskFor(cur.show_mask, cur.bits); stream.hud_pages = hudPages();
@@ -97,7 +97,7 @@ static void sendSetup() {
   uint8_t tx[SETUP_CHUNK_CAP];                          // Built here, a few transactions instead of one 480 B slot
   for (unsigned i = 0; i < n; ) {
     const unsigned m = setupChunkLen(cmds, n, i);
-    const uint16_t len = buildCommands(tx, sizeof tx, display_oled_addr, cmds + i, m);
+    const uint16_t len = buildCommands(tx, sizeof tx, g_display.oled_addr, cmds + i, m);
     if (!len) { platformLog("[OLED2] ERROR | setup transaction too long\n"); return; }
     fastSendRaw(tx, len);
     i += m;
@@ -161,11 +161,11 @@ static void freeBuffers() {
 // is refused.
 static bool panelAcks() {
 #if MINESPCLONE_SSD1306_MENU
-  const bool freed = displayI2cRecover(display_oled_sda, display_oled_scl);
-  const bool ack = freed && displayI2cProbe(display_oled_sda, display_oled_scl, display_oled_addr);
+  const bool freed = displayI2cRecover(g_display.oled_sda, g_display.oled_scl);
+  const bool ack = freed && displayI2cProbe(g_display.oled_sda, g_display.oled_scl, g_display.oled_addr);
   if (ack) return true;
   platformLog("[OLED2] ERROR | panel did not answer 0x%02X on SDA %d / SCL %d; SPI grey mode refused\n",
-              (unsigned)display_oled_addr, (int)display_oled_sda, (int)display_oled_scl);
+              (unsigned)g_display.oled_addr, (int)g_display.oled_sda, (int)g_display.oled_scl);
   if (!freed) platformLog("[OLED2] (the bus stayed held low after 9 recovery clocks)\n");
   oledMenuReattach();
   return false;

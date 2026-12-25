@@ -46,7 +46,7 @@ static void appSetup() {
 #if MINESPCLONE_SSD1306_MENU
   displayDetect();                                   // OLED on the SPI header, OLED beside a TFT, or TFT only
 #endif
-  output_on_oled = displayOledOnly();
+  g_display.output_on_oled = displayOledOnly();
   outputModeSelectForDisplay();                      // the saved output mode of this display kind
 #if MINESPCLONE_SSD1306_MENU
   if (displayHasOled()) {

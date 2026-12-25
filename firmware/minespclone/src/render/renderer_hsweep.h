@@ -326,7 +326,7 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
               }
               if(block) {
                 const int axis=a.axis;
-                const bool glass=block==BLOCK_GLASS && render_style==RS_TEXTURE;
+                const bool glass=block==BLOCK_GLASS && g_output.render_style==RS_TEXTURE;
                 const int sign=axis==0?sx:axis==1?sy:sz;
                 if(!glass || !glassFaceHidden(x,y,z,axis,sign,a.steps==0)) {
                   const int32_t px=ox+int32_t((int64_t(a.t)*dx)>>16);

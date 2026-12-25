@@ -53,11 +53,11 @@ static oled2::Settings oldDefaults() {
 int main() {
   g_fs_root = "/tmp/mock_fs_oled2"; system("rm -rf /tmp/mock_fs_oled2 && mkdir -p /tmp/mock_fs_oled2");
   setDefaultConfig(); fs_ready = true;
-  display_mode = DISPLAY_TFT; app_state = STATE_MENU_EXPERIMENTAL;
+  g_display.mode = DISPLAY_TFT; app_state = STATE_MENU_EXPERIMENTAL;
   CHECK(rowOf(MENU_ITEM_EXP_OLED_SPECIAL) < 0);                          // TFT board: no row
 
-  display_mode = DISPLAY_OLED; display_wiring = WIRING_I2C_DEFAULT; output_on_oled = true;
-  display_oled_sda = MINESPCLONE_OLED_I2C_SDA; display_oled_scl = MINESPCLONE_OLED_I2C_SCL;
+  g_display.mode = DISPLAY_OLED; g_display.wiring = WIRING_I2C_DEFAULT; g_display.output_on_oled = true;
+  g_display.oled_sda = MINESPCLONE_OLED_I2C_SDA; g_display.oled_scl = MINESPCLONE_OLED_I2C_SCL;
   CHECK(oledMenuAttachPanel());
   app_state = STATE_MENU_EXPERIMENTAL;
   CHECK(rowOf(MENU_ITEM_EXP_OLED_SPECIAL) == 1);
@@ -419,7 +419,7 @@ int main() {
       const oled2::Settings back = oled2::cur;
       for (int k = 0; k < oled2::MAX_PLANES; ++k) oled2::cur.mux_high[k] = 48; oled2::cur.mux_low = 16; oled2::cur.scan_flip = 0; oled2::cur.disp_offset = 16; oled2::cur.start_line = 48;
       oled2::cur.mux_hold_us = 20000; oled2::cur.spi_clock = oled2::SPI_CLOCK_COUNT - 1;   // 80 MHz: the longest holds
-      static uint8_t want[128]; const uint8_t addr = display_oled_addr;
+      static uint8_t want[128]; const uint8_t addr = g_display.oled_addr;
       for (int mode = 0; mode < 2; ++mode) {
         oled2::cur.mux_sync = mode ? oled2::MUX_PARKW : oled2::MUX_PARK; oled2::cur.release_page = mode ? 8 : 0;
         CHECK(oled2::buildStreams());
@@ -539,7 +539,7 @@ int main() {
     oled2::saved.show_mask = 0x01; CHECK(oled2::gameplayHeapReserve() == 3U * (oled2::GAME_PLANE_BYTES + 16U));   // V63fv: no hidden-plane scratch
     oled2::saved.show_mask = 0xFF; oled2::saved.bits = 2;
     cfg.play_mode = 1; CHECK(oled2::gameplayHeapReserve() == 0); cfg.play_mode = 0;          // server mode: no grey
-    display_mode = DISPLAY_DUAL; CHECK(oled2::gameplayHeapReserve() == 0); display_mode = DISPLAY_OLED;
+    g_display.mode = DISPLAY_DUAL; CHECK(oled2::gameplayHeapReserve() == 0); g_display.mode = DISPLAY_OLED;
     // Auto pool: fewer slots with grey gameplay on, and the reserve is what it held back.
     cfg.max_pool_slots = 0; cfg.cols_xz = 5;
     g_mock_free_heap = (uint32_t)(POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + 30U * sizeof(SubChunk) + 64U);
@@ -552,7 +552,7 @@ int main() {
     oled2::saved = keepSaved; oled2::gameplay = keepGp; oled2::gameplay_failed = false; cfg = keepCfg; g_mock_free_heap = keepHeap;
   }
 
-  display_mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); display_mode = DISPLAY_OLED;
+  g_display.mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); g_display.mode = DISPLAY_OLED;
   system("rm -rf /tmp/mock_fs_oled2");
   printf("[OLED2-MENU] %s (%d failed)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;

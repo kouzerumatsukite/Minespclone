@@ -54,11 +54,11 @@ int main() {
   }
   // The display is detected at runtime. OLED-only has two extra controls.
   MenuPageDef disp;
-  display_mode = DISPLAY_OLED;
+  g_display.mode = DISPLAY_OLED;
   assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
   assert(disp.count == 7 && menuPageItemAt(disp, 4) == MENU_ITEM_DISPLAY_BRIGHTNESS);
   assert(menuPageItemAt(disp, 5) == MENU_ITEM_DISPLAY_INVERT);
-  display_mode = DISPLAY_TFT;
+  g_display.mode = DISPLAY_TFT;
   assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
   assert(disp.count == 5 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_INTERLACE);
   assert(menuPageItemAt(disp, 2) == MENU_ITEM_DISPLAY_SKY_TIME);

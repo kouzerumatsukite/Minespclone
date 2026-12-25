@@ -134,17 +134,17 @@ int main() {
   CHECK(app_state == STATE_MENU_MAIN && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_MAIN_OTHERS);
 
   // 6. On the OLED (5-row window) About also opens at the top and draws.
-  display_mode = DISPLAY_OLED; app_state = STATE_MENU_OTHERS; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_ABOUT);
+  g_display.mode = DISPLAY_OLED; app_state = STATE_MENU_OTHERS; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_ABOUT);
   handleMenuAction(0, 0, true);
   CHECK(menuLogViewRows() == deviceOledScreens::LOG_ROWS && firstVisibleRow() == "@L0");
   renderMenuScreen();
   handleMenuAction(0, 0, true); CHECK(!menu_show_file_log);
-  display_mode = DISPLAY_TFT;
+  g_display.mode = DISPLAY_TFT;
 
   // 7. V63ga: Memory diag: opens from Others, tracks peak / lowest free heap, Left/Right reset them, Select leaves;
   //    draws on both displays and refreshes every 250 ms while open.
   for (int oled = 0; oled <= 1; ++oled) {
-    display_mode = oled ? DISPLAY_OLED : DISPLAY_TFT;
+    g_display.mode = oled ? DISPLAY_OLED : DISPLAY_TFT;
     app_state = STATE_MENU_OTHERS; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_MEMORY);
     CHECK(menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OTHERS_MEMORY);
     g_mock_free_heap = 30000; memDiagReset();
@@ -201,7 +201,7 @@ int main() {
     renderMenuScreen();
   }
   if (oled_menu_canvas.pixels) { bool any = false; for (int i = 0; i < 1024; ++i) any |= oled_menu_canvas.pixels[i] != 0; CHECK(any); }
-  display_mode = DISPLAY_TFT; g_mock_free_heap = 20000;
+  g_display.mode = DISPLAY_TFT; g_mock_free_heap = 20000;
 
   // V63dr: a loud stage that comes back after quiet loop stages is not printed again ([TRACE] MENU_RENDER spam).
   { using namespace MinespcloneDiag;

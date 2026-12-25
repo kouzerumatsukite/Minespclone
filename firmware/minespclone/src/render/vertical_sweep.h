@@ -117,7 +117,7 @@ static inline uint16_t IRAM_TIER2 sweepShadePal(uint8_t block, uint8_t pal, int 
                                      int32_t t, int tu, int tv, bool fog) {
   const bool top = axis == 1 && slope < 0;
   const int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
-  if (render_style != RS_TEXTURE)
+  if (g_output.render_style != RS_TEXTURE)
     return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
   const uint16_t color = palette_lut[shade][pal];
   return fog ? blendSkyFog(color, t, slope) : color;
@@ -424,7 +424,7 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
                 break;
               }
               const uint8_t block = chunkVoxel(col,vy>>3,vx&7,vy&7,vz&7);
-              const bool glass_cutout = (block == BLOCK_GLASS && render_style == RS_TEXTURE);
+              const bool glass_cutout = (block == BLOCK_GLASS && g_output.render_style == RS_TEXTURE);
               if (glass_cutout) {
                 const int dir_sign = hitAxis == 0 ? sx : (hitAxis == 1 ? (slope < 0 ? -1 : 1) : sz);
                 if (glassFaceHidden(vx, vy, vz, hitAxis, dir_sign, enter == 0 && vy == a)) continue;

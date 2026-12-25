@@ -1,6 +1,6 @@
 #pragma once
 // Output modes: alternative ways to colour a ray hit (and the sky). The ray tracers call renderStyleHit() at their
-// single shading point and renderSky() for misses, each guarded by one `render_style != RS_TEXTURE` compare, so the
+// single shading point and renderSky() for misses, each guarded by one `g_output.render_style != RS_TEXTURE` compare, so the
 // default path costs one predictable branch per hit and nothing else. Dither/brightness/invert for the 1-bit OLED live
 // in device_oled_screens.h; this header only decides what colour each pixel gets.
 #include <stdint.h>
@@ -33,19 +33,22 @@ enum RenderStyle : uint8_t {
 enum OledDither : uint8_t { DITHER_BLUE = 0, DITHER_BAYER4 = 2, DITHER_BAYER2, DITHER_THRESHOLD, DITHER_FS,
                             DITHER_BAYER42, DITHER_BAYER24 };
 
-// output_on_oled lives in display_mode.h (decided at boot; host tools still pick it at build time).
-#define OUTPUT_ON_OLED (output_on_oled)
-#define OUTPUT_MODE_COUNT ((uint8_t)(output_on_oled ? 13 : 9))
-#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 1 : 0))   // OLED default: 4x4 Bayer (index 1)
+// g_display.output_on_oled lives in display_mode.h (decided at boot; host tools still pick it at build time).
+#define OUTPUT_ON_OLED (g_display.output_on_oled)
+#define OUTPUT_MODE_COUNT ((uint8_t)(g_display.output_on_oled ? 13 : 9))
+#define OUTPUT_MODE_DEFAULT ((uint8_t)(g_display.output_on_oled ? 1 : 0))   // OLED default: 4x4 Bayer (index 1)
 // OLED mode index saved before 8x8 Bayer was removed (EEPROM marker 0x5D) -> the list below (marker 0x5E).
 static inline uint8_t outputModeFromV1(uint8_t old) { return old == 0 ? 0 : old == 1 ? 1 : (uint8_t)(old - 1); }
 
-static uint8_t render_style = RS_TEXTURE;
-static uint8_t oled_dither = DITHER_BAYER4;
-static uint8_t output_mode = OUTPUT_MODE_DEFAULT;   // index into the TFT or OLED list, persisted in EEPROM
-static uint8_t output_mode_saved_oled = 0xFF, output_mode_saved_tft = 0xFF;   // One saved mode per display kind
-static int8_t  oled_brightness = 0;                  // -4..+4 (16 luma levels per step)
-static bool    oled_invert = false;
+struct OutputState {
+  uint8_t render_style = RS_TEXTURE;
+  uint8_t oled_dither = DITHER_BAYER4;
+  uint8_t output_mode = OUTPUT_MODE_DEFAULT;   // index into the TFT or OLED list, persisted in EEPROM
+  uint8_t output_mode_saved_oled = 0xFF, output_mode_saved_tft = 0xFF;   // One saved mode per display kind
+  int8_t  oled_brightness = 0;                 // -4..+4 (16 luma levels per step)
+  bool    oled_invert = false;
+};
+static OutputState g_output;
 
 static const char output_names_tft[9][13] PROGMEM = {
   "Normal", "Grid", "Block ID", "1x1x1 Shaded", "Raysteps", "Depth", "Face Axis", "Voxel Bounds", "Voxel Edges"};
@@ -73,7 +76,7 @@ static void edgeRelease();   // frees the pixel-neighbour rows used by the edge 
 
 // Map the persisted menu index to the style the tracer uses and (OLED) the dither the 1-bit sink uses.
 static void applyOutputMode() {
-  if (output_mode >= OUTPUT_MODE_COUNT) output_mode = OUTPUT_MODE_DEFAULT;
+  if (g_output.output_mode >= OUTPUT_MODE_COUNT) g_output.output_mode = OUTPUT_MODE_DEFAULT;
   if (OUTPUT_ON_OLED) {
     // Block ID, Shade and Distance used the 8x8 Bayer; they use the 4x4 now.
     // Shade uses the 4x2 Bayer (2x4 while V-Sweep renders, as the 4x2 output mode), with exact face levels.
@@ -83,20 +86,20 @@ static void applyOutputMode() {
     static const uint8_t dither[13] = {DITHER_BLUE, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD,
                                        DITHER_BAYER4, DITHER_BAYER42, DITHER_THRESHOLD, DITHER_THRESHOLD,
                                        DITHER_THRESHOLD, DITHER_THRESHOLD, DITHER_FS, DITHER_BAYER4, DITHER_BAYER42};
-    render_style = style[output_mode];
-    oled_dither = dither[output_mode];
+    g_output.render_style = style[g_output.output_mode];
+    g_output.oled_dither = dither[g_output.output_mode];
   } else {
     static const uint8_t style[9] = {RS_TEXTURE, RS_GRID, RS_BLOCK_ID, RS_SHADED, RS_STEPS, RS_DEPTH, RS_AXIS, RS_VBOUND, RS_VEDGE};
-    render_style = style[output_mode];
+    g_output.render_style = style[g_output.output_mode];
   }
-  if (render_style < RS_VBOUND) edgeRelease();
-  if (!(OUTPUT_ON_OLED && oled_dither == DITHER_FS)) fsRelease();
+  if (g_output.render_style < RS_VBOUND) edgeRelease();
+  if (!(OUTPUT_ON_OLED && g_output.oled_dither == DITHER_FS)) fsRelease();
 }
 
 // Pick the saved mode of the display kind in use (after loadConfig and again after display detection).
 static void outputModeSelectForDisplay() {
-  const uint8_t saved = output_on_oled ? output_mode_saved_oled : output_mode_saved_tft;
-  output_mode = saved < OUTPUT_MODE_COUNT ? saved : OUTPUT_MODE_DEFAULT;
+  const uint8_t saved = g_display.output_on_oled ? g_output.output_mode_saved_oled : g_output.output_mode_saved_tft;
+  g_output.output_mode = saved < OUTPUT_MODE_COUNT ? saved : OUTPUT_MODE_DEFAULT;
   applyOutputMode();
 }
 
@@ -142,7 +145,7 @@ static inline uint16_t styleHeat(unsigned u) {
 // shade: 0 top, 1 X side, 2 Z side, 3 bottom (the tracer's existing face index). tu/tv: 0..15 texel on the face.
 static inline uint16_t renderStyleHit(uint8_t block, uint8_t shade, int axis, int32_t dist_fp, unsigned tu, unsigned tv,
                                       int steps, int maxSteps) {
-  switch (render_style) {
+  switch (g_output.render_style) {
     case RS_GRID: {
       const bool edge = tu == 0 || tu == 15 || tv == 0 || tv == 15;     // 1/16 of a voxel face, as faceWireEdge()
       return edge ? styleBlockColor(block, style_block_mul[shade & 3]) : (uint16_t)0;
@@ -198,7 +201,7 @@ static inline uint16_t styleEdgeHit(uint8_t block, uint8_t shade, int axis, int 
   return OUTPUT_ON_OLED ? (uint16_t)0xFFFF : styleBlockColor(block, style_block_mul[shade & 3]);
 }
 static inline bool edgeDiffers(uint32_t a, uint32_t b) {
-  return render_style == RS_VBOUND ? a != b : stylePlaneOf(a) != stylePlaneOf(b);
+  return g_output.render_style == RS_VBOUND ? a != b : stylePlaneOf(a) != stylePlaneOf(b);
 }
 static void edgeRelease() {
   if (edge_key) { free(edge_key); edge_key = nullptr; }
@@ -208,7 +211,7 @@ static void edgeRelease() {
 static bool edgeBegin() {
   if (!edge_key) edge_key = (uint32_t*)malloc(128 * sizeof(uint32_t));
   if (!edge_dist) edge_dist = (uint16_t*)malloc(128 * sizeof(uint16_t));
-  if (!edge_key || !edge_dist) { edgeRelease(); render_style = RS_GRID; return false; }
+  if (!edge_key || !edge_dist) { edgeRelease(); g_output.render_style = RS_GRID; return false; }
   edge_have_prev = false;
   return true;
 }

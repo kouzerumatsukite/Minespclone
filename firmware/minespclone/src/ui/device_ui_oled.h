@@ -350,8 +350,8 @@ static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* p
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
   // The 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
-  const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
-                     : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
+  const uint8_t mode = g_output.oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
+                     : (g_output.oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : g_output.oled_dither;
   if (oled2::sessionActive()) {   // Grey gameplay, every output mode dithered to 2^N levels over N planes
     // With the output mode's own dither between neighbouring levels.
     const oled2::Planes planes = oled2::drawPlanes();
@@ -360,13 +360,13 @@ static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* p
       const int sy = y + yy - top;
       if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
       const int dy = deviceOledScreens::BODY_Y + sy;
-      if (oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
+      if (g_output.oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
         if (!fs_err) fs_err = (int16_t*)calloc(260, sizeof(int16_t));
-        if (fs_err) { greyDiffuseRow(planes, px + yy * w, dy, &fs_last_y, fs_err, oled_brightness, oled_invert); continue; }
+        if (fs_err) { greyDiffuseRow(planes, px + yy * w, dy, &fs_last_y, fs_err, g_output.oled_brightness, g_output.oled_invert); continue; }
       }
       for (int xx = 0; xx < w; ++xx) {
-        unsigned lv = deviceOledScreens::greyLevelMode(px[yy * w + xx], x + xx, dy, mode, oled_brightness, planes.n);
-        if (oled_invert) lv = topLevel - lv;
+        unsigned lv = deviceOledScreens::greyLevelMode(px[yy * w + xx], x + xx, dy, mode, g_output.oled_brightness, planes.n);
+        if (g_output.oled_invert) lv = topLevel - lv;
         planes.set(x + xx, dy, lv);
       }
     }
@@ -376,15 +376,15 @@ static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* p
     const int sy = y + yy - top;
     if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
     const int dy = deviceOledScreens::BODY_Y + sy;
-    if (oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
+    if (g_output.oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
       if (!fs_err) fs_err = (int16_t*)calloc(260, sizeof(int16_t));
       if (fs_err) {
-        deviceOledScreens::fsDiffuseRow(oled_menu_canvas, px + yy * w, dy, &fs_last_y, fs_err, oled_brightness, oled_invert);
+        deviceOledScreens::fsDiffuseRow(oled_menu_canvas, px + yy * w, dy, &fs_last_y, fs_err, g_output.oled_brightness, g_output.oled_invert);
         continue;
       }
     }
     for (int xx = 0; xx < w; ++xx)
-      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, mode, oled_brightness, oled_invert));
+      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, mode, g_output.oled_brightness, g_output.oled_invert));
   }
 }
 

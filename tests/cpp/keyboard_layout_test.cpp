@@ -360,11 +360,11 @@ int main() {
       std::printf("[KB] Wi-Fi page %d: TFT calls after a log line + status update: %ld\n", page, lcd.bus_ops);
       CHECK(lcd.bus_ops == 0 && !menu_console_dirty && !menu_status_dirty);
     }
-    const uint8_t savedMode = display_mode; display_mode = DISPLAY_OLED;
+    const uint8_t savedMode = g_display.mode; g_display.mode = DISPLAY_OLED;
     menu_dirty = false; platformLog("[WIFI] test line\n");
     CHECK(menu_console_dirty && !menu_dirty);
     menu_show_log = true; platformLog("[WIFI] test line\n"); CHECK(menu_dirty);
-    menu_show_log = false; menu_dirty = false; display_mode = savedMode;
+    menu_show_log = false; menu_dirty = false; g_display.mode = savedMode;
   }
   std::printf(fails ? "[KB] %d failed checks\n" : "[KB] ok\n", fails);
   return fails ? 1 : 0;

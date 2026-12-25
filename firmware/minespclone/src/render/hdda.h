@@ -325,7 +325,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       const uint8_t block = chunkVoxel(col,sy,vx&7,ly,vz&7);
 
       if (block != BLOCK_AIR) {
-        const bool glass_cutout = (!out_hit && block == BLOCK_GLASS && render_style == RS_TEXTURE);
+        const bool glass_cutout = (!out_hit && block == BLOCK_GLASS && g_output.render_style == RS_TEXTURE);
         if (glass_cutout) {
           const int dir_sign = hit_axis == 0 ? stepX : (hit_axis == 1 ? stepY : stepZ);
           if (glassFaceHidden(vx, vy, vz, hit_axis, dir_sign, steps_used == 0)) goto advance_ray_step;
@@ -364,8 +364,8 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
         LAB_RAY_TEXTURE(pal_idx);
-        if (render_style != RS_TEXTURE) {
-          if (render_style >= RS_VBOUND)
+        if (g_output.render_style != RS_TEXTURE) {
+          if (g_output.render_style >= RS_VBOUND)
             return styleEdgeHit(block, shade, hit_axis, hit_axis == 0 ? stepX : hit_axis == 1 ? stepY : stepZ, vx, vy, vz, dist_fp);
           return renderStyleHit(block, shade, hit_axis, dist_fp, tex_u, tex_v, steps_used, max_steps);
         }
@@ -453,7 +453,7 @@ static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(
   const int y_step = interlaced ? 2 : 1;
   const int y_start = interlaced ? (field_phase & 1) : 0;
   const int32_t fracY = eyeY & (FP_ONE - 1);
-  const bool edgeStyle = render_style >= RS_VBOUND && edgeBegin() && render_style >= RS_VBOUND;
+  const bool edgeStyle = g_output.render_style >= RS_VBOUND && edgeBegin() && g_output.render_style >= RS_VBOUND;
   const bool clouds = cloudsActive();
   const int worldH = active_world_h;
 

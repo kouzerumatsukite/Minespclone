@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
   cfg.interlaced_lcd = false;
   cfg.fog_enabled = true;
   cfg.show_crosshair = true;
-  render_style = RS_TEXTURE;
+  g_output.render_style = RS_TEXTURE;
 
   if (!initNewWorld()) {
     std::fprintf(stderr, "initNewWorld() failed\n");

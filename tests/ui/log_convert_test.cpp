@@ -86,8 +86,8 @@ int main() {
   CHECK(row >= 0);
   menu_cursor = (int8_t)row; handleMenuAction(0, 0, true);
   CHECK(logconv::running() && logconv::st.single && logconv::st.filesTotal == 1);
-  display_mode = DISPLAY_TFT; menu_dirty = true; renderMenuScreen();              // progress screen on the TFT
-  display_mode = DISPLAY_OLED; menu_dirty = true; renderMenuScreen();             // and the OLED
+  g_display.mode = DISPLAY_TFT; menu_dirty = true; renderMenuScreen();              // progress screen on the TFT
+  g_display.mode = DISPLAY_OLED; menu_dirty = true; renderMenuScreen();             // and the OLED
   runToEnd();
   CHECK(has("session_000002.px1") && has("session_000001.txt") && has("session_000003.txt"));
   CHECK(readLog("session_000002.px1") == t2);
@@ -95,7 +95,7 @@ int main() {
   handleMenuAction(0, 0, true); CHECK(!logconv::visible() && app_state == STATE_MENU_LOG_FILES);
   menu_cursor = (int8_t)menu_log_file_count; handleMenuAction(0, 0, true);        // Back from the pick list
   CHECK(!log_pick_mode && app_state == STATE_MENU_LOG_CONVERT && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_LOG_COMPRESS_PICK);
-  display_mode = DISPLAY_TFT;
+  g_display.mode = DISPLAY_TFT;
 
   // 5. Cancel mid-file from the progress screen: the original stays, no temp file, a STOPPED result to close.
   CHECK(logconv::start(logconv::OP_COMPRESS));

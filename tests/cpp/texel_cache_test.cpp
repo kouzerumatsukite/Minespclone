@@ -67,7 +67,7 @@ int main() {
   fs_ready = true;
   cfg.interlaced_lcd = false;
   cfg.fog_enabled = true;
-  render_style = RS_TEXTURE;
+  g_output.render_style = RS_TEXTURE;
   if (!initNewWorld()) { std::printf("initNewWorld() failed\n"); return 1; }
   static uint16_t first[SCREEN_W * VIEW_H];
   const char *names[4] = { "HDDA", "V-Sweep", "Plane SoA", "Plane AoS" };
