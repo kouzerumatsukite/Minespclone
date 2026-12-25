@@ -22,5 +22,5 @@ So a board that had deliberately picked Air goes back to Fog once after flashing
 
 ## Validation
 - host tests: `tests/ui/run.sh` and `tests/cpp/run.sh` pass; `tests/javascript/run.sh` passes except `sim_look_controls_test.js`, which needs the Emscripten `web/sim.js` and fails the same way on main.
-- firmware compile: nosdk8266 only (IRAM 28,648 B, unchanged). Arduino and nonos8266 not compiled.
+- firmware compile: nosdk8266 only (IRAM 28,648 B, unchanged). Arduino (core 3.1.2) also compiles, IRAM 32,627 B unchanged; nonos8266 not compiled.
 - espemu only, not run on hardware.
