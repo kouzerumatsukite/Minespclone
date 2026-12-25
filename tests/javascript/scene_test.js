@@ -39,7 +39,7 @@ for(const h of [64,128]){
  const a=await S.decode(S.binaryArchive(await S.encode(tall,lab,{archive:{x0:-5,x1:-5,z0:-3,z1:-3}})),wasm,createLab);assert.equal(a.chunks.size,h/8);assert(S.equal(a.chunks.get(S.key(-5,top,-3)),edit));
 }
 console.log('PASS: 64/128 block portable scenes, explicit air, upper-bank edits, archives and actual engine Continue');
-// V64ez: Render Lab view state ("lab") round-trips; codes without it still decode and leave the page alone.
+// VNEXT: Render Lab view state ("lab") round-trips; codes without it still decode and leave the page alone.
 {
  const labView={night:1,clouds:2,heat:true,metricMax:77,metricAuto:false,metricGamma:2.5,rayTrace:'plane',viewZoom:'fit',plot:false,chunks:true,uiScale:85,rayPlot:{scale:9.5,auto:false,panX:-12,panY:30},inspector:{yaw:null,pitch:.4,dist:50,panX:3,panZ:-2,follow:true,renderer:'2d',fills:false,edges:true,blocks:true,grid:false,cut:'plane',cutAxis:'x',cutIndex:4,hidden:{unknown:true}}};
  const withView={...scene,settings:{...scene.settings,lab:labView}};
