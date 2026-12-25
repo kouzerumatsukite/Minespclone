@@ -1,3 +1,18 @@
+# V64fk — Refactor Phase 5, oled demo globals in one struct
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+The OLED grey-mode SPI probe, tuning demo and game demo variables are now one `oled2::DemoState g_demo`; transport and ISR state stay as they are. Host tests pass, IRAM unchanged.
+Details: [V64fk_globals-oled.md](version_history/V64fk_globals-oled.md)
+
+# V64fj — Refactor Phase 5, benchmark and Wi-Fi session globals in structs
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+Benchmark state is now `BenchState g_bench` (core) and the shared Wi-Fi candidate state is `WifiSession g_wifi_session` (app); no behaviour change. Host tests pass, Arduino IRAM unchanged.
+Details: [V64fj_globals-core-app.md](version_history/V64fj_globals-core-app.md)
+
+# V64fi — Flash tier saves live chunks before a sector is recycled
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+With MINESPCLONE_FLASH_CACHE (off by default), a flash sector about to be erased first promotes its still-needed chunks back to the RAM pool, or forwards a few across the erase, instead of unloading them; early unloads 174 -> 0 in the espemu flight. Host tests and espemu only.
+Details: [V64fi_flash-tier-promote-before-recycle.md](version_history/V64fi_flash-tier-promote-before-recycle.md)
+
 # V64fh — Flash chunk cache prototype
 **Timestamp:** 2026-12-25 13:48 WITA (UTC+08:00)
 Prototype flash chunk cache read through the memory-mapped window, plus an off-by-default nosdk8266 option (MINESPCLONE_FLASH_CACHE) that reads mirrored chunks from flash; host tests and espemu only.
