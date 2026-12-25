@@ -1,7 +1,7 @@
----
-title: Plane Sweep inlines cubeExit8 (about 4 to 8 % faster frames in espemu)
-summary: cubeExit8 is always_inline, so the Plane Sweep call sites no longer build and read back three small arrays per empty-cube jump. Same pictures (WASM parity tests pass); nosdk8266 164.4 -> 157.8 ms, Arduino 203.4 -> 187.7 ms per frame in espemu; Arduino IRAM unchanged, flash +1,648 B, nosdk8266 IRAM +164 B.
----
+# V64fl — Plane Sweep inlines cubeExit8 (about 4 to 8 % faster frames in espemu)
+
+**Timestamp:** 2026-12-25 16:29 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The espemu line profiler (`prof lines`, `scripts/line_profile_src.py`) showed that about 20 % of the executed
 instructions in a Plane AoS frame belong to the 8-cube jump: `cubeExit8()` itself, plus three arrays (`p`,
 `t`, `d`, and `sign`) that the call site fills from the lane and `cubeExit8` reads back. Making it

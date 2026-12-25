@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-25 16:29:03 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `350973b78021` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-25 16:30:00 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `4f2520a7770f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -63,11 +63,11 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/render/atlas.h` | 11682 | 208 | Texture atlas tables, palette LUT, texel cache (split from renderer.h). |
 | `firmware/minespclone/src/render/sky.h` | 14237 | 197 | Sky colour and clouds (split from renderer.h). |
 | `firmware/minespclone/src/render/palette.h` | 3774 | 68 | Strip buffer, RGB565 palette, initTexturesAndPalette (split from renderer.h). |
-| `firmware/minespclone/src/render/hdda.h` | 23362 | 531 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
+| `firmware/minespclone/src/render/hdda.h` | 23393 | 531 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
 | `firmware/minespclone/src/render/vertical_sweep.h` | 27072 | 510 | Vertical sweep renderer (split from renderer.h). |
 | `firmware/minespclone/src/render/plane_sweep.h` | 50897 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
 | `firmware/minespclone/src/app/device_platform.h` | 34033 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/src/app/device_session.h` | 22766 | 411 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/src/app/device_session.h` | 22893 | 412 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/src/app/device_app.h` | 23330 | 491 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/src/ui/device_ui.h` | 13550 | 261 | UI entry (Refactor v2 Phase 4): includes the menu parts in order and keeps the pinned-status helpers, splash, caret blink, renderMenuScreen and renderFrame. |
 | `firmware/minespclone/src/ui/menu_model.h` | 21784 | 405 | UI part: menu item record, menu/status state, TFT status footer, page/state maps, descriptions, pool/view hints. |
@@ -207,7 +207,7 @@ nightSkyColor:6 (T1371), skyColor:9 (T1372), renderSky:13 (T1373), cloudCoarse:3
 
 ### `firmware/minespclone/src/render/hdda.h` (531 lines)
 
-hddaEmptySize:31 (T1233), hddaChunkEmptySize:42 (T1234), CubeExit:67, cubeCount8:68 (T1235), cubeExit8:76 (T1236), cubeAdvance:94 (T1237), hddaSkipCube:101 (T1238), blendSkyFog:163 (T1239), __attribute__:186, traceRaySpecialized:220 (T1245), traceCrosshairRay:417 (T1246), renderRowStart:443 (T1249)
+hddaEmptySize:31 (T1233), hddaChunkEmptySize:42 (T1234), CubeExit:67, cubeCount8:68 (T1235), __attribute__:76, cubeAdvance:94 (T1237), hddaSkipCube:101 (T1238), blendSkyFog:163 (T1239), traceRaySpecialized:220 (T1245), traceCrosshairRay:417 (T1246), renderRowStart:443 (T1249)
 
 ### `firmware/minespclone/src/render/vertical_sweep.h` (510 lines)
 
@@ -221,9 +221,9 @@ __attribute__:24, PlaneScopedCarry:38, PlaneEdgeHistory:123, planeEdgeRevision:1
 
 platformHeapTraceP:31 (T326), MinespcloneSSD1306Panel:135, LGFX_SSD1306:140 (T329), displayI2cProbe:195 (T335), displayI2cRecover:220 (T336), displayFindOled:236 (T337), displayUsePins:243 (T338), displayReclaimOledPins:251 (T339), displayRestoreSerialRx:263 (T340), displayDetect:271 (T341), platformOledMenuDrawPixel:310 (T342), platformOledMenuClear:319 (T343), platformOledDirectProbe:325 (T344), platformSsd1306Clean:343 (T345), platformBeginSsd1306Menu:352 (T346), platformPresentOledMenu:369 (T347), LGFX_ESP8266_ST7735:379 (T348), platformSaveUiBegin:427, platformSaveUiProgress:429, platformIoProbe:447, platformOpen:455 (T350), platformFileWrite:467 (T351), platformFileRead:473 (T352), platformFileSize:485 (T353), platformFileTruncate:491 (T354), platformFileSeek:504 (T355), platformFileFlush:510 (T356), platformFileClose:515 (T357), platformFinishWrite:520 (T358), platformExists:525 (T359), platformMkdir:531 (T360), platformRemoveDirectory:536 (T361), platformRemove:568 (T362), platformRename:574 (T363), platformNextDirty:580 (T364), platformVisitRegionFiles:603 (T365), platformMaxFreeBlock:627 (T367), platformHeapFragPct:634 (T368), platformIramUsed:647 (T373), platformIramTotal:656 (T374), platformDramStatic:663 (T375), platformHeapTotal:673 (T377), platformFlashChipSize:682 (T378), platformFreeStack:689 (T379), platformYield:700 (T381), platformSavePollCancel:709 (T382), platformLcdPixels:733 (T385), platformPixels:743 (T388)
 
-### `firmware/minespclone/src/app/device_session.h` (411 lines)
+### `firmware/minespclone/src/app/device_session.h` (412 lines)
 
-AppState:4, BenchCamera:37, WifiSession:47, deviceSelectRenderer:69 (T409), deviceSetSweepWidth:74 (T410), deviceBenchWidthAllowed:79 (T411), deviceRenderViewport:83 (T412), viewDeviceResolution:104 (T414), viewApplyConfig:122 (T415), viewRequestedPool:131 (T416), viewRemotePoolAllowed:134 (T417), viewSetRemotePool:137 (T418), viewPrepareWorld:144 (T419), viewLogWorldAllocation:154 (T420), viewReadConfig:161 (T421), viewWriteConfig:182 (T422), loadConfig:195 (T423), saveConfig:315 (T424), startWorldFromMenu:351 (T425), stopWorldFromMenu:385 (T426)
+AppState:4, BenchCamera:37, WifiSession:47, deviceSelectRenderer:69 (T409), deviceSetSweepWidth:74 (T410), deviceBenchWidthAllowed:79 (T411), deviceRenderViewport:83 (T412), viewDeviceResolution:104 (T414), viewApplyConfig:122 (T415), viewRequestedPool:131 (T416), viewRemotePoolAllowed:134 (T417), viewSetRemotePool:137 (T418), viewPrepareWorld:144 (T419), viewLogWorldAllocation:154 (T420), viewReadConfig:161 (T421), viewWriteConfig:182 (T422), loadConfig:195 (T423), saveConfig:316 (T424), startWorldFromMenu:352 (T425), stopWorldFromMenu:386 (T426)
 
 ### `firmware/minespclone/src/app/device_app.h` (491 lines)
 

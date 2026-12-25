@@ -1,7 +1,7 @@
----
-title: Unknown chunks default to Fog
-summary: Rays now stop at the first unloaded subchunk and draw sky by default (Settings > Engine > Chunk Loading > Unknown chunks). Boards that saved the old Air default switch to Fog once; a choice saved after this build sticks. Settled frame time is unchanged in 32-block worlds; 64-block worlds are about 5 % slower in espemu.
----
+# V64fm — Unknown chunks default to Fog
+
+**Timestamp:** 2026-12-25 16:29 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 `unknown_fog` starts at 1 (Fog) instead of 0 (Air), in the firmware and in the Render Lab / simulators (they use the same engine variable).
 
 ## What existing boards will see
