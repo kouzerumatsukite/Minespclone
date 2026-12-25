@@ -1,7 +1,7 @@
----
-title: Optional 80 MHz flash build for the Arduino ESP8266 firmware
-summary: New PlatformIO env esp8266_160mhz_flash80 (flash read at 80 MHz); defaults stay at 40 MHz. In espemu Plane AoS runs 4.9 -> 5.5 fps, Vertical Sweep 12.5 -> 13.9 fps, HDDA 4.7 -> 4.9 fps. Not flashed.
----
+# V64fe — Optional 80 MHz flash build for the Arduino ESP8266 firmware
+
+**Timestamp:** 2026-12-25 13:46 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The Arduino build reads its flash at 40 MHz, so code that runs from flash (everything except the IRAM tier) pays
 iCache refill stalls. `pio run -e esp8266_160mhz_flash80` builds the same firmware with the image header's flash
 clock set to 80 MHz. With arduino-cli the same thing is

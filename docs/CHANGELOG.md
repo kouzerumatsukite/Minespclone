@@ -1,3 +1,8 @@
+# V64fe — Optional 80 MHz flash build for the Arduino ESP8266 firmware
+**Timestamp:** 2026-12-25 13:46 WITA (UTC+08:00)
+New PlatformIO env esp8266_160mhz_flash80 (flash read at 80 MHz); defaults stay at 40 MHz. In espemu Plane AoS runs 4.9 -> 5.5 fps, Vertical Sweep 12.5 -> 13.9 fps, HDDA 4.7 -> 4.9 fps. Not flashed.
+Details: [V64fe_arduino-flash80-option.md](version_history/V64fe_arduino-flash80-option.md)
+
 # V64fd — nonos8266 build script writes one eboot + app image
 **Timestamp:** 2026-12-25 13:44 WITA (UTC+08:00)
 build-nonos.sh now makes build/minespclone_nonos.bin with elf2bin.py and eboot, like CI. Before, esptool elf2image wrote a 0x00000 file and an IROM file at 0x01010 that overlapped, and printed a 0x10000 file name that did not exist. AGENTS.md's espemu command now has the module's TFT offset and rotation, and its menu script reaches gameplay again. Checked by building and booting in espemu.
