@@ -919,6 +919,15 @@ function createRayInspector(lab) {
       else screenDraw();
     },
     selection: () => ({axis:axis(),index,chosen,rayLocked}),
+    plotView: () => ({scale,auto:autoZoom,panX,panY}),
+    restorePlotView(v) {
+      if (!v) return;
+      if (Number.isFinite(v.scale)) scale = clamp(v.scale,.25,32);
+      if (Number.isFinite(v.panX)) panX = v.panX;
+      if (Number.isFinite(v.panY)) panY = v.panY;
+      if (typeof v.auto === 'boolean') setAuto(v.auto);
+      draw();
+    },
     restoreSelection(v) { $('rayAxis').value=v.axis; syncAxisTiles(); index=v.index; chosen=v.chosen; rayLocked=!!v.rayLocked; $('unlockRay').disabled=!rayLocked; },
     redraw: draw
   };
@@ -944,18 +953,43 @@ function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const 
 function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
 function storedHeight(preferred){return SceneCodec.workingHeight(worldFiles(),preferred);}
 function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null;replaceWorld(embeddedDefaultScene.files);return embeddedDefaultScene;}
+function captureLabView(){
+  const v={night:lab.skyNight?.(),clouds:lab.skyClouds?lab.skyClouds():undefined,heat:metricHeatmap,metricMax:+$('metricMax').value,metricAuto:$('metricAuto').checked,metricGamma:+$('metricGamma').value,
+    rayTrace:$('rayTraceSource').value,viewZoom,plot:$('showPlot').checked,chunks:!$('chunkLab').hidden,uiScale:+$('uiScale').value,rayPlot:rayInspector.plotView()};
+  if(chunkInspector)v.inspector=chunkInspector.view();
+  if(v.inspector&&Number.isNaN(v.inspector.yaw))v.inspector.yaw=null;
+  for(const k of Object.keys(v))if(v[k]===undefined||v[k]===-1)delete v[k];
+  return v;
+}
+function applyLabView(v){
+  if(!v)return;
+  if(lab.skyNight&&(v.night===0||v.night===1))lab.skyNight(v.night);
+  if(lab.skyClouds&&v.clouds!==undefined)lab.skyClouds(v.clouds);
+  syncSkyTime();syncSkyClouds();
+  if(v.metricMax!==undefined)$('metricMax').value=String(v.metricMax);
+  if(v.metricGamma!==undefined)$('metricGamma').value=String(v.metricGamma);
+  if(v.metricAuto!==undefined){$('metricAuto').checked=v.metricAuto;$('metricMax').disabled=v.metricAuto;}
+  if(v.rayTrace!==undefined)$('rayTraceSource').value=v.rayTrace;
+  if(v.uiScale!==undefined){$('uiScale').value=String(v.uiScale);$('uiScale').oninput();}
+  if(v.heat!==undefined)selectMetricPalette(v.heat);
+  if(v.viewZoom!==undefined)setViewZoom(v.viewZoom);
+  if(v.plot!==undefined){$('showPlot').checked=v.plot;$('showPlot').onchange();}
+  if(v.chunks!==undefined)setChunkInspectorVisible(v.chunks);
+  if(v.rayPlot)rayInspector.restorePlotView(v.rayPlot);
+  if(v.inspector&&chunkInspector)chunkInspector.setView(v.inspector);
+}
 function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
   if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(!el||v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else if(id==='mode'){
       const [m,w]=String(v).split(',').map(Number);
       el.value=m===0?'0,4':m===1?'1,'+([4,8,16,32,64,128].includes(w)?w:32):m===4?'4,16':m===3?'3,16':'2,16';
     }else el.value=v;}
   if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
-  $('uiScale').oninput();$('showPlot').onchange();}
+  $('uiScale').oninput();$('showPlot').onchange();applyLabView(data.lab);}
 function captureScene(){
   if(resizeTimer!==null)applyLiveLimits(true);
   if(!lab.saveScene())throw Error('World save failed');
   const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
-  return {version:1,worldHeight:activeHeight(),files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
+  return {version:1,worldHeight:activeHeight(),files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui,lab:captureLabView()};
 }
 let sceneBusy=false;
 const sceneActionIds=['saveScene','copyScene','importScene','importFile','exportArchive','reload','deleteScene'];
@@ -999,7 +1033,7 @@ async function loadNamedScene(){
     if(!next.limits(data.limits[0],data.limits[1],Math.min(data.limits[2],maxWindowCols(scene.world.height)))||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
     next.skyNight?.(previous.skyNight?.());if(next.skyClouds&&previous.skyClouds)next.skyClouds(previous.skyClouds());lab=next;syncSkyTime();syncSkyClouds();$("worldHeight").value=String(activeHeight());if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
-    $('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
+    $('uiScale').oninput();$('showPlot').onchange();applyLabView(data.lab);$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
  }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
@@ -2186,7 +2220,7 @@ let restoringPreferences=true;
 function rememberPreferences(){
  if(!lab||!rayInspector||restoringPreferences)return;
  try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
- localStorage.setItem(preferencesKey,JSON.stringify({worldHeight:activeHeight(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyNight:lab.skyNight?.(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+ localStorage.setItem(preferencesKey,JSON.stringify({worldHeight:activeHeight(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyNight:lab.skyNight?.(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection(),lab:captureLabView()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
 }
 function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
 function restorePreferences(data){

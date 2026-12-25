@@ -704,6 +704,27 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     if(!snap||!snap.cols)return;
     view.dist=defaultDistance();view.panX=view.panZ=0;hover=-1;save();draw();
   }
+  // Scene view (VNEXT): setView restores a view captured with view(); unknown or ill-typed fields are ignored.
+  function setView(v){
+    if(!v||typeof v!=='object')return false;
+    const num=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b;
+    if(v.yaw===null)view.yaw=NaN;else if(num(v.yaw,-1e6,1e6))view.yaw=v.yaw;
+    if(num(v.pitch,-4,4))view.pitch=clampOrbitPitch(v.pitch);
+    if(num(v.dist,0,1e6))view.dist=v.dist;
+    if(num(v.panX,-1e6,1e6))view.panX=v.panX;
+    if(num(v.panZ,-1e6,1e6))view.panZ=v.panZ;
+    for(const k of ['follow','fills','edges','blocks','grid'])if(typeof v[k]==='boolean')view[k]=v[k];
+    if(v.renderer==='2d'||v.renderer==='webgl')view.renderer=v.renderer;
+    if(['none','low','high','plane'].includes(v.cut))view.cut=v.cut;
+    if(['x','y','z'].includes(v.cutAxis))view.cutAxis=v.cutAxis;
+    if(Number.isInteger(v.cutIndex)&&v.cutIndex>=0&&v.cutIndex<=100000)view.cutIndex=v.cutIndex;
+    if(v.hidden&&typeof v.hidden==='object')for(const k of Object.keys(view.hidden))delete view.hidden[k],0;
+    if(v.hidden&&typeof v.hidden==='object')for(const k of Object.keys(v.hidden))if(typeof v.hidden[k]==='boolean'&&/^\w{1,24}$/.test(k))view.hidden[k]=v.hidden[k];
+    if(follow)follow.checked=view.follow;
+    if(renderer)renderer.value=view.renderer;
+    if(!view.blocks||!canDrawBlocks()){voxCells=voxMesh=null;voxKey='';}
+    save();syncRenderer();if(snap&&view.blocks)pullVoxels(true);syncControls();draw();return true;
+  }
   function resetView(){
     view.yaw=snap&&!view.follow?snap.player.yaw+Math.PI:0;view.pitch=.62;
     resetFrame();
@@ -720,7 +741,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
       if(s&&view.blocks)pullVoxels(!!force);
       syncFeatures();draw();
     },
-    redraw:draw, resetView, features:featureMask, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
+    redraw:draw, resetView, setView, features:featureMask, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
     blocks:()=>voxMesh?{faces:voxMesh.faces,exposed:voxMesh.exposed,capped:voxMesh.capped,dirs:voxMesh.dirs.map(d=>d.count),version:voxMesh.version,

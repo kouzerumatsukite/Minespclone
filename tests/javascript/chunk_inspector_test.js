@@ -363,6 +363,14 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     ci.refresh(true);
     assert(!blocksToggle.disabled);
   }
+  // VNEXT: setView restores a captured view (scene codes) and rejects ill-typed fields.
+  {
+    const a=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''},follow:{checked:false}},{getItem:()=>null,setItem(){}});
+    a.refresh(true);
+    assert(a.setView({yaw:1.25,pitch:.3,dist:42,panX:2,panZ:-3,follow:true,fills:false,cut:'high',cutAxis:'x',cutIndex:2,hidden:{inline:true},pitch2:'x',renderer:'bogus',edges:'no'}));
+    const v=a.view();assert.equal(v.yaw,1.25);assert.equal(v.dist,42);assert.equal(v.follow,true);assert.equal(v.fills,false);assert.equal(v.cut,'high');assert.equal(v.cutAxis,'x');assert.equal(v.hidden.inline,true);assert.equal(v.edges,true);assert.notEqual(v.renderer,'bogus');
+    assert.equal(a.setView(null),false);
+  }
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
   console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence, chunk loading switches`);
