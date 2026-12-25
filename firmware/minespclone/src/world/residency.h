@@ -103,9 +103,9 @@ static inline bool resEvictedLately(int cx, int sy, int cz, bool this_tick_only)
 static uint16_t res_evict_unseen = 0, res_evict_seen = 0, res_evict_dirty = 0;   // view-order evictions since start
 // R5: Background saves of the edge the next ring shift drops, and subchunks a shift still had to save itself.
 static uint16_t res_edge_presaves = 0, res_shift_saves = 0;
-// R1: Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
+// R1: Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog (default): rays stop
 // at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
-static uint8_t unknown_fog = 0;
+static uint8_t unknown_fog = 1;
 // One switch per V64 loading feature (Settings > Engine > Chunk Loading, renderlab Chunk inspector buttons).
 // All on by default. A switch that is off puts back the V63 behaviour for that part only; Load order and Unknown
 // chunks keep their own settings.

@@ -506,7 +506,7 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 - Hardware: flash R0 with V63 behaviour unchanged, play the same path, keep the capture as the baseline.
 
 **R1 — Unknown is not air.** The renderers learn to recognise unloaded space. A ray (or V-Sweep column) that reaches a subchunk whose residency is not `RESIDENT_*` treats it as unknown: with the setting on Fog it stops there and draws the fog colour (on the OLED, the fog level of the current output mode) instead of passing through.
-- A setting, "Unknown chunks: Air / Fog", keeps the old look for comparison; Air stays the default until the owner has seen Fog on the board. With Air, rays still pass through unknown subchunks as today, but they now know they crossed one.
+- A setting, "Unknown chunks: Air / Fog", keeps the old look for comparison; Fog became the default on 2026-12-25 on the owner's request (Air stays one tap away). With Air, rays still pass through unknown subchunks as today, but they now know they crossed one.
 - Each frame, the subchunks where rays first met unknown space are recorded in an 18-byte bitmap (6×6×4), which R0's hole count uses and R3 turns into load requests.
 - R1 does not change what gets loaded: it is only about drawing and recognising unknown space. Loading in response to it is R3, a separate milestone.
 - Physics is unchanged (unknown still reads as non-solid there; the spawn and collision protection already keep the player's envelope loaded).

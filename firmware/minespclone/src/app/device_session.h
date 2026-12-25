@@ -256,9 +256,10 @@ static void loadConfig() {
     sky_cloud_mode = valid ? (uint8_t)(cb & 3) : (uint8_t)CLOUD_FAST;
     sky_night_mode = valid && (cb & 4);
   }
-  {  // Unknown chunks Air / Fog, high nibble 0x90 marks it as written; erased or unknown = Air (the old look)
+  {  // Unknown chunks Air / Fog, high nibble 0x90 marks it as written, bit 1 says the choice was made on this
+     // layout (bit 0 = Fog). Erased, unknown, or an old Air-by-default byte (bit 1 clear) = Fog, the default.
     const uint8_t kb = EEPROM.read(sizeof(DeviceConfigV1)+21);
-    unknown_fog = ((kb & 0xF0) == 0x90 && (kb & 0x0F) < 2) ? (uint8_t)(kb & 0x0F) : (uint8_t)0;
+    unknown_fog = ((kb & 0xF0) == 0x90 && (kb & 0x0C) == 0 && (kb & 0x02)) ? (uint8_t)(kb & 0x01) : (uint8_t)1;
   }
   {  // Load order, high nibble 0xA0 marks it as written; erased or unknown = View (the default order)
     const uint8_t ob = EEPROM.read(sizeof(DeviceConfigV1)+22);
@@ -333,7 +334,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+18,(uint8_t)(0xC0 | (g_net.portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));
-  EEPROM.write(sizeof(DeviceConfigV1)+21,(uint8_t)(0x90 | (unknown_fog & 1)));
+  EEPROM.write(sizeof(DeviceConfigV1)+21,(uint8_t)(0x92 | (unknown_fog & 1)));
   EEPROM.write(sizeof(DeviceConfigV1)+22,(uint8_t)(0xA0 | (stream_order_view & 1)));
   EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 3) | (sky_night_mode ? 4 : 0)));
   EEPROM.write(sizeof(DeviceConfigV1)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));

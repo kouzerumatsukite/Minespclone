@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {createLab}=require('../../web/lab.js'), {memoryStorage}=require('../../web/scene.js');
 async function setup(wasm){
- const lab=await createLab(wasm,memoryStorage());
+ const lab=await airLab(wasm,memoryStorage());
  lab.seed(42,7);lab.preset(4);assert(lab.scene(true));
  assert(lab.limits(255,1024,31));lab.renderOptions(72,1,0,0);lab.setPlayerMode(3);
  for(let i=0;i<180;i++)lab.step(0,0,0);
@@ -10,6 +10,7 @@ async function setup(wasm){
  assert(lab.command('/set chunks freeze true'));
  return lab;
 }
+const airLab=async(...a)=>{const l=await createLab(...a);if(l.resFeatures)l.resFeatures(l.resFeatures()&~1);return l;}; /* Unknown chunks default to Fog; these tests compare renderer output against Air-era references */
 (async()=>{
  const lab=await setup(fs.readFileSync(process.argv[2]||path.join(__dirname,'../../web/engine.wasm')));
  const old=process.argv[3]?await setup(fs.readFileSync(process.argv[3])):null;

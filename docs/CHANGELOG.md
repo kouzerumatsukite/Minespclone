@@ -1,3 +1,28 @@
+# V64fm — Unknown chunks default to Fog
+**Timestamp:** 2026-12-25 16:29 WITA (UTC+08:00)
+Rays now stop at the first unloaded subchunk and draw sky by default (Settings > Engine > Chunk Loading > Unknown chunks). Boards that saved the old Air default switch to Fog once; a choice saved after this build sticks. Settled frame time is unchanged in 32-block worlds; 64-block worlds are about 5 % slower in espemu.
+Details: [V64fm_unknown-chunks-fog-default.md](version_history/V64fm_unknown-chunks-fog-default.md)
+
+# V64fl — Plane Sweep inlines cubeExit8 (about 4 to 8 % faster frames in espemu)
+**Timestamp:** 2026-12-25 16:29 WITA (UTC+08:00)
+cubeExit8 is always_inline, so the Plane Sweep call sites no longer build and read back three small arrays per empty-cube jump. Same pictures (WASM parity tests pass); nosdk8266 164.4 -> 157.8 ms, Arduino 203.4 -> 187.7 ms per frame in espemu; Arduino IRAM unchanged, flash +1,648 B, nosdk8266 IRAM +164 B.
+Details: [V64fl_plane-aos-inline-cubeexit8.md](version_history/V64fl_plane-aos-inline-cubeexit8.md)
+
+# V64fk — Refactor Phase 5, oled demo globals in one struct
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+The OLED grey-mode SPI probe, tuning demo and game demo variables are now one `oled2::DemoState g_demo`; transport and ISR state stay as they are. Host tests pass, IRAM unchanged.
+Details: [V64fk_globals-oled.md](version_history/V64fk_globals-oled.md)
+
+# V64fj — Refactor Phase 5, benchmark and Wi-Fi session globals in structs
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+Benchmark state is now `BenchState g_bench` (core) and the shared Wi-Fi candidate state is `WifiSession g_wifi_session` (app); no behaviour change. Host tests pass, Arduino IRAM unchanged.
+Details: [V64fj_globals-core-app.md](version_history/V64fj_globals-core-app.md)
+
+# V64fi — Flash tier saves live chunks before a sector is recycled
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00)
+With MINESPCLONE_FLASH_CACHE (off by default), a flash sector about to be erased first promotes its still-needed chunks back to the RAM pool, or forwards a few across the erase, instead of unloading them; early unloads 174 -> 0 in the espemu flight. Host tests and espemu only.
+Details: [V64fi_flash-tier-promote-before-recycle.md](version_history/V64fi_flash-tier-promote-before-recycle.md)
+
 # V64fh — Flash chunk cache prototype
 **Timestamp:** 2026-12-25 13:48 WITA (UTC+08:00)
 Prototype flash chunk cache read through the memory-mapped window, plus an off-by-default nosdk8266 option (MINESPCLONE_FLASH_CACHE) that reads mirrored chunks from flash; host tests and espemu only.

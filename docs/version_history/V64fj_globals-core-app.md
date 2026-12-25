@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, benchmark and Wi-Fi session globals in structs
-summary: Benchmark state is now `BenchState g_bench` (core) and the shared Wi-Fi candidate state is `WifiSession g_wifi_session` (app); no behaviour change. Host tests pass, Arduino IRAM unchanged.
----
+# V64fj — Refactor Phase 5, benchmark and Wi-Fi session globals in structs
+
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, core and app (part 1). In `core/engine_state.h`, 13 `bench_*` variables (request, requested/cancel flags
 which stay `volatile`, active, hold, render_failed, hold_since, begin, frames, render_us, id, duration, warmup) moved into
 `struct BenchState` / `g_bench`. In `app/device_session.h`, `wifi_ui_page`, `wifi_candidate_ssid`, `wifi_password_input`,

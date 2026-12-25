@@ -1,7 +1,7 @@
----
-title: Flash tier saves live chunks before a sector is recycled
-summary: With MINESPCLONE_FLASH_CACHE (off by default), a flash sector about to be erased first promotes its still-needed chunks back to the RAM pool, or forwards a few across the erase, instead of unloading them; early unloads 174 -> 0 in the espemu flight. Host tests and espemu only.
----
+# V64fi — Flash tier saves live chunks before a sector is recycled
+
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Follow-up to the flash tier (`world/flash_tier.h`, nosdk8266 only, option off by default). When the FIFO ring returns to a sector, each entry still in use is promoted back into the RAM pool (while 24 pool halves stay free), else held in RAM across the erase and reprogrammed into the first entries of the fresh sector (up to 8, no extra erase), else its chunk is unloaded as before. Tunables: `MINESPCLONE_FLASH_TIER_RECYCLE`, `_PROMOTE_FREE_HALVES`, `_FORWARD_MAX`. New console command `/set chunks flash check` verifies every flash-resident chunk against its entry. Details and numbers: `docs/FLASH_CHUNK_CACHE.md`.
 
 ## Validation

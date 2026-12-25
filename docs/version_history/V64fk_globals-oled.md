@@ -1,7 +1,7 @@
----
-title: Refactor Phase 5, oled demo globals in one struct
-summary: The OLED grey-mode SPI probe, tuning demo and game demo variables are now one `oled2::DemoState g_demo`; transport and ISR state stay as they are. Host tests pass, IRAM unchanged.
----
+# V64fk — Refactor Phase 5, oled demo globals in one struct
+
+**Timestamp:** 2026-12-25 16:28 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 5, oled module (part 1). In `oled/grey_demo.h`, 20 file-scope variables (SPI probe
 `probe`, `probe_t0`, `probe_last`, `probe_rounds`; tuning demo `demo_row`, `dialog`, `dialog_sel`, `demo_dirty`,
 `demo_frame`, `demo_last_cycle`, `demo_before`; game demos `game_world`, `game_pool_owned`, `game_world_demo`,

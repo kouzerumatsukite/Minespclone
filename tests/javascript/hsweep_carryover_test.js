@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {createLab}=require('../../web/lab.js'),{memoryStorage}=require('../../web/scene.js');
 const wasm=fs.readFileSync(path.join(__dirname,'../../web/engine.wasm'));
 async function setup(preset,seed=42){
- const l=await createLab(wasm,memoryStorage());assert(l.seed(seed,7));assert(l.preset(preset));assert(l.scene(true));
+ const l=await airLab(wasm,memoryStorage());assert(l.seed(seed,7));assert(l.preset(preset));assert(l.scene(true));
  assert(l.limits(255,1024,31));l.skyClouds(0);l.renderOptions(72,0,0,0);l.setPlayerMode(3);
  for(let i=0;i<180;i++)l.step(0,0,0);
  return l;
@@ -22,6 +22,7 @@ function mineEdge(l){
  l.step(0,0,0,0,1);assert.notDeepEqual(l.traceRay(64,56).events.at(-1).cell,hit.cell);
  pose(l,p.yaw,p.pitch);
 }
+const airLab=async(...a)=>{const l=await createLab(...a);if(l.resFeatures)l.resFeatures(l.resFeatures()&~1);return l;}; /* Unknown chunks default to Fog; these tests compare renderer output against Air-era references */
 (async()=>{
  const l=await setup(4);pose(l,0,-.29);assert(l.command('/set chunks freeze true'));
  assert.equal(l.hsweepCache(),2);

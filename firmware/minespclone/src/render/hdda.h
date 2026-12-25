@@ -73,7 +73,7 @@ static inline int IRAM_TIER2 cubeCount8(int32_t t,int32_t d,int32_t limit) {
   if(t+d<=limit) ++n;
   return n+1;
 }
-static inline bool IRAM_TIER2 cubeExit8(const int p[3],const int step[3],
+static inline __attribute__((always_inline)) bool IRAM_TIER2 cubeExit8(const int p[3],const int step[3],
     const int32_t t[3],const int32_t d[3],int budget,CubeExit &out) {
   // Reject infinity and extreme values; guarantee t + 8*d fits int32.
   for(int a=0;a<3;++a)
