@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-25 08:26:08 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `218dd8a46d93` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-25 09:13:36 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `c0e1b75bdcc6` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -117,7 +117,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 17368 | 402 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 68261 | 1645 | Map / volumetric inspector logic (inside one IIFE). |
-| `web/scene.js` | 20948 | 112 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
+| `web/scene.js` | 22657 | 121 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
 | `web/lab.js` | 10451 | 37 | createLab: wrapper around the WASM exports. |
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2779 | 12 | Preview helper. |
@@ -365,9 +365,9 @@ decodeBase64:128, storeGet:134, storeSet:135, isTouchDevice:148, say:157, setTou
 
 hasWorkingWorld:7, readWorkingWorldLegacy:16, writeWorkingWorldLegacy:47, bin:100, worldHeight:103, syncHeightControls:104, get:111, dims:129, loc:132, ramp:136, topMaterial:139, paint:154, encodingStats:175, surface:221, heightAt:252, drawSurface:256, distribution:292, row:320, inspect:337, bounds:370, selectionBounds:378, centerSelection:381, previewBounds:396, viewKey:399, buildAtlasRaster:402, buildRaster:446, draw:541, drawAtlas:600, atlasColor:630, requestDraw:668, zoom:674, settle:682, localPoint:690, showSelection:694, clearSelection:698, validPresetVersion:813, applySeed:816, voxelAt:871, fieldAt:878, fieldColor:881, isUnderground:887, drawVoxelChanges:890, drawUnderground:909, inspectVolume:944, renderVolume:1001, renderCanvasVolume:1038, refreshSceneList:1172, syncSceneButtons:1184, invalidateSceneView:1197, compareChunks:1206, jumpToCamera:1227, attachScene:1238, detachScene:1270, drawSceneOverlay:1284, sceneTask:1339, transportLab:1353, currentScene:1356, compactCurrent:1391, loadSceneValue:1394, clampVolPan:1505
 
-### `web/scene.js` (112 lines)
+### `web/scene.js` (121 lines)
 
-equal:10, b64:11, un64:12, code64:13, uncode64:14, memoryStorage:15, concat:16, transform:17, hash:18, recordHash:19, validateWorld:20, defaults:21, settings:22, readMeta:25, workingHeight:26, writeMeta:27, configure:28, validateRecord:29, snapshotKeys:30, crc32:31, dirtyKeys:34, validateCoord:66, validateRaw:67, sorted:68, fromLegacy:69, recordHeader:82, packRows:83, groupRows:91, unpack:92, xor:93, sparse:94, validateBounds:95, encode:96, binaryArchive:99, decode:100, toLegacy:106, namedKeys:107, downloadArchive:108, camera:109
+equal:10, b64:11, un64:12, code64:13, uncode64:14, memoryStorage:15, concat:16, transform:17, hash:18, recordHash:19, validateWorld:20, defaults:21, finite:24, pick:28, labSettings:29, settings:30, readMeta:34, workingHeight:35, writeMeta:36, configure:37, validateRecord:38, snapshotKeys:39, crc32:40, dirtyKeys:43, validateCoord:75, validateRaw:76, sorted:77, fromLegacy:78, recordHeader:91, packRows:92, groupRows:100, unpack:101, xor:102, sparse:103, validateBounds:104, encode:105, binaryArchive:108, decode:109, toLegacy:115, namedKeys:116, downloadArchive:117, camera:118
 
 ### `web/lab.js` (37 lines)
 

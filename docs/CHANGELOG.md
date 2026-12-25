@@ -1,3 +1,8 @@
+# V64ez — Copy scene keeps the whole Render Lab view
+**Timestamp:** 2026-12-25 09:12 WITA (UTC+08:00)
+Scene codes now also store the chunk inspector view, ray plot pan/zoom, sky time and clouds, output metric (palette, range, gamma), trace source, view zoom, UI scale and panel visibility. Older codes still load and leave those untouched. Host tests and a headless-browser save/load round trip pass; not tried on hardware.
+Details: [V64ez_scene-view-state.md](version_history/V64ez_scene-view-state.md)
+
 # V64ey — Render Lab shows step and loading time next to render time
 **Timestamp:** 2026-12-25 08:25 WITA (UTC+08:00)
 The Render Lab header now also shows the smoothed time of the engine step (physics plus chunk loading and streaming), so it can be compared with the render time. Web lab only, engine untouched.

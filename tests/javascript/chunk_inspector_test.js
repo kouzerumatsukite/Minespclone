@@ -363,7 +363,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     ci.refresh(true);
     assert(!blocksToggle.disabled);
   }
-  // VNEXT: setView restores a captured view (scene codes) and rejects ill-typed fields.
+  // V64ez: setView restores a captured view (scene codes) and rejects ill-typed fields.
   {
     const a=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''},follow:{checked:false}},{getItem:()=>null,setItem(){}});
     a.refresh(true);

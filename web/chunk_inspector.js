@@ -704,7 +704,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     if(!snap||!snap.cols)return;
     view.dist=defaultDistance();view.panX=view.panZ=0;hover=-1;save();draw();
   }
-  // Scene view (VNEXT): setView restores a view captured with view(); unknown or ill-typed fields are ignored.
+  // Scene view (V64ez): setView restores a view captured with view(); unknown or ill-typed fields are ignored.
   function setView(v){
     if(!v||typeof v!=='object')return false;
     const num=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b;
