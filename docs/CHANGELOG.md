@@ -1,3 +1,8 @@
+# V64fp — nosdk32 turns on the FPU at boot
+**Timestamp:** 2026-12-28 20:58 WITA (UTC+08:00)
+call_start_cpu0() sets CPENABLE bit 0 before anything else runs, so the first float instruction no longer raises Coprocessor0Disabled; in esp32emu nosdk32 now reaches the TFT menu without --cpenable.
+Details: [V64fp_nosdk32-cpenable.md](version_history/V64fp_nosdk32-cpenable.md)
+
 # V64fo — Renderer camera set-up in integer maths, no float in the render path
 **Timestamp:** 2026-12-28 20:49 WITA (UTC+08:00)
 engineRenderViewport(), V-Sweep, cloud drift and the residency turn timer use fixed point (CORDIC sin/cos, float inputs read by their bits), so a frame runs no FPU instruction on the ESP32 and no soft-float helper on the ESP8266; player, physics, UI, logs and the server still use float.

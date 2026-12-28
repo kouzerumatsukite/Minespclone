@@ -1,7 +1,7 @@
----
-title: nosdk32 turns on the FPU at boot
-summary: call_start_cpu0() sets CPENABLE bit 0 before anything else runs, so the first float instruction no longer raises Coprocessor0Disabled; in esp32emu nosdk32 now reaches the TFT menu without --cpenable.
----
+# V64fp — nosdk32 turns on the FPU at boot
+
+**Timestamp:** 2026-12-28 20:58 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Neither the ESP32 ROM nor the ESP-IDF 2nd-stage bootloader sets CPENABLE (ESP-IDF apps turn coprocessor 0 on
 lazily per FreeRTOS task), and `nosdk32` never did either, so the first FPU instruction (in practice the TFT menu
 font, `menuFontDrawTft`) raised Coprocessor0Disabled and the ROM vector had no handler. `call_start_cpu0()` now
