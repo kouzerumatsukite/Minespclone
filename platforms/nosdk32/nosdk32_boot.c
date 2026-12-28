@@ -603,6 +603,12 @@ uint32_t nosdk_max_free_block(void) {
 
 // ---- Bare-metal entry point (invoked by ESP32 ROM / 2nd-stage bootloader) ----
 void call_start_cpu0(void) {
+  // 0. Turn on the FPU (coprocessor 0). Neither the ROM nor the ESP-IDF 2nd-stage bootloader sets CPENABLE (ESP-IDF
+  // apps enable it lazily per FreeRTOS task), so the first float instruction would raise Coprocessor0Disabled.
+  // Set before anything that may use float, C++ constructors included. There are no interrupt handlers here, so
+  // the FPU registers need no saving.
+  __asm__ __volatile__("movi a2, 1\n\twsr a2, cpenable\n\trsync" ::: "a2", "memory");
+
   // 1. Disable RTC, TIMG0, and TIMG1 watchdogs
   RTC_CNTL_WDTWPROTECT_REG = WDT_UNLOCK_KEY;
   RTC_CNTL_WDTCONFIG0_REG = 0;
