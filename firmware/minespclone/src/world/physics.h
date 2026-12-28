@@ -1,7 +1,7 @@
 #pragma once
 // Player movement, collision, interaction and streaming updates.
 static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move_strafe, bool sprint_req, bool jump_req, bool mine_req, bool place_req, bool fly_sprint_req=false) {
-  cloudDriftStep(dt);   // Clouds move with game time
+  cloudDriftStep(!(dt > 0.0f) ? 0u : dt > 0.25f ? 250000u : (uint32_t)(dt * 1000000.0f + 0.5f));   // Clouds move with game time
   if (player.pitch > 1.25f)  player.pitch = 1.25f;
   if (player.pitch < -1.25f) player.pitch = -1.25f;
 

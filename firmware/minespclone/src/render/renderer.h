@@ -18,6 +18,7 @@ static RenderProf render_prof = {};
 #include "sky.h"
 #include "palette.h"
 #include "hdda.h"
+#include "camera_fixed.h"
 #include "vertical_sweep.h"
 #include "plane_sweep.h"
 
@@ -27,39 +28,11 @@ static void engineRenderViewport() {
   resFrameBegin();   // R0
   cloudFrameSetup();   // Clouds anchored to world coordinates
   rebuildRenderYBounds();
-  const float cp = cosf(player.pitch);
-  const float sp = sinf(player.pitch);
-  const float cy = cosf(player.yaw);
-  const float sy = sinf(player.yaw);
-
-  const float fov_scale = cfg.fov_pct * 0.01f;
-  const float aspect = (float)SCREEN_W / (float)VIEW_H;
-
-  const float fx = cp * cy;
-  const float fy = sp;
-  const float fz = cp * sy;
-
-  const float rx = -sy * fov_scale * aspect;
-  const float rz =  cy * fov_scale * aspect;
-
-  const float ux = -sp * cy * fov_scale;
-  const float uy =  cp * fov_scale;
-  const float uz = -sp * sy * fov_scale;
-
-  const int32_t eyeX = (int32_t)(player.x * FP_ONE);
-  const int32_t eyeY = (int32_t)((player.y + 1.62f) * FP_ONE);
-  const int32_t eyeZ = (int32_t)(player.z * FP_ONE);
-
-  const int32_t fwdX = (int32_t)(fx * 65536.0f);
-  const int32_t fwdY = (int32_t)(fy * 65536.0f);
-  const int32_t fwdZ = (int32_t)(fz * 65536.0f);
-
-  const int32_t rightStepX = (int32_t)((rx * 2.0f / SCREEN_W) * 65536.0f);
-  const int32_t rightStepZ = (int32_t)((rz * 2.0f / SCREEN_W) * 65536.0f);
-
-  const int32_t upStepX = (int32_t)((ux * 2.0f / VIEW_H) * 65536.0f);
-  const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
-  const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
+  const RenderCamera cam = renderCameraFromPlayer();
+  const int32_t eyeX = cam.eye_x, eyeY = cam.eye_y, eyeZ = cam.eye_z;
+  const int32_t fwdX = cam.fwd_x, fwdY = cam.fwd_y, fwdZ = cam.fwd_z;
+  const int32_t rightStepX = cam.right_x, rightStepZ = cam.right_z;
+  const int32_t upStepX = cam.up_x, upStepY = cam.up_y, upStepZ = cam.up_z;
 
   if (renderer_mode >= 2)
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_PLANE_SWEEP);
@@ -82,7 +55,7 @@ static void engineRenderViewport() {
       else renderPlaneSweepAoS<true,4>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
     }
   } else if (vertical_sweep) {
-    renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
+    renderVerticalSweep(cam);
   } else if (cfg.fog_enabled) {
     renderStripsSpecialized<true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
         rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,

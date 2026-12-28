@@ -84,10 +84,10 @@ static int32_t cloud_origin_x = 0, cloud_origin_z = 0;   // world anchor (stream
 static constexpr int32_t CLOUD_DRIFT_Q20_PER_S = 671089;                  // 0.64 blocks per second
 static constexpr int32_t CLOUD_PERIOD_MASK = (128 << FP_SHIFT) - 1;      // 32 cells x 4 blocks
 static int32_t cloud_drift_x = 0;
-static inline void cloudDriftStep(float dt) {
-  if (!(dt > 0.0f)) return;
-  if (dt > 0.25f) dt = 0.25f;                                           // a long pause doesn't jump the sky
-  cloud_drift_x = (cloud_drift_x + (int32_t)(dt * (float)CLOUD_DRIFT_Q20_PER_S)) & CLOUD_PERIOD_MASK;
+static inline void cloudDriftStep(uint32_t dt_us) {
+  if (dt_us > 250000u) dt_us = 250000u;                                 // a long pause doesn't jump the sky
+  const uint32_t step = (uint32_t)(((uint64_t)dt_us * (uint32_t)CLOUD_DRIFT_Q20_PER_S) / 1000000u);
+  cloud_drift_x = (cloud_drift_x + (int32_t)step) & CLOUD_PERIOD_MASK;
 }
 
 static inline bool cloudsActive() { return sky_cloud_mode != CLOUD_OFF && g_output.render_style == RS_TEXTURE; }
