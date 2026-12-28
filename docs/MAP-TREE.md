@@ -1,12 +1,12 @@
 # Code map tree
 
-Generated 2026-12-25 17:37:36 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `15d09b27cb3d` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-28 20:57:11 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `7f8be27aa726` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
-- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1838 function bodies, 25765 edges, 84 indirect and 41 template-dependent calls left unresolved, 291 `#if` ranges not taken.
-- `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 742 function bodies, 10549 edges, 70 indirect and 46 template-dependent calls left unresolved, 145 `#if` ranges not taken.
-- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2006 function bodies, 26685 edges, 81 indirect and 44 template-dependent calls left unresolved, 294 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/src/oled/grey_i2s.h:78, firmware/minespclone/src/oled/grey_i2s.h:79, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
+- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1849 function bodies, 25898 edges, 84 indirect and 41 template-dependent calls left unresolved, 291 `#if` ranges not taken.
+- `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 753 function bodies, 10671 edges, 71 indirect and 46 template-dependent calls left unresolved, 145 `#if` ranges not taken.
+- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2017 function bodies, 26818 edges, 81 indirect and 44 template-dependent calls left unresolved, 294 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/src/oled/grey_i2s.h:78, firmware/minespclone/src/oled/grey_i2s.h:79, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
 
 Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
 
@@ -210,7 +210,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `labSkyClouds` :493 [lab] — **reads** sky_cloud_mode · **writes** sky_cloud_mode
 - `labResFeatures` :496 [lab] — **reads** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled · **writes** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled
 - `labSaveScene` :504 [lab] — **calls** saveFullWorldStateToFlash · **reads** subchunk_pool
-- `labSweepTraceSlice` :506 [lab] — **calls** cosf, memset, renderVerticalSweep, sinf, validPlaneWidth · **reads** active_world_h, cfg, nativeRays, plane_width, player, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow · **writes** cfg, nativeActive, plane_width, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo
+- `labSweepTraceSlice` :506 [lab] — **calls** memset, renderCameraFromPlayer, renderVerticalSweep, validPlaneWidth · **reads** active_world_h, cfg, nativeRays, plane_width, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow · **writes** cfg, nativeActive, plane_width, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo
 - `labPlaneTraceSlice` :517 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** active_world_h, cfg, lcd_interlace_phase, nativeRays, plane_width, renderer_mode, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow, vertical_sweep · **writes** cfg, lcd_interlace_phase, nativeActive, planeTraceAxis, planeTraceIndex, plane_width, renderer_mode, sweepTraceInfo, vertical_sweep
 - `labSweepTraceInfo` :529 [lab] — **reads** sweepTraceInfo
 - `labSweepTraceEvents` :530 [lab] — **reads** sweepTrace
@@ -446,7 +446,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/src/core/engine_state.h` · 1 `#if` ranges not taken
 
-- `cfg` :3 (global) — **read by** 120: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, finishTallMetaRecovery, fog888, generateCacti, generateSubchunk, generatorScale, generatorWaterLevel, generatorWorldHeight, handleCameraCommand, initNewWorld, inspectSavedWorldMeta, labActivePreset, labChunk, labDiagnostic, ... (query for all) · **written by** 31: applyMapPreset, applyWorldPreset, continueSavedWorld, initNewWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labScene, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwHeight, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuEnterPage, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, ... (query for all)
+- `cfg` :3 (global) — **read by** 121: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, finishTallMetaRecovery, fog888, generateCacti, generateSubchunk, generatorScale, generatorWaterLevel, generatorWorldHeight, handleCameraCommand, initNewWorld, inspectSavedWorldMeta, labActivePreset, labChunk, labDiagnostic, ... (query for all) · **written by** 31: applyMapPreset, applyWorldPreset, continueSavedWorld, initNewWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labScene, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwHeight, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuEnterPage, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, ... (query for all)
 - `browserPoolSlots` :5 (global) [lab] — **read by** labLimitInfo, labLimits, resetPoolAndGrid · **written by** labLimits
 - `worldSeed` :7 (global) — **read by** continueSavedWorld, fieldSeed, handleCameraCommand, labChunk, labMapField, labRiverDistance, labVolumeField, labWorldSeed, maNwSeed, mvNwSeed, resSummaryKeyAt, saveFullWorldStateToFlashImpl, serviceAdmin · **written by** continueSavedWorld, labChunk, labMapField, labRiverDistance, labScene, labVolumeField, maNwSeed, main, serviceAdmin, setDefaultConfig
 - `generatorVersion` :8 (global) — **read by** climateAt, continueSavedWorld, fieldSeed, generateSubchunk, generatorScale, generatorWorldHeight, handleCameraCommand, initNewWorld, labChunk, labGenerator, labMapField, labRiverDistance, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, resSummaryKeyAt, riverAvailability, saveFullWorldStateToFlashImpl, serviceAdmin, shoreType, terrainHeight, terrainLavaChamber, treeAllowed, worldPreloadSpawnArea · **written by** continueSavedWorld, labChunk, labInit, labMapField, labRiverDistance, labScene, labVolumeField, maNwStart, serviceAdmin, setDefaultConfig, startWorldFromMenu
@@ -467,7 +467,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `fs_ready` :78 (global) — **read by** deleteSavedWorldSlot, initNewWorld, loadSubChunkResultImpl, logconv::start, menuEraseAndRestart, menuLogEnsureDirectory, menuLogLoadOptions, menuLogLoadRecordSetting, menuLogScanUsage, menuLogSelectionHint, oled2::settingsLoad, oled2::settingsSave, px1bench::start, readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, serviceDirtySaveQueue, startWorldFromMenu, verifyPendingSave, worldLogRegionAccess · **written by** appSetup, labInit
 - `saved_world_exists` :79 (global) — **read by** menuEnterPage, menuLogSelectionHint, mlPlayContinue, startWorldFromMenu · **written by** deleteSavedWorldSlot, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl
 - `lcd_interlace_phase` :80 (global) — **read by** engineRenderViewport, labPlaneTraceSlice, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVerticalSweep · **written by** appLoop, engineRenderViewport, handleCameraCommand, labPlaneTraceSlice, labRender, maDpOutput, maRnPacket, maRnRenderer
-- `player` :92 (global) — **read by** 31: broadcastTelemetry, continueSavedWorld, engineRenderViewport, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labChunkInspect, labLimits, labPlayerMode, labSetPlayerMode, labStepAnalog, labSweepTraceSlice, labTraceRay, localNormalMapColor, oled2::gameWorldBegin, oled2::gameWorldEnd, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resFrameEnd, resReset, saveFullWorldStateToFlashImpl, saveQueueEdgeColumn, ... (query for all) · **written by** clearCameraInput, continueSavedWorld, dispatchSerialRemotePacket, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labLimits, labSetPlayerMode, labStepAnalog, maExDemoMode, maNwStart, oled2::gameBody, oled2::gameWorldBegin, onAsyncWsEvent, startWorldFromMenu, updatePlayer, worldHandleConsoleCommand · **address taken by** engineStepPhysics
+- `player` :92 (global) — **read by** 29: broadcastTelemetry, continueSavedWorld, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labChunkInspect, labLimits, labPlayerMode, labSetPlayerMode, labStepAnalog, labTraceRay, localNormalMapColor, oled2::gameWorldBegin, oled2::gameWorldEnd, renderCameraFromPlayer, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resYawQ16, saveFullWorldStateToFlashImpl, saveQueueEdgeColumn, streamOrderPrepare, update3DChunkStreamingImpl, ... (query for all) · **written by** clearCameraInput, continueSavedWorld, dispatchSerialRemotePacket, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labLimits, labSetPlayerMode, labStepAnalog, maExDemoMode, maNwStart, oled2::gameBody, oled2::gameWorldBegin, onAsyncWsEvent, startWorldFromMenu, updatePlayer, worldHandleConsoleCommand · **address taken by** engineStepPhysics
 
 ## `firmware/minespclone/src/core/flash_guard.h`
 
@@ -479,6 +479,17 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `flashguard::noteWritten` :71 — **calls** flashguard::probe · **reads** flashguard::state · **writes** flashguard::state · **called by** filesCopyFile, filesUploadBlock, logconv::outWrite, menuLogWriteFile, saveOneDirtySubChunk
 - `flashguard::logsAllowed` :75 — **calls** flashguard::freeBytes · **called by** menuLogAppend
 - `flashguard::savesAllowed` :76 — **calls** flashguard::freeBytes · **called by** saveFlashGate, saveOneDirtySubChunk, startWorldFromMenu
+
+## `firmware/minespclone/src/core/float_bits.h`
+
+- `u64Shl` :8 [lab] — **called by** camRoundLikeFloat, floatBitsToFixed
+- `u64Shl` :8 [device,esp8266] — **called by** camRoundLikeFloat, floatBitsToFixed
+- `u64Shr` :14 [lab] — **called by** camRoundLikeFloat
+- `u64Shr` :14 [device,esp8266] — **called by** camRoundLikeFloat
+- `floatBits` :21 — **calls** __builtin_memcpy · **called by** floatBitsToFixed
+- `floatBitsToFixed` :24 — **calls** floatBits, u64Shl · **called by** camSinCos, renderCameraFromPlayer, resYawQ16
+- `fixedWrapAngle` :43 [lab] — **called by** camSinCos, resFrameEnd, resYawQ16
+- `fixedWrapAngle` :43 [device,esp8266] — **called by** camSinCos, resFrameEnd, resYawQ16
 
 ## `firmware/minespclone/src/core/log_filter.h`
 
@@ -1217,6 +1228,16 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `texelCacheSlow` :171 — **calls** platformReadByte · **reads** texel_cache_live_ways, texel_cache_tag, texel_cache_word · **writes** texel_cache_tag, texel_cache_word · **called by** texelRead
 - `texelRead` :194 — **calls** AtlasTable::ptr, platformReadByte, texelCacheSlow · **reads** texel_cache_tag, texel_cache_word · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, sweepShade, traceRaySpecialized
 
+## `firmware/minespclone/src/render/camera_fixed.h`
+
+- `camRoundLikeFloat` :25 [lab] — **calls** u64Shl, u64Shr · **called by** renderCameraFromPlayer
+- `camRoundLikeFloat` :25 [device,esp8266] — **calls** u64Shl, u64Shr · **called by** renderCameraFromPlayer
+- `camSinCos` :46 — **calls** fixedWrapAngle, floatBitsToFixed · **called by** renderCameraFromPlayer
+- `camScaleQ30` :70 [lab] — **called by** renderCameraFromPlayer, renderVerticalSweep
+- `camScaleQ30` :70 [device,esp8266] — **called by** renderCameraFromPlayer, renderVerticalSweep
+- `camMulQ30` :77 — **called by** renderCameraFromPlayer
+- `renderCameraFromPlayer` :82 — **calls** RenderCamera::RenderCamera, camMulQ30, camRoundLikeFloat, camScaleQ30, camSinCos, floatBitsToFixed · **reads** cfg, player · **called by** engineRenderViewport, labSweepTraceSlice
+
 ## `firmware/minespclone/src/render/display_mode.h`
 
 - `g_display` :35 (global) — **read by** 27: applyOutputMode, displayDetect, displayHasOled, displayHasTft, displayModeName, displayOled2BitCapable, displayOledI2sCapable, displayOledOnly, displayReclaimOledPins, loadConfig, maDpOutput, oled2::buildStreams, oled2::panelAcks, oled2::sendSetup, oledGameplayPixels, outputModeName, outputModeSelectForDisplay, platformBeginPixels, platformBeginSsd1306Menu, platformEndPixels, platformPixels, renderStyleHit, renderVerticalSweep, saveConfig, ... (query for all) · **written by** appSetup, displayDetect, displayFindOled, displayUsePins
@@ -1339,7 +1360,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 ## `firmware/minespclone/src/render/renderer.h`
 
 - `render_prof` :9 (global) [device,esp8266] — **read by** oledGameTimingReport, oledGameplayPixels, renderVerticalSweep, sweepColumn · **written by** oledGameplayPixels, renderVerticalSweep, sweepColumn
-- `engineRenderViewport` :26 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, cosf, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, sinf, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, player, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
+- `engineRenderViewport` :27 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, rebuildRenderYBounds, renderCameraFromPlayer, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **indirect** via renderCameraFromPlayer ( ) · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
 
 ## `firmware/minespclone/src/render/renderer_hsweep.h`
 
@@ -1425,7 +1446,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `sweepAdvance` :136 — **called by** sweepColumn
 - `sweepChunkY` :145 — **calls** __builtin_ctz, chunkCoarse
 - `sweepColumn` :160 — **calls** 29: MockEsp::getCycleCount, NosdkESP::getCycleCount, __builtin_clz, __builtin_ctz, __builtin_popcount, chunkVoxel, cloudCell, cloudSetThick, cloudShade, cloudSky, getRingColumn, glassFaceHidden, labNativeHit, labSweepPending, labSweepWord, platformYield, renderSky, resNoteFirstUnknown, resNoteHole, resTouchColumn, sweepAdvance, sweepDelta, sweepShadePal, sweepTraceBegin, ... (query for all) · **reads** ESP, active_world_d, active_world_h, active_world_w, cloud_origin_x, cloud_origin_z, g_display, g_output, nativeActive, nativeColumn, nativeRays, plane_width, render_prof, render_row_hi, render_row_lo, sky_cloud_mode, sweep_diagnostics, sweep_inv_slope, sweep_slope, sweep_stats, unknown_fog · **writes** nativeRays, render_prof, sweep_stats · **indirect** via SweepRows · **template calls** 38 unresolved · **called by** renderVerticalSweep
-- `renderVerticalSweep` :459 — **calls** MockEsp::getCycleCount, NosdkESP::getCycleCount, abs, cloudRayT, cloudsActive, platformYield, renderPixels, renderPixelsClose, sweepColumn, tanf · **reads** ESP, active_world_h, cfg, g_display, lcd_interlace_phase, nativeActive, nativeColumn, render_prof, strip_buf, sweepTraceAxis, sweepTraceIndex, sweep_inv_slope, sweep_slope · **writes** render_prof, strip_buf, sweep_inv_slope, sweep_slope · **called by** engineRenderViewport, labSweepTraceSlice
+- `renderVerticalSweep` :459 — **calls** MockEsp::getCycleCount, NosdkESP::getCycleCount, abs, camScaleQ30, cloudRayT, cloudsActive, platformYield, renderPixels, renderPixelsClose, sweepColumn · **reads** ESP, active_world_h, cfg, g_display, lcd_interlace_phase, nativeActive, nativeColumn, render_prof, strip_buf, sweepTraceAxis, sweepTraceIndex, sweep_inv_slope, sweep_slope · **writes** render_prof, strip_buf, sweep_inv_slope, sweep_slope · **called by** engineRenderViewport, labSweepTraceSlice
 
 ## `firmware/minespclone/src/ui/about_sprites.h`
 
@@ -2309,37 +2330,38 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `res_sum_key` :182 (global) — **read by** memViewBuild, resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare · **written by** resReset, resSummaryShift, resSummaryStep
 - `res_predicted` :183 (global) — **read by** loadSubChunkResultImpl, memViewBuild, resReport · **written by** loadSubChunkResultImpl, resReset
 - `res_class_loads` :190 (global) — **read by** memViewBuild, resReport, resReset, update3DChunkStreamingImpl · **written by** update3DChunkStreamingImpl
-- `resColumnUnknown` :197 — **calls** chunkSubChunkResidency · **reads** active_sub_y · **called by** hsBuildTile, hsEdgeIdentity, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resColumnUnknownMask, resShiftEdgeMissing, sweepUnknown, traceRaySpecialized
-- `resColumnUnknownMask` :201 — **calls** resColumnUnknown · **reads** active_sub_y
-- `resNoteFirstUnknown` :206 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **writes** res_first_unknown · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
-- `resFirstUnknownAt` :210 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **called by** chunkInspectCell, streamOrderClass
-- `resTouchSlot` :214 [device,esp8266] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
-- `resTouchSlot` :214 [lab] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
-- `resSlotSeen` :217 [device,esp8266] — **reads** res_seen · **called by** evictForLoad
-- `resSlotSeen` :217 [lab] — **reads** res_seen · **called by** evictForLoad
-- `resSlotLoaded` :220 [device,esp8266] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
-- `resSlotLoaded` :220 [lab] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
-- `resSlotFresh` :226 [device,esp8266] — **reads** res_fresh · **called by** evictForLoad
-- `resSlotFresh` :226 [lab] — **reads** res_fresh · **called by** evictForLoad
-- `resNoteHole` :230 — **reads** res_metrics · **writes** res_metrics · **called by** sweepColumn, traceRaySpecialized
-- `resAddHoles` :235 — **reads** res_metrics · **writes** res_metrics · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `resTouchColumn` :244 — **calls** __builtin_ctz, chunkColumnNonempty, chunkInline, chunkSlot, resTouchSlot · **called by** sweepColumn
-- `resFrameBegin` :250 — **calls** memset · **reads** res_first_unknown, res_touched, window_bitmap_bytes · **writes** res_metrics · **called by** engineRenderViewport, labDiagnostic
-- `resTouchedCount` :258 — **calls** __builtin_popcount · **reads** res_touched · **called by** resFrameEnd
-- `resFrameEnd` :264 — **calls** __builtin_popcount, resSeenTurn, resTouchedCount · **reads** player, res_first_unknown, res_metrics, res_seen, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_touched, window_bitmap_bytes · **writes** res_first_unknown_count, res_seen_frames · **called by** engineRenderViewport, labDiagnostic
-- `resShiftEdgeMissing` :308 — **calls** getRingColumn, resColumnUnknown · **reads** active_cols_xz, active_sub_y, res_metrics, stream_offset_x, stream_offset_z · **called by** resStreamTickEnd
-- `resStreamTickEnd` :322 — **calls** resSeenTurn, resShiftEdgeMissing · **reads** res_metrics, res_seen_turn_ms · **called by** update3DChunkStreaming
-- `resNoteShift` :343 — **calls** memset, resSummaryShift · **reads** res_evicted, res_first_unknown, res_metrics, stream_offset_x, stream_offset_z, window_bitmap_bytes · **writes** res_first_unknown_count · **called by** shiftWorldRingImpl
-- `resReset` :360 — **calls** ResidencyMetrics::operator=, memset · **reads** player, res_class_loads, res_col_sum, res_first_unknown, res_guard_bytes, res_guard_memory, res_metrics, res_seen, res_touched, window_bitmap_bytes, window_columns · **writes** res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_evicted_cur, res_evicted_turn_ms, res_first_unknown_count, res_metrics, res_predicted, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_shift_saves, res_sum_key · **takes address** ResidencyMetrics::operator= · **called by** resetPoolAndGrid
-- `resReport` :377 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, Print::printf_P, logAllowed, resSummaryCount · **reads** Serial, res_class_loads, res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_first_unknown_count, res_metrics, res_predicted, res_shift_saves, stream_order_view, unknown_fog · **called by** worldPoolDiagReport, worldPrintChunksStatus
-- `resSummary` :403 — **reads** active_cols_xz, res_col_sum, ring_origin_cx, ring_origin_cz · **called by** resPredictEmpty, resSummaryCount, resSummaryShift, resSummaryStep, streamOrderClass, worldPreloadSpawnArea
-- `resSummaryKeyAt` :410 — **reads** active_cols_xz, active_sub_y, active_world_h, cfg, generatorVersion, worldSeed · **called by** resSummaryKey, resSummaryShift
-- `resSummaryKey` :419 — **calls** resSummaryKeyAt · **reads** ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare
-- `resComputeColumnSummary` :424 — **calls** cactusHeightAt, fieldSeed, generatorCactusLimit, generatorTreeLimit, generatorWaterLevel, generatorWorldHeight, hash2d, noiseCell, terrainHeight · **reads** cfg, generatorVersion · **indirect** via ResColumnSummary { ( uint8_t ) low , ( uint8_t ) top } · **called by** resSummaryStep
-- `resSummaryCount` :466 — **calls** resSummary · **reads** active_cols_xz, res_col_sum · **called by** memViewBuild, resReport
-- `resSummaryStep` :475 — **calls** ResColumnSummary::operator=, memset, resComputeColumnSummary, resSummary, resSummaryKey · **reads** active_cols_xz, res_col_sum, res_sum_key, stream_offset_x, stream_offset_z, window_columns · **writes** res_sum_key · **takes address** ResColumnSummary::operator= · **called by** update3DChunkStreamingImpl, worldPreloadSpawnArea
-- `resSummaryShift` :489 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
-- `resPredictEmpty` :503 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
+- `resYawQ16` :195 — **calls** fixedWrapAngle, floatBitsToFixed · **reads** player · **called by** resFrameEnd, resReset
+- `resColumnUnknown` :200 — **calls** chunkSubChunkResidency · **reads** active_sub_y · **called by** hsBuildTile, hsEdgeIdentity, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resColumnUnknownMask, resShiftEdgeMissing, sweepUnknown, traceRaySpecialized
+- `resColumnUnknownMask` :204 — **calls** resColumnUnknown · **reads** active_sub_y
+- `resNoteFirstUnknown` :209 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **writes** res_first_unknown · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
+- `resFirstUnknownAt` :213 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **called by** chunkInspectCell, streamOrderClass
+- `resTouchSlot` :217 [device,esp8266] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resTouchSlot` :217 [lab] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resSlotSeen` :220 [device,esp8266] — **reads** res_seen · **called by** evictForLoad
+- `resSlotSeen` :220 [lab] — **reads** res_seen · **called by** evictForLoad
+- `resSlotLoaded` :223 [device,esp8266] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotLoaded` :223 [lab] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotFresh` :229 [device,esp8266] — **reads** res_fresh · **called by** evictForLoad
+- `resSlotFresh` :229 [lab] — **reads** res_fresh · **called by** evictForLoad
+- `resNoteHole` :233 — **reads** res_metrics · **writes** res_metrics · **called by** sweepColumn, traceRaySpecialized
+- `resAddHoles` :238 — **reads** res_metrics · **writes** res_metrics · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `resTouchColumn` :247 — **calls** __builtin_ctz, chunkColumnNonempty, chunkInline, chunkSlot, resTouchSlot · **called by** sweepColumn
+- `resFrameBegin` :253 — **calls** memset · **reads** res_first_unknown, res_touched, window_bitmap_bytes · **writes** res_metrics · **called by** engineRenderViewport, labDiagnostic
+- `resTouchedCount` :261 — **calls** __builtin_popcount · **reads** res_touched · **called by** resFrameEnd
+- `resFrameEnd` :267 — **calls** __builtin_popcount, fixedWrapAngle, resSeenTurn, resTouchedCount, resYawQ16 · **reads** res_first_unknown, res_metrics, res_seen, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_touched, window_bitmap_bytes · **writes** res_first_unknown_count, res_seen_frames · **called by** engineRenderViewport, labDiagnostic
+- `resShiftEdgeMissing` :310 — **calls** getRingColumn, resColumnUnknown · **reads** active_cols_xz, active_sub_y, res_metrics, stream_offset_x, stream_offset_z · **called by** resStreamTickEnd
+- `resStreamTickEnd` :324 — **calls** resSeenTurn, resShiftEdgeMissing · **reads** res_metrics, res_seen_turn_ms · **called by** update3DChunkStreaming
+- `resNoteShift` :345 — **calls** memset, resSummaryShift · **reads** res_evicted, res_first_unknown, res_metrics, stream_offset_x, stream_offset_z, window_bitmap_bytes · **writes** res_first_unknown_count · **called by** shiftWorldRingImpl
+- `resReset` :362 — **calls** ResidencyMetrics::operator=, memset, resYawQ16 · **reads** res_class_loads, res_col_sum, res_first_unknown, res_guard_bytes, res_guard_memory, res_metrics, res_seen, res_touched, window_bitmap_bytes, window_columns · **writes** res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_evicted_cur, res_evicted_turn_ms, res_first_unknown_count, res_metrics, res_predicted, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_shift_saves, res_sum_key · **takes address** ResidencyMetrics::operator= · **called by** resetPoolAndGrid
+- `resReport` :379 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, Print::printf_P, logAllowed, resSummaryCount · **reads** Serial, res_class_loads, res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_first_unknown_count, res_metrics, res_predicted, res_shift_saves, stream_order_view, unknown_fog · **called by** worldPoolDiagReport, worldPrintChunksStatus
+- `resSummary` :405 — **reads** active_cols_xz, res_col_sum, ring_origin_cx, ring_origin_cz · **called by** resPredictEmpty, resSummaryCount, resSummaryShift, resSummaryStep, streamOrderClass, worldPreloadSpawnArea
+- `resSummaryKeyAt` :412 — **reads** active_cols_xz, active_sub_y, active_world_h, cfg, generatorVersion, worldSeed · **called by** resSummaryKey, resSummaryShift
+- `resSummaryKey` :421 — **calls** resSummaryKeyAt · **reads** ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare
+- `resComputeColumnSummary` :426 — **calls** cactusHeightAt, fieldSeed, generatorCactusLimit, generatorTreeLimit, generatorWaterLevel, generatorWorldHeight, hash2d, noiseCell, terrainHeight · **reads** cfg, generatorVersion · **indirect** via ResColumnSummary { ( uint8_t ) low , ( uint8_t ) top } · **called by** resSummaryStep
+- `resSummaryCount` :468 — **calls** resSummary · **reads** active_cols_xz, res_col_sum · **called by** memViewBuild, resReport
+- `resSummaryStep` :477 — **calls** ResColumnSummary::operator=, memset, resComputeColumnSummary, resSummary, resSummaryKey · **reads** active_cols_xz, res_col_sum, res_sum_key, stream_offset_x, stream_offset_z, window_columns · **writes** res_sum_key · **takes address** ResColumnSummary::operator= · **called by** update3DChunkStreamingImpl, worldPreloadSpawnArea
+- `resSummaryShift` :491 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
+- `resPredictEmpty` :505 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
 
 ## `firmware/minespclone/src/world/save_map.h`
 

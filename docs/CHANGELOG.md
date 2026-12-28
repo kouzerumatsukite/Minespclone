@@ -1,3 +1,8 @@
+# V64fo — Renderer camera set-up in integer maths, no float in the render path
+**Timestamp:** 2026-12-28 20:49 WITA (UTC+08:00)
+engineRenderViewport(), V-Sweep, cloud drift and the residency turn timer use fixed point (CORDIC sin/cos, float inputs read by their bits), so a frame runs no FPU instruction on the ESP32 and no soft-float helper on the ESP8266; player, physics, UI, logs and the server still use float.
+Details: [V64fo_renderer-integer-camera.md](version_history/V64fo_renderer-integer-camera.md)
+
 # V64fn — Refactor Phase 5, world save, pool-diagnostics and retry globals in structs
 **Timestamp:** 2026-12-25 17:37 WITA (UTC+08:00)
 World save state is now `SaveState g_save`, pool load counters `PoolDiag g_pool_diag` and the failed-chunk retry state `WorldRetryState g_world_retry`; no behaviour change. Host tests pass, Arduino IRAM unchanged.

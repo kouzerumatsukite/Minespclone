@@ -1,7 +1,7 @@
----
-title: Renderer camera set-up in integer maths, no float in the render path
-summary: engineRenderViewport(), V-Sweep, cloud drift and the residency turn timer use fixed point (CORDIC sin/cos, float inputs read by their bits), so a frame runs no FPU instruction on the ESP32 and no soft-float helper on the ESP8266; player, physics, UI, logs and the server still use float.
----
+# V64fo — Renderer camera set-up in integer maths, no float in the render path
+
+**Timestamp:** 2026-12-28 20:49 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The renderer was the only per-frame user of float maths in the render path: the camera set-up in
 `engineRenderViewport()` (four libm calls and about 30 float multiplies), `tanf()` and the step maths at the top of
 `renderVerticalSweep()`, the float time step of `cloudDriftStep()`, and the yaw difference in the residency
