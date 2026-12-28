@@ -511,7 +511,7 @@ extern "C" int labSweepTraceSlice(int axis,int index,int width){
  // Same renderVerticalSweep entry point and quantized directions as the normal renderer.
  // A full (non-interlaced) trace visits each required column once; X needs only one.
  const bool interlace=cfg.interlaced_lcd;cfg.interlaced_lcd=false;plane_width=width;
- renderVerticalSweep((int32_t)(player.x*FP_ONE),(int32_t)((player.y+1.62f)*FP_ONE),(int32_t)(player.z*FP_ONE),cosf(player.yaw),sinf(player.yaw),player.pitch,cfg.fov_pct*.01f,(float)SCREEN_W/VIEW_H);
+ renderVerticalSweep(renderCameraFromPlayer());
  cfg.interlaced_lcd=interlace;plane_width=oldWidth;nativeActive=false;sweepTraceAxis=-1;for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
 }
 extern "C" int labPlaneTraceSlice(int axis,int index,int width){

@@ -34,7 +34,7 @@ struct ResidencyMetrics {
   // 180-degree turn fill
   bool turn_active;
   uint16_t turns, turn_unfilled;
-  float turn_ref_yaw;
+  int32_t turn_ref_yaw;        // Q16 radians, wrapped to [-pi, pi]
   uint32_t turn_ref_ms, turn_start_ms;
   uint32_t turn_fill_last_ms, turn_fill_max_ms;
 };
@@ -189,7 +189,10 @@ enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_NEAR, RES_CLA
                  RES_CLASS_REST, RES_CLASS_BURIED, RES_CLASS_COUNT };
 static uint16_t res_class_loads[RES_CLASS_COUNT];
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
-static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
+static constexpr int32_t  RES_TURN_RAD_Q16   = 170394;  // 2.6 rad (~150 degrees) counts as "turned around"
+static constexpr int64_t  RES_TWO_PI_Q16     = 411775;
+// Player yaw as Q16 radians in [-pi, pi], read by its float bits (frame-end hook, no float maths).
+static inline int32_t resYawQ16() { return (int32_t)fixedWrapAngle(floatBitsToFixed(player.yaw, 16), RES_TWO_PI_Q16); }
 
 // ---- renderer hooks (hot paths: keep tiny) -----------------------------------------------------------------
 // True when subchunk sy of the column is not RESIDENT_EMPTY / RESIDENT_DATA (bit 1 of its 2-bit state).
@@ -281,17 +284,16 @@ static void resFrameEnd(uint32_t now) {
   if (m.last_holes) ++m.win_frames_with_holes;
   if (m.last_holes > m.win_holes_max) m.win_holes_max = m.last_holes;
   if (m.last_touched > m.win_touched_max) m.win_touched_max = m.last_touched;
-  // Turn timer: a yaw change of RES_TURN_RAD or more inside RES_TURN_WINDOW_MS starts it; the first frame
+  // Turn timer: a yaw change of RES_TURN_RAD_Q16 or more inside RES_TURN_WINDOW_MS starts it; the first frame
   // without holes stops it.
-  float d = player.yaw - m.turn_ref_yaw;
-  while (d > 3.14159265f) d -= 6.2831853f;
-  while (d < -3.14159265f) d += 6.2831853f;
-  if (d >= RES_TURN_RAD || d <= -RES_TURN_RAD) {
+  const int32_t yaw = resYawQ16();
+  const int32_t d = (int32_t)fixedWrapAngle((int64_t)yaw - m.turn_ref_yaw, RES_TWO_PI_Q16);
+  if (d >= RES_TURN_RAD_Q16 || d <= -RES_TURN_RAD_Q16) {
     if (m.turn_active) ++m.turn_unfilled;          // the previous turn never filled
     m.turn_active = true; m.turn_start_ms = now; ++m.turns;
-    m.turn_ref_yaw = player.yaw; m.turn_ref_ms = now;
+    m.turn_ref_yaw = yaw; m.turn_ref_ms = now;
   } else if ((uint32_t)(now - m.turn_ref_ms) > RES_TURN_WINDOW_MS) {
-    m.turn_ref_yaw = player.yaw; m.turn_ref_ms = now;
+    m.turn_ref_yaw = yaw; m.turn_ref_ms = now;
   }
   if (m.turn_active && m.last_holes == 0) {
     const uint32_t ms = now - m.turn_start_ms;
@@ -359,7 +361,7 @@ static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
 // New world, continue, pool rebuild: forget timers and window counts.
 static void resReset() {
   res_metrics = ResidencyMetrics{};
-  res_metrics.turn_ref_yaw = player.yaw;
+  res_metrics.turn_ref_yaw = resYawQ16();
   memset(res_touched, 0, sizeof(res_touched));
   memset(res_first_unknown, 0, window_bitmap_bytes);
   res_first_unknown_count = 0;

@@ -456,14 +456,14 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
   }
 }
 
-static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, float sy,
-                                float pitch, float fov, float aspect) {
+static void IRAM_TIER3 renderVerticalSweep(const RenderCamera& cam) {
+  const int32_t ex = cam.eye_x, ey = cam.eye_y, ez = cam.eye_z;
   static_assert(VIEW_H <= SCREEN_W * STRIP_LINES, "Column must fit strip buffer");
 #ifdef MINESPCLONE_YSWEEP_REGION_PROOF
   ysweep_region_stats={};ysweep_regions.begin();
 #endif
-  const int32_t slope_step = (int32_t)(2.0f*fov/VIEW_H*65536.0f + 0.5f);
-  const int32_t slope0 = (int32_t)(tanf(pitch)*65536.0f) + (VIEW_H/2)*slope_step;
+  const int32_t slope_step = cam.slope_step;
+  const int32_t slope0 = cam.tan_pitch + (VIEW_H/2)*slope_step;
   for (int y=0; y<VIEW_H; ++y) {
     const int32_t d = slope0-y*slope_step;
     sweep_slope[y] = d;
@@ -478,10 +478,10 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
     for (int y=0; y<VIEW_H; ++y) cloud_t[y] = (uint16_t)cloudRayT(ey, sweep_slope[y], sweep_inv_slope[y], 16);
   const int step = cfg.interlaced_lcd ? 2 : 1;
   const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
-  const int32_t rightX = (int32_t)(-sy*2.0f*fov*aspect/SCREEN_W*65536.0f);
-  const int32_t rightZ = (int32_t)( cy*2.0f*fov*aspect/SCREEN_W*65536.0f);
-  int32_t dx = (int32_t)(cy*65536.0f)+(start-SCREEN_W/2)*rightX;
-  int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
+  const int32_t rightX = cam.right_x;
+  const int32_t rightZ = cam.right_z;
+  int32_t dx = camScaleQ30(cam.cos_yaw, 1, 1)+(start-SCREEN_W/2)*rightX;
+  int32_t dz = camScaleQ30(cam.sin_yaw, 1, 1)+(start-SCREEN_W/2)*rightZ;
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
     if (!LAB_SWEEP_TRACE_COLUMN_ENABLED(x)) continue;
     LAB_SWEEP_COLUMN(x);

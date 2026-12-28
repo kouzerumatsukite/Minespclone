@@ -14,6 +14,7 @@
 #include <new>
 #endif
 
+#include "float_bits.h"
 #include "iram_tiers.h"   // IRAM_TIER2 / IRAM_TIER3 (needs IRAM_ATTR from the platform header)
 #include "engine_state.h"
 #include "../world/world.h"
